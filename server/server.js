@@ -1248,6 +1248,7 @@ const campus95SecurityGate = async (req, res, next) => {
   }
 
   // Only these API routes are public.
+  // Only these API routes are public.
   const publicRoutes = new Set([
   "POST /api/login",
   "POST /api/register",
@@ -1256,6 +1257,7 @@ const campus95SecurityGate = async (req, res, next) => {
   "POST /api/forgot-password",
   "POST /api/reset-password",
   "GET /payment-settings",
+  "GET /api/payment-settings",
   "GET /student/courses",
 ]);
 
@@ -9961,7 +9963,7 @@ app.get(
           ea.student_id,
           u.name AS student_name,
 
-          ea.attempt_number,
+          ea.attempt_number, 
           ea.status,
           ea.total_score,
 

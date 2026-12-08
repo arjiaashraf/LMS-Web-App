@@ -223,7 +223,7 @@ function StudentCourses() {
         throw new Error(data.message || "Failed to load payment settings");
       }
 
-      setPaymentSettings(data);
+      setPaymentSettings(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Payment settings error:", err);
       setPaymentSettings([]);
