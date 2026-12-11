@@ -2627,12 +2627,38 @@ app.delete(
 
 app.get('/api/students', (req, res) => {
   const query = `
-    SELECT id, name, email, phone, family_name, age, grade, course_class,
-           whatsapp, country, state, source, teams_id, fee, payment_status,
-           account_status, trial_date, joining_date, profile_photo, role, status
-    FROM users
-    WHERE role = 'student' AND status = 'approved' AND is_deleted = 0
+    SELECT 
+      u.id, u.name, u.email, u.phone, u.family_name, u.age, u.grade,
+      COALESCE(NULLIF(enr.enrolled_courses, ''), u.course_class) AS course_class,
+      u.whatsapp, u.country, u.state, u.source, u.teams_id,
+      COALESCE(NULLIF(enr.total_fee, ''), u.fee) AS fee,
+      CASE 
+        WHEN enr.active_count > 0 THEN 'Paid'
+        WHEN enr.pending_count > 0 THEN 'Pending Verification'
+        ELSE COALESCE(NULLIF(u.payment_status, ''), 'Unpaid')
+      END AS payment_status,
+      u.account_status,
+      u.trial_date,
+      COALESCE(enr.first_joining_date, NULLIF(u.joining_date, '')) AS joining_date,
+      u.profile_photo, u.role, u.status
+    FROM users u
+    LEFT JOIN (
+      SELECT 
+        ce.student_id,
+        GROUP_CONCAT(DISTINCT c.title ORDER BY ce.enrolled_at ASC SEPARATOR ', ') AS enrolled_courses,
+        SUM(CASE WHEN ce.status = 'Active' THEN 1 ELSE 0 END) AS active_count,
+        SUM(CASE WHEN ce.status = 'Pending Payment Verification' THEN 1 ELSE 0 END) AS pending_count,
+        DATE_FORMAT(MIN(CASE WHEN ce.status = 'Active' THEN ce.enrolled_at END), '%Y-%m-%d') AS first_joining_date,
+        SUM(CASE WHEN ce.status = 'Active' THEN COALESCE(c.fee, 0) ELSE 0 END) AS total_fee
+      FROM course_enrollments ce
+      JOIN course_batches cb ON cb.id = ce.course_batch_id
+      JOIN courses c ON c.id = cb.course_id
+      WHERE ce.status IN ('Active', 'Pending Payment Verification')
+      GROUP BY ce.student_id
+    ) enr ON enr.student_id = u.id
+    WHERE u.role = 'student' AND u.status = 'approved' AND u.is_deleted = 0
   `;
+
   db.query(query, (err, results) => {
     if (err) return res.status(500).json({ message: "Database error", error: err });
 
@@ -2650,7 +2676,7 @@ app.get('/api/students', (req, res) => {
       state: student.state || "",
       source: student.source || "",
       teams_id: student.teams_id || "",
-      fee: student.fee || "",
+      fee: student.fee ? String(student.fee) : "",
       payment_status: student.payment_status || "Unpaid",
       account_status: student.account_status || "Active",
       trial_date: student.trial_date || "",
@@ -2813,12 +2839,36 @@ app.post('/api/student/submit-assignment', (req, res) => {
 app.get('/api/student/:id', (req, res) => {
   const studentId = req.params.id;
   const query = `
-    SELECT id, name, email, phone, family_name, age, grade, course_class,
-           whatsapp, country, state, source, profile_photo, role, status
-    FROM users
-    WHERE id = ? AND role = 'student'
+    SELECT 
+      u.id, u.name, u.email, u.phone, u.family_name, u.age, u.grade,
+      COALESCE(NULLIF(enr.enrolled_courses, ''), u.course_class) AS course_class,
+      u.whatsapp, u.country, u.state, u.source,
+      COALESCE(enr.first_joining_date, NULLIF(u.joining_date, '')) AS joining_date,
+      CASE 
+        WHEN enr.active_count > 0 THEN 'Paid'
+        WHEN enr.pending_count > 0 THEN 'Pending Verification'
+        ELSE COALESCE(NULLIF(u.payment_status, ''), 'Unpaid')
+      END AS payment_status,
+      u.profile_photo, u.role, u.status
+    FROM users u
+    LEFT JOIN (
+      SELECT 
+        ce.student_id,
+        GROUP_CONCAT(DISTINCT c.title ORDER BY ce.enrolled_at ASC SEPARATOR ', ') AS enrolled_courses,
+        SUM(CASE WHEN ce.status = 'Active' THEN 1 ELSE 0 END) AS active_count,
+        SUM(CASE WHEN ce.status = 'Pending Payment Verification' THEN 1 ELSE 0 END) AS pending_count,
+        DATE_FORMAT(MIN(CASE WHEN ce.status = 'Active' THEN ce.enrolled_at END), '%Y-%m-%d') AS first_joining_date
+      FROM course_enrollments ce
+      JOIN course_batches cb ON cb.id = ce.course_batch_id
+      JOIN courses c ON c.id = cb.course_id
+      WHERE ce.student_id = ?
+        AND ce.status IN ('Active', 'Pending Payment Verification')
+      GROUP BY ce.student_id
+    ) enr ON enr.student_id = u.id
+    WHERE u.id = ? AND u.role = 'student'
   `;
-  db.query(query, [studentId], (err, results) => {
+
+  db.query(query, [studentId, studentId], (err, results) => {
     if (err || results.length === 0) return res.status(404).json({ message: "Student not found" });
     res.json(results[0]);
   });
@@ -2897,21 +2947,6 @@ app.put('/api/admin/update-student/:id', (req, res) => {
     }
   );
 });
-
-app.put('/api/admin/update-student/:id', (req, res) => {
-  const studentId = req.params.id;
-  const { phone, qualification, department, program, semester, cgpa } = req.body;
-  const query = `
-    UPDATE users 
-    SET phone = ?, qualification = ?, department = ?, program = ?, semester = ?, cgpa = ? 
-    WHERE id = ? AND role = 'student'
-  `;
-  db.query(query, [phone, qualification, department, program, semester, cgpa, studentId], (err, result) => {
-    if (err) return res.status(500).json({ message: "Database error", error: err });
-    res.json({ message: "Student updated successfully by Admin!" });
-  });
-});
-
 
 /* ========== STUDENT DASHBOARD — REAL DATABASE DATA ========== */
 
@@ -3613,8 +3648,37 @@ app.put('/api/admin/verify-enrollment/:id', (req, res) => {
   const enrollmentId = req.params.id;
   const { status, rejection_reason } = req.body;
   const query = `UPDATE course_enrollments SET status = ?, rejection_reason = ? WHERE id = ?`;
+
   db.query(query, [status, rejection_reason || '', enrollmentId], (err, result) => {
     if (err) return res.status(500).json({ message: "Database error", error: err });
+
+    if (status === 'Active') {
+      const syncUserSql = `
+        UPDATE users u
+        JOIN (
+          SELECT 
+            ce.student_id,
+            GROUP_CONCAT(DISTINCT c.title ORDER BY ce.enrolled_at ASC SEPARATOR ', ') AS courses,
+            DATE_FORMAT(MIN(ce.enrolled_at), '%Y-%m-%d') AS join_date,
+            SUM(COALESCE(c.fee, 0)) AS total_fee
+          FROM course_enrollments ce
+          JOIN course_batches cb ON cb.id = ce.course_batch_id
+          JOIN courses c ON c.id = cb.course_id
+          WHERE ce.student_id = (SELECT student_id FROM course_enrollments WHERE id = ?)
+            AND ce.status = 'Active'
+          GROUP BY ce.student_id
+        ) data ON data.student_id = u.id
+        SET 
+          u.course_class = data.courses,
+          u.joining_date = COALESCE(NULLIF(u.joining_date, ''), data.join_date),
+          u.fee = data.total_fee,
+          u.payment_status = 'Paid'
+      `;
+      db.query(syncUserSql, [enrollmentId], (syncErr) => {
+        if (syncErr) console.error("User profile sync error:", syncErr);
+      });
+    }
+
     res.json({ message: `Enrollment status updated to ${status} successfully!` });
   });
 });
