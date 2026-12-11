@@ -132,7 +132,7 @@ function Students() {
     }
 
     const excelData = filteredStudents.map((student) => ({
-      "Unique ID": student.id,
+      "Student ID": student.id,
       "Student Name": student.name,
       "Email": student.email,
       "Fee": student.fee || "-",
@@ -232,7 +232,7 @@ function Students() {
               />
               <input
                 type="text"
-                placeholder="Search by name, email, ID, course, WhatsApp or Teams ID..."
+                placeholder="Search by name, email, student ID, course, WhatsApp or Teams ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 outline-none focus:border-blue-500"
@@ -244,7 +244,7 @@ function Students() {
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-600">
                 <tr>
-                  <th className="p-3.5">Unique ID</th>
+                  <th className="p-3.5">Student ID</th>
                   <th className="p-3.5">Student Name</th>
                   <th className="p-3.5">Email</th>
                   <th className="p-3.5">Fee</th>
@@ -374,7 +374,7 @@ function Students() {
                   <h2 className="text-lg font-bold text-slate-800">
                     {isEditing ? "Edit Student Details" : "Student Full Profile"}
                   </h2>
-                  <p className="text-xs text-blue-600 font-semibold">Unique ID: {selectedStudent.id}</p>
+                  <p className="text-xs text-blue-600 font-semibold">Student ID: {selectedStudent.id}</p>
                 </div>
                 <button
                   onClick={() => setSelectedStudent(null)}
