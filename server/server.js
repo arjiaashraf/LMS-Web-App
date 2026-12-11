@@ -2626,23 +2626,37 @@ app.delete(
 // ================= STUDENTS MODULE APIs =================
 
 app.get('/api/students', (req, res) => {
-  const query = "SELECT id, name, email, phone, qualification, department, program, semester, cgpa, profile_photo, role, status FROM users WHERE role = 'student' AND status = 'approved' AND is_deleted = 0";
+  const query = `
+    SELECT id, name, email, phone, family_name, age, grade, course_class,
+           whatsapp, country, state, source, teams_id, fee, payment_status,
+           account_status, trial_date, joining_date, profile_photo, role, status
+    FROM users
+    WHERE role = 'student' AND status = 'approved' AND is_deleted = 0
+  `;
   db.query(query, (err, results) => {
     if (err) return res.status(500).json({ message: "Database error", error: err });
 
     const formattedStudents = results.map(student => ({
-      id: "STU00" + student.id,
+      id: "STU-00" + student.id,
       databaseId: student.id,
       name: student.name,
       email: student.email,
-      phone: student.phone || "Not Provided",
-      qualification: student.qualification || "Not Provided",
-      department: student.department || "Not Provided",
-      program: student.program || "Not Provided",
-      semester: student.semester || "Not Provided",
-      cgpa: student.cgpa || "Not Provided",
+      family_name: student.family_name || "",
+      age: student.age || "",
+      grade: student.grade || "",
+      course_class: student.course_class || "",
+      whatsapp: student.whatsapp || student.phone || "",
+      country: student.country || "",
+      state: student.state || "",
+      source: student.source || "",
+      teams_id: student.teams_id || "",
+      fee: student.fee || "",
+      payment_status: student.payment_status || "Unpaid",
+      account_status: student.account_status || "Active",
+      trial_date: student.trial_date || "",
+      joining_date: student.joining_date || "",
       profilePhoto: student.profile_photo || "",
-      status: 'Active'
+      status: student.account_status || 'Active'
     }));
     res.json(formattedStudents);
   });
@@ -2798,7 +2812,13 @@ app.post('/api/student/submit-assignment', (req, res) => {
 
 app.get('/api/student/:id', (req, res) => {
   const studentId = req.params.id;
-  db.query("SELECT id, name, email, phone, qualification, department, program, semester, cgpa, profile_photo, role, status FROM users WHERE id = ? AND role = 'student'", [studentId], (err, results) => {
+  const query = `
+    SELECT id, name, email, phone, family_name, age, grade, course_class,
+           whatsapp, country, state, source, profile_photo, role, status
+    FROM users
+    WHERE id = ? AND role = 'student'
+  `;
+  db.query(query, [studentId], (err, results) => {
     if (err || results.length === 0) return res.status(404).json({ message: "Student not found" });
     res.json(results[0]);
   });
@@ -2806,16 +2826,76 @@ app.get('/api/student/:id', (req, res) => {
 
 app.put('/api/student/update-profile/:id', (req, res) => {
   const studentId = req.params.id;
-  const { phone, qualification, department, program, semester, cgpa, profile_photo } = req.body;
+  const {
+    name, family_name, age, grade, course_class,
+    whatsapp, country, state, source, profile_photo
+  } = req.body;
+
   const query = `
-    UPDATE users 
-    SET phone = ?, qualification = ?, department = ?, program = ?, semester = ?, cgpa = ?, profile_photo = ? 
+    UPDATE users
+    SET name = COALESCE(NULLIF(?, ''), name),
+        family_name = ?,
+        age = ?,
+        grade = ?,
+        course_class = ?,
+        whatsapp = ?,
+        phone = ?,
+        country = ?,
+        state = ?,
+        source = ?,
+        profile_photo = ?
     WHERE id = ? AND role = 'student'
   `;
-  db.query(query, [phone, qualification, department, program, semester, cgpa, profile_photo, studentId], (err, result) => {
-    if (err) return res.status(500).json({ message: "Database error", error: err });
-    res.json({ message: 'Profile updated successfully!' });
-  });
+  db.query(
+    query,
+    [name, family_name, age, grade, course_class, whatsapp, whatsapp, country, state, source, profile_photo, studentId],
+    (err) => {
+      if (err) return res.status(500).json({ message: "Database error", error: err });
+      res.json({ message: 'Profile updated successfully!' });
+    }
+  );
+});
+
+app.put('/api/admin/update-student/:id', (req, res) => {
+  const studentId = req.params.id;
+  const {
+    name, family_name, age, grade, course_class, whatsapp,
+    country, state, source, teams_id, fee, payment_status,
+    account_status, trial_date, joining_date
+  } = req.body;
+
+  const query = `
+    UPDATE users
+    SET name = COALESCE(NULLIF(?, ''), name),
+        family_name = ?,
+        age = ?,
+        grade = ?,
+        course_class = ?,
+        whatsapp = ?,
+        phone = ?,
+        country = ?,
+        state = ?,
+        source = ?,
+        teams_id = ?,
+        fee = ?,
+        payment_status = ?,
+        account_status = ?,
+        trial_date = ?,
+        joining_date = ?
+    WHERE id = ? AND role = 'student'
+  `;
+  db.query(
+    query,
+    [
+      name, family_name, age, grade, course_class, whatsapp, whatsapp,
+      country, state, source, teams_id, fee, payment_status,
+      account_status, trial_date, joining_date, studentId
+    ],
+    (err) => {
+      if (err) return res.status(500).json({ message: "Database error", error: err });
+      res.json({ message: "Student updated successfully by Admin!" });
+    }
+  );
 });
 
 app.put('/api/admin/update-student/:id', (req, res) => {

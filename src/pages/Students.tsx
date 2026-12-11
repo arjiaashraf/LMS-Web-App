@@ -18,12 +18,20 @@ type Student = {
   databaseId: number;
   name: string;
   email: string;
-  phone: string;
-  qualification: string;
-  department: string;
-  program: string;
-  semester: string;
-  cgpa: string;
+  family_name: string;
+  age: string;
+  grade: string;
+  course_class: string;
+  whatsapp: string;
+  country: string;
+  state: string;
+  source: string;
+  teams_id: string;
+  fee: string;
+  payment_status: string;
+  account_status: string;
+  trial_date: string;
+  joining_date: string;
   profilePhoto: string;
   status: string;
 };
@@ -109,12 +117,14 @@ function Students() {
       student.id?.toLowerCase().includes(search) ||
       student.name?.toLowerCase().includes(search) ||
       student.email?.toLowerCase().includes(search) ||
-      student.program?.toLowerCase().includes(search)
+      student.course_class?.toLowerCase().includes(search) ||
+      student.whatsapp?.toLowerCase().includes(search) ||
+      student.teams_id?.toLowerCase().includes(search)
     );
   });
 
   const totalStudents = students.length;
-  const activeStudents = students.filter((student) => student.status === "Active").length;
+  const activeStudents = students.filter((student) => student.account_status === "Active").length;
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -174,7 +184,7 @@ function Students() {
               />
               <input
                 type="text"
-                placeholder="Search by name, email or ID..."
+                placeholder="Search by name, ID, course, WhatsApp or Teams ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 outline-none focus:border-blue-500"
@@ -186,11 +196,11 @@ function Students() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-500">
                 <tr>
-                  <th className="p-4">Student</th>
-                  <th className="p-4">Program & Semester</th>
-                  <th className="p-4">Department</th>
-                  <th className="p-4">CGPA</th>
-                  <th className="p-4">Phone</th>
+                  <th className="p-4">Student & Unique ID</th>
+                  <th className="p-4">Course / Class & Grade</th>
+                  <th className="p-4">WhatsApp & Country</th>
+                  <th className="p-4">Fee & Payment</th>
+                  <th className="p-4">Status</th>
                   <th className="p-4 text-center">Actions</th>
                 </tr>
               </thead>
@@ -214,16 +224,48 @@ function Students() {
                         </div>
                         <div>
                           <p className="font-semibold text-slate-800">{student.name}</p>
-                          <p className="text-xs text-slate-400">{student.email} • {student.id}</p>
+                          <p className="text-xs text-slate-500">
+                            <span className="font-semibold text-blue-600">{student.id}</span> • {student.email}
+                          </p>
                         </div>
                       </td>
                       <td className="p-4">
-                        <p className="text-slate-700 font-medium">{student.program}</p>
-                        <p className="text-xs text-slate-400">{student.semester}</p>
+                        <p className="text-slate-700 font-medium">{student.course_class || "Not Provided"}</p>
+                        <p className="text-xs text-slate-400">Grade: {student.grade || "N/A"}</p>
                       </td>
-                      <td className="p-4 text-slate-600">{student.department}</td>
-                      <td className="p-4 font-semibold text-green-600">{student.cgpa}</td>
-                      <td className="p-4 text-slate-600">{student.phone}</td>
+                      <td className="p-4">
+                        <p className="text-slate-700">{student.whatsapp || "Not Provided"}</p>
+                        <p className="text-xs text-slate-400">
+                          {[student.state, student.country].filter(Boolean).join(", ") || "Location N/A"}
+                        </p>
+                      </td>
+                      <td className="p-4">
+                        <p className="font-semibold text-slate-700">{student.fee || "Not Set"}</p>
+                        <span
+                          className={`inline-block mt-0.5 px-2 py-0.5 text-xs font-semibold rounded-full ${
+                            student.payment_status === "Paid"
+                              ? "bg-green-100 text-green-700"
+                              : student.payment_status === "Pending"
+                              ? "bg-amber-100 text-amber-700"
+                              : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {student.payment_status || "Unpaid"}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <span
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-full ${
+                            student.account_status === "Active"
+                              ? "bg-green-100 text-green-700"
+                              : student.account_status === "Trial"
+                              ? "bg-blue-100 text-blue-700"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {student.account_status || "Active"}
+                        </span>
+                      </td>
                       <td className="p-4">
                         <div className="flex items-center justify-center gap-2">
                           <button
@@ -232,7 +274,7 @@ function Students() {
                               setIsEditing(false);
                             }}
                             className="p-2 rounded-lg text-blue-600 hover:bg-blue-50"
-                            title="View / Edit Details"
+                            title="View Full Details"
                           >
                             <Eye size={18} />
                           </button>
@@ -266,11 +308,14 @@ function Students() {
         {/* VIEW / EDIT MODAL */}
         {selectedStudent && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto shadow-xl">
+            <div className="bg-white rounded-xl max-w-3xl w-full p-6 max-h-[90vh] overflow-y-auto shadow-xl">
               <div className="flex items-center justify-between border-b pb-4 mb-4">
-                <h2 className="text-lg font-bold text-slate-800">
-                  {isEditing ? "Edit Student Details" : "Student Full Profile"}
-                </h2>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-800">
+                    {isEditing ? "Edit Student Details" : "Student Full Profile"}
+                  </h2>
+                  <p className="text-xs text-blue-600 font-semibold">Unique ID: {selectedStudent.id}</p>
+                </div>
                 <button
                   onClick={() => setSelectedStudent(null)}
                   className="text-slate-400 hover:text-slate-600"
@@ -280,61 +325,162 @@ function Students() {
               </div>
 
               {isEditing ? (
-                <form onSubmit={handleUpdate} className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Phone Number</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.phone}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, phone: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
+                <form onSubmit={handleUpdate} className="space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-700 mb-3">Student Profile Details</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Student Name</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.name}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, name: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Family Name</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.family_name}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, family_name: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Age</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.age}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, age: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Grade</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.grade}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, grade: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Course / Class</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.course_class}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, course_class: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">WhatsApp</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.whatsapp}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, whatsapp: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Country</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.country}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, country: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">State</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.state}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, state: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Source</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.source}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, source: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Qualification</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.qualification}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, qualification: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Program</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.program}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, program: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Semester</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.semester}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, semester: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">Department</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.department}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, department: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">CGPA</label>
-                      <input
-                        type="text"
-                        value={selectedStudent.cgpa}
-                        onChange={(e) => setSelectedStudent({ ...selectedStudent, cgpa: e.target.value })}
-                        className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
-                      />
+                  </div>
+
+                  {/* ADMIN-ONLY EDITABLE FIELDS */}
+                  <div className="pt-4 border-t">
+                    <h3 className="text-sm font-bold text-blue-700 mb-3">Admin Controls (Hidden from Student)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Teams ID</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.teams_id}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, teams_id: e.target.value })}
+                          placeholder="Enter Microsoft Teams ID"
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Fee Amount</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.fee}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, fee: e.target.value })}
+                          placeholder="e.g. 35 USD"
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Payment Status</label>
+                        <select
+                          value={selectedStudent.payment_status}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, payment_status: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        >
+                          <option value="Paid">Paid</option>
+                          <option value="Unpaid">Unpaid</option>
+                          <option value="Pending">Pending</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Account Status</label>
+                        <select
+                          value={selectedStudent.account_status}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, account_status: e.target.value })}
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                        >
+                          <option value="Active">Active</option>
+                          <option value="Trial">Trial</option>
+                          <option value="Inactive">Inactive</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Trial Date</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.trial_date}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, trial_date: e.target.value })}
+                          placeholder="e.g. 26 August 2026"
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">Joining Date</label>
+                        <input
+                          type="text"
+                          value={selectedStudent.joining_date}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, joining_date: e.target.value })}
+                          placeholder="e.g. 1st September 2026"
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -366,37 +512,68 @@ function Students() {
                     </div>
                     <div>
                       <h3 className="text-lg font-bold text-slate-800">{selectedStudent.name}</h3>
-                      <p className="text-sm text-slate-500">{selectedStudent.email}</p>
-                      <span className="inline-block mt-1 px-2.5 py-0.5 text-xs font-semibold bg-green-100 text-green-700 rounded-full">
-                        {selectedStudent.status}
-                      </span>
+                      <p className="text-sm text-slate-500">{selectedStudent.email} • {selectedStudent.id}</p>
+                      <div className="flex gap-2 mt-1">
+                        <span className="px-2.5 py-0.5 text-xs font-semibold bg-green-100 text-green-700 rounded-full">
+                          {selectedStudent.account_status || "Active"}
+                        </span>
+                        <span className="px-2.5 py-0.5 text-xs font-semibold bg-amber-100 text-amber-700 rounded-full">
+                          Payment: {selectedStudent.payment_status || "Unpaid"}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Phone</p>
-                      <p className="font-medium text-slate-700">{selectedStudent.phone}</p>
+                      <p className="text-xs text-slate-400">Family Name</p>
+                      <p className="font-medium text-slate-700">{selectedStudent.family_name || "Not Provided"}</p>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Qualification</p>
-                      <p className="font-medium text-slate-700">{selectedStudent.qualification}</p>
+                      <p className="text-xs text-slate-400">Age</p>
+                      <p className="font-medium text-slate-700">{selectedStudent.age || "Not Provided"}</p>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Program</p>
-                      <p className="font-medium text-slate-700">{selectedStudent.program}</p>
+                      <p className="text-xs text-slate-400">Grade</p>
+                      <p className="font-semibold text-green-600">{selectedStudent.grade || "Not Provided"}</p>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Semester</p>
-                      <p className="font-medium text-slate-700">{selectedStudent.semester}</p>
+                      <p className="text-xs text-slate-400">Course / Class</p>
+                      <p className="font-medium text-slate-700">{selectedStudent.course_class || "Not Provided"}</p>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Department</p>
-                      <p className="font-medium text-slate-700">{selectedStudent.department}</p>
+                      <p className="text-xs text-slate-400">WhatsApp</p>
+                      <p className="font-medium text-slate-700">{selectedStudent.whatsapp || "Not Provided"}</p>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-lg border">
-                      <p className="text-xs text-slate-400">Current CGPA</p>
-                      <p className="font-semibold text-green-600">{selectedStudent.cgpa}</p>
+                      <p className="text-xs text-slate-400">Country & State</p>
+                      <p className="font-medium text-slate-700">
+                        {[selectedStudent.state, selectedStudent.country].filter(Boolean).join(", ") || "Not Provided"}
+                      </p>
+                    </div>
+                    <div className="bg-slate-50 p-3 rounded-lg border">
+                      <p className="text-xs text-slate-400">Source</p>
+                      <p className="font-medium text-slate-700">{selectedStudent.source || "Not Provided"}</p>
+                    </div>
+                    <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-100">
+                      <p className="text-xs text-blue-500">Teams ID (Admin Only)</p>
+                      <p className="font-medium text-slate-800">{selectedStudent.teams_id || "Not Set"}</p>
+                    </div>
+                    <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-100">
+                      <p className="text-xs text-blue-500">Fee (Admin Only)</p>
+                      <p className="font-semibold text-slate-800">{selectedStudent.fee || "Not Set"}</p>
+                    </div>
+                    <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-100">
+                      <p className="text-xs text-blue-500">Payment Status</p>
+                      <p className="font-semibold text-slate-800">{selectedStudent.payment_status || "Unpaid"}</p>
+                    </div>
+                    <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-100">
+                      <p className="text-xs text-blue-500">Trial Date</p>
+                      <p className="font-medium text-slate-800">{selectedStudent.trial_date || "Not Set"}</p>
+                    </div>
+                    <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-100">
+                      <p className="text-xs text-blue-500">Joining Date</p>
+                      <p className="font-medium text-slate-800">{selectedStudent.joining_date || "Not Set"}</p>
                     </div>
                   </div>
 

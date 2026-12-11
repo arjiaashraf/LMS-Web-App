@@ -5,7 +5,8 @@ import {
   Phone,
   MapPin,
   GraduationCap,
-  CalendarDays,
+  Globe,
+  Hash,
   Edit,
   Upload,
   Save,
@@ -20,18 +21,18 @@ function StudentProfile() {
   const [studentId, setStudentId] = useState<number | null>(null);
   const [isEditing, setIsEditing] = useState(false);
 
-  // Initial state ko empty rakha hai taake student khud apni details enter kare
   const [profile, setProfile] = useState({
     name: "",
     email: "",
-    phone: "",
-    qualification: "",
-    department: "",
-    program: "",
-    semester: "",
-    cgpa: "",
-    profile_photo: "",
-    address: ""
+    family_name: "",
+    age: "",
+    grade: "",
+    course_class: "",
+    whatsapp: "",
+    country: "",
+    state: "",
+    source: "",
+    profile_photo: ""
   });
 
   useEffect(() => {
@@ -59,14 +60,15 @@ function StudentProfile() {
         setProfile({
           name: data.name || "",
           email: data.email || "",
-          phone: data.phone || "",
-          qualification: data.qualification || "",
-          department: data.department || "",
-          program: data.program || "",
-          semester: data.semester || "",
-          cgpa: data.cgpa || "",
-          profile_photo: data.profile_photo || "",
-          address: data.address || ""
+          family_name: data.family_name || "",
+          age: data.age || "",
+          grade: data.grade || "",
+          course_class: data.course_class || "",
+          whatsapp: data.whatsapp || data.phone || "",
+          country: data.country || "",
+          state: data.state || "",
+          source: data.source || "",
+          profile_photo: data.profile_photo || ""
         });
       }
     } catch (error) {
@@ -127,7 +129,7 @@ function StudentProfile() {
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-slate-800">My Profile</h1>
-            <p className="text-sm text-slate-500">View your personal and academic information</p>
+            <p className="text-sm text-slate-500">Manage your personal and course enrollment details</p>
           </div>
         </div>
 
@@ -153,8 +155,10 @@ function StudentProfile() {
             </div>
             <div className="text-center sm:text-left">
               <h2 className="text-2xl font-bold">{profile.name || "Student Name"}</h2>
-              <p className="text-blue-100 mt-1">{profile.program || "Program Not Set"}</p>
-              <p className="text-blue-200 text-sm mt-2">Student ID: STU-00{studentId}</p>
+              <p className="text-blue-100 mt-1">{profile.course_class || "Course / Class Not Set"}</p>
+              <span className="inline-block bg-blue-700/70 text-blue-100 text-xs font-semibold px-3 py-1 rounded-full mt-2">
+                Student Unique ID: STU-00{studentId}
+              </span>
             </div>
           </div>
         </div>
@@ -163,7 +167,7 @@ function StudentProfile() {
         {isEditing ? (
           <form onSubmit={handleUpdate} className="bg-white rounded-xl shadow-sm p-6 mb-6 space-y-6">
             <div className="flex items-center justify-between border-b pb-4">
-              <h2 className="text-lg font-bold text-slate-800">Edit Profile & Academic Details</h2>
+              <h2 className="text-lg font-bold text-slate-800">Edit Profile & Course Details</h2>
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
@@ -185,80 +189,100 @@ function StudentProfile() {
               <h3 className="text-md font-semibold text-slate-700 mb-3">Personal Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Phone Number</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Student Name</label>
                   <input
                     type="text"
-                    value={profile.phone}
-                    onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                    value={profile.name}
+                    onChange={(e) => setProfile({ ...profile, name: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="Enter phone number"
+                    placeholder="Enter student name"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Qualification</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Family / Parent Name</label>
                   <input
                     type="text"
-                    value={profile.qualification}
-                    onChange={(e) => setProfile({ ...profile, qualification: e.target.value })}
+                    value={profile.family_name}
+                    onChange={(e) => setProfile({ ...profile, family_name: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. Intermediate"
+                    placeholder="Enter family or parent name"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Address</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Age</label>
                   <input
                     type="text"
-                    value={profile.address}
-                    onChange={(e) => setProfile({ ...profile, address: e.target.value })}
+                    value={profile.age}
+                    onChange={(e) => setProfile({ ...profile, age: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. Islamabad, Pakistan"
+                    placeholder="e.g. 10"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">WhatsApp Number</label>
+                  <input
+                    type="text"
+                    value={profile.whatsapp}
+                    onChange={(e) => setProfile({ ...profile, whatsapp: e.target.value })}
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. +1 571 548 2311"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Country</label>
+                  <input
+                    type="text"
+                    value={profile.country}
+                    onChange={(e) => setProfile({ ...profile, country: e.target.value })}
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. USA"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">State / Province</label>
+                  <input
+                    type="text"
+                    value={profile.state}
+                    onChange={(e) => setProfile({ ...profile, state: e.target.value })}
+                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="e.g. Virginia"
                   />
                 </div>
               </div>
             </div>
 
-            {/* ACADEMIC SECTION IN EDIT */}
+            {/* COURSE & ENROLLMENT SECTION IN EDIT */}
             <div className="pt-4 border-t">
-              <h3 className="text-md font-semibold text-slate-700 mb-3">Academic Information</h3>
+              <h3 className="text-md font-semibold text-slate-700 mb-3">Course & Academic Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Program</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Enrolled Course / Class</label>
                   <input
                     type="text"
-                    value={profile.program}
-                    onChange={(e) => setProfile({ ...profile, program: e.target.value })}
+                    value={profile.course_class}
+                    onChange={(e) => setProfile({ ...profile, course_class: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. BS Software Engineering"
+                    placeholder="e.g. Quran e Pak, Islamic Study"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Semester</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Grade</label>
                   <input
                     type="text"
-                    value={profile.semester}
-                    onChange={(e) => setProfile({ ...profile, semester: e.target.value })}
+                    value={profile.grade}
+                    onChange={(e) => setProfile({ ...profile, grade: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. 4th Semester"
+                    placeholder="e.g. Grade 1 / Level 2"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Department</label>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">How did you find us? (Source)</label>
                   <input
                     type="text"
-                    value={profile.department}
-                    onChange={(e) => setProfile({ ...profile, department: e.target.value })}
+                    value={profile.source}
+                    onChange={(e) => setProfile({ ...profile, source: e.target.value })}
                     className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. Computer Science"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-600 mb-1">Current CGPA</label>
-                  <input
-                    type="text"
-                    value={profile.cgpa}
-                    onChange={(e) => setProfile({ ...profile, cgpa: e.target.value })}
-                    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. 3.62"
+                    placeholder="e.g. Facebook, Website, Referral"
                   />
                 </div>
               </div>
@@ -291,14 +315,14 @@ function StudentProfile() {
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-slate-800">Personal Information</h2>
-                    <p className="text-sm text-slate-500">Your personal details</p>
+                    <p className="text-sm text-slate-500">Your personal & contact details</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setIsEditing(true)}
                   className="flex items-center gap-2 border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-700 font-medium"
                 >
-                  <Edit size={16} /> Edit Profile & Academic Info
+                  <Edit size={16} /> Edit Profile
                 </button>
               </div>
 
@@ -312,59 +336,71 @@ function StudentProfile() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                  <User className="text-indigo-600" size={20} />
+                  <div>
+                    <p className="text-xs text-slate-400">Family / Parent Name</p>
+                    <p className="font-medium text-slate-700">{profile.family_name || "Not Provided"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
                   <Phone className="text-green-600" size={20} />
                   <div>
-                    <p className="text-xs text-slate-400">Phone</p>
-                    <p className="font-medium text-slate-700">{profile.phone || "Not Provided"}</p>
+                    <p className="text-xs text-slate-400">WhatsApp</p>
+                    <p className="font-medium text-slate-700">{profile.whatsapp || "Not Provided"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Hash className="text-amber-600" size={20} />
+                  <div>
+                    <p className="text-xs text-slate-400">Age</p>
+                    <p className="font-medium text-slate-700">{profile.age || "Not Provided"}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <Globe className="text-cyan-600" size={20} />
+                  <div>
+                    <p className="text-xs text-slate-400">Country</p>
+                    <p className="font-medium text-slate-700">{profile.country || "Not Provided"}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                   <MapPin className="text-red-600" size={20} />
                   <div>
-                    <p className="text-xs text-slate-400">Address</p>
-                    <p className="font-medium text-slate-700">{profile.address || "Not Provided"}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <CalendarDays className="text-purple-600" size={20} />
-                  <div>
-                    <p className="text-xs text-slate-400">Qualification</p>
-                    <p className="font-medium text-slate-700">{profile.qualification || "Not Provided"}</p>
+                    <p className="text-xs text-slate-400">State</p>
+                    <p className="font-medium text-slate-700">{profile.state || "Not Provided"}</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* ACADEMIC INFORMATION */}
+            {/* COURSE & ACADEMIC INFORMATION */}
             <div className="bg-white rounded-xl shadow-sm p-6">
               <div className="flex items-center gap-3 mb-6">
                 <div className="bg-purple-100 text-purple-600 p-3 rounded-lg">
                   <GraduationCap size={22} />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800">Academic Information</h2>
-                  <p className="text-sm text-slate-500">Your academic details</p>
+                  <h2 className="text-lg font-bold text-slate-800">Course & Academic Information</h2>
+                  <p className="text-sm text-slate-500">Your enrolled course and grade details</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div className="bg-slate-50 rounded-lg p-4">
-                  <p className="text-xs text-slate-400">Program</p>
-                  <p className="font-semibold text-slate-700 mt-1">{profile.program || "Not Provided"}</p>
+                  <p className="text-xs text-slate-400">Course / Class</p>
+                  <p className="font-semibold text-slate-700 mt-1">{profile.course_class || "Not Provided"}</p>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-4">
-                  <p className="text-xs text-slate-400">Semester</p>
-                  <p className="font-semibold text-slate-700 mt-1">{profile.semester || "Not Provided"}</p>
+                  <p className="text-xs text-slate-400">Grade</p>
+                  <p className="font-semibold text-green-600 mt-1">{profile.grade || "Not Provided"}</p>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-4">
-                  <p className="text-xs text-slate-400">Department</p>
-                  <p className="font-semibold text-slate-700 mt-1">{profile.department || "Not Provided"}</p>
-                </div>
-                <div className="bg-slate-50 rounded-lg p-4">
-                  <p className="text-xs text-slate-400">Current CGPA</p>
-                  <p className="font-semibold text-green-600 mt-1">{profile.cgpa ? `${profile.cgpa} / 4.00` : "Not Provided"}</p>
+                  <p className="text-xs text-slate-400">Source</p>
+                  <p className="font-semibold text-slate-700 mt-1">{profile.source || "Not Provided"}</p>
                 </div>
               </div>
             </div>
