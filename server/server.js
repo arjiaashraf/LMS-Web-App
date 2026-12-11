@@ -10365,6 +10365,67 @@ app.post('/api/reset-password', async (req, res) => {
     });
   }
 });
+const XLSX = require("xlsx");
+
+app.get(
+  "/api/admin/students/export-excel",
+  authenticateToken,
+  authorizeRoles("admin"),
+  (req, res) => {
+    const query = `
+      SELECT 
+        CONCAT('STU-00', u.id) AS Student_ID,
+        u.name AS Name,
+        u.family_name AS Family_Name,
+        u.email AS Email,
+        COALESCE(NULLIF(u.whatsapp, ''), u.phone) AS WhatsApp,
+        u.age AS Age,
+        u.grade AS Grade,
+        COALESCE(NULLIF(enr.enrolled_courses, ''), u.course_class) AS Course_Class,
+        COALESCE(NULLIF(enr.total_fee, ''), u.fee, 0) AS Fee,
+        CASE 
+          WHEN enr.active_count > 0 THEN 'Paid'
+          WHEN enr.pending_count > 0 THEN 'Pending Verification'
+          ELSE COALESCE(NULLIF(u.payment_status, ''), 'Unpaid')
+        END AS Payment_Status,
+        COALESCE(enr.first_joining_date, NULLIF(u.joining_date, '')) AS Joining_Date,
+        u.country AS Country,
+        u.state AS State,
+        u.teams_id AS Teams_ID,
+        u.account_status AS Status
+      FROM users u
+      LEFT JOIN (
+        SELECT 
+          ce.student_id,
+          GROUP_CONCAT(DISTINCT c.title ORDER BY ce.enrolled_at ASC SEPARATOR ', ') AS enrolled_courses,
+          SUM(CASE WHEN ce.status = 'Active' THEN 1 ELSE 0 END) AS active_count,
+          SUM(CASE WHEN ce.status = 'Pending Payment Verification' THEN 1 ELSE 0 END) AS pending_count,
+          DATE_FORMAT(MIN(CASE WHEN ce.status = 'Active' THEN ce.enrolled_at END), '%Y-%m-%d') AS first_joining_date,
+          SUM(CASE WHEN ce.status = 'Active' THEN COALESCE(c.fee, 0) ELSE 0 END) AS total_fee
+        FROM course_enrollments ce
+        JOIN course_batches cb ON cb.id = ce.course_batch_id
+        JOIN courses c ON c.id = cb.course_id
+        WHERE ce.status IN ('Active', 'Pending Payment Verification')
+        GROUP BY ce.student_id
+      ) enr ON enr.student_id = u.id
+      WHERE u.role = 'student' AND u.status = 'approved' AND u.is_deleted = 0
+    `;
+
+    db.query(query, (err, results) => {
+      if (err) return res.status(500).json({ message: "Database error", error: err });
+
+      const worksheet = XLSX.utils.json_to_sheet(results);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+
+      res.setHeader("Content-Disposition", 'attachment; filename="Students_List.xlsx"');
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.send(buffer);
+    });
+  }
+);
 // START SERVER
 const PORT = process.env.PORT || 5000;
 

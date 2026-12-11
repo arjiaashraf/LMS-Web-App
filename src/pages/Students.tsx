@@ -9,8 +9,10 @@ import {
   ArrowLeft,
   X,
   Save,
-  User
+  User,
+  FileSpreadsheet
 } from "lucide-react";
+import * as XLSX from "xlsx";
 import { apiFetch as fetch } from "../services/api";
 
 type Student = {
@@ -123,6 +125,44 @@ function Students() {
     );
   });
 
+  const handleExportExcel = () => {
+    if (filteredStudents.length === 0) {
+      alert("No student records available to export.");
+      return;
+    }
+
+    const excelData = filteredStudents.map((student) => ({
+      "Unique ID": student.id,
+      "Student Name": student.name,
+      "Email": student.email,
+      "Fee": student.fee || "-",
+      "Payment Status": student.payment_status || "Unpaid",
+      "Age": student.age || "-",
+      "Grade": student.grade || "-",
+      "Class / Course": student.course_class || "-",
+      "Country": student.country || "-",
+      "State": student.state || "-",
+      "Family Name": student.family_name || "-",
+      "WhatsApp": student.whatsapp || "-",
+      "Teams ID": student.teams_id || "-",
+      "Source": student.source || "-",
+      "Account Status": student.account_status || "Active",
+      "Trial Date": student.trial_date || "-",
+      "Joining Date": student.joining_date || "-",
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+    worksheet["!cols"] = Object.keys(excelData[0]).map((key) => ({
+      wch: Math.max(key.length + 4, 18),
+    }));
+
+    const today = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(workbook, `Students_List_${today}.xlsx`);
+  };
+
   const totalStudents = students.length;
   const activeStudents = students.filter((student) => student.account_status === "Active").length;
 
@@ -146,6 +186,14 @@ function Students() {
               </p>
             </div>
           </div>
+
+          <button
+            onClick={handleExportExcel}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+          >
+            <FileSpreadsheet size={18} />
+            Export Excel
+          </button>
         </div>
       </header>
 
@@ -184,7 +232,7 @@ function Students() {
               />
               <input
                 type="text"
-                placeholder="Search by name, ID, course, WhatsApp or Teams ID..."
+                placeholder="Search by name, email, ID, course, WhatsApp or Teams ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg pl-10 pr-4 py-2.5 outline-none focus:border-blue-500"
@@ -198,6 +246,7 @@ function Students() {
                 <tr>
                   <th className="p-3.5">Unique ID</th>
                   <th className="p-3.5">Student Name</th>
+                  <th className="p-3.5">Email</th>
                   <th className="p-3.5">Fee</th>
                   <th className="p-3.5">Payment</th>
                   <th className="p-3.5">Age</th>
@@ -218,7 +267,7 @@ function Students() {
               <tbody className="divide-y text-sm">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={17} className="px-6 py-10 text-center text-slate-400">
+                    <td colSpan={18} className="px-6 py-10 text-center text-slate-400">
                       No students found in database.
                     </td>
                   </tr>
@@ -235,19 +284,17 @@ function Students() {
                               <User size={16} />
                             )}
                           </div>
-                          <div>
-                            <p className="font-semibold text-slate-800">{student.name}</p>
-                            <p className="text-xs text-slate-400">{student.email}</p>
-                          </div>
+                          <p className="font-semibold text-slate-800">{student.name}</p>
                         </div>
                       </td>
+                      <td className="p-3.5 text-slate-700">{student.email || "-"}</td>
                       <td className="p-3.5 font-medium text-slate-700">{student.fee || "-"}</td>
                       <td className="p-3.5">
                         <span
                           className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                             student.payment_status === "Paid"
                               ? "bg-green-100 text-green-700"
-                              : student.payment_status === "Pending"
+                              : student.payment_status === "Pending" || student.payment_status === "Pending Verification"
                               ? "bg-amber-100 text-amber-700"
                               : "bg-red-100 text-red-700"
                           }`}
@@ -460,6 +507,7 @@ function Students() {
                           <option value="Paid">Paid</option>
                           <option value="Unpaid">Unpaid</option>
                           <option value="Pending">Pending</option>
+                          <option value="Pending Verification">Pending Verification</option>
                         </select>
                       </div>
                       <div>
