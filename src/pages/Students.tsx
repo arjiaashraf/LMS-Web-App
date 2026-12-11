@@ -193,56 +193,58 @@ function Students() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-500">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
+              <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-600">
                 <tr>
-                  <th className="p-4">Student & Unique ID</th>
-                  <th className="p-4">Course / Class & Grade</th>
-                  <th className="p-4">WhatsApp & Country</th>
-                  <th className="p-4">Fee & Payment</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-center">Actions</th>
+                  <th className="p-3.5">Unique ID</th>
+                  <th className="p-3.5">Student Name</th>
+                  <th className="p-3.5">Fee</th>
+                  <th className="p-3.5">Payment</th>
+                  <th className="p-3.5">Age</th>
+                  <th className="p-3.5">Grade</th>
+                  <th className="p-3.5">Class / Course</th>
+                  <th className="p-3.5">Country</th>
+                  <th className="p-3.5">State</th>
+                  <th className="p-3.5">Family Name</th>
+                  <th className="p-3.5">WhatsApp</th>
+                  <th className="p-3.5">Teams ID</th>
+                  <th className="p-3.5">Source</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5">Trial Date</th>
+                  <th className="p-3.5">Joining Date</th>
+                  <th className="p-3.5 text-center sticky right-0 bg-slate-50 shadow-l">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-sm">
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-slate-400">
+                    <td colSpan={17} className="px-6 py-10 text-center text-slate-400">
                       No students found in database.
                     </td>
                   </tr>
                 ) : (
                   filteredStudents.map((student) => (
                     <tr key={student.databaseId} className="hover:bg-slate-50">
-                      <td className="p-4 flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold overflow-hidden">
-                          {student.profilePhoto ? (
-                            <img src={student.profilePhoto} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <User size={20} />
-                          )}
+                      <td className="p-3.5 font-semibold text-blue-600">{student.id}</td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold overflow-hidden shrink-0">
+                            {student.profilePhoto ? (
+                              <img src={student.profilePhoto} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <User size={16} />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-slate-800">{student.name}</p>
+                            <p className="text-xs text-slate-400">{student.email}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-semibold text-slate-800">{student.name}</p>
-                          <p className="text-xs text-slate-500">
-                            <span className="font-semibold text-blue-600">{student.id}</span> • {student.email}
-                          </p>
-                        </div>
                       </td>
-                      <td className="p-4">
-                        <p className="text-slate-700 font-medium">{student.course_class || "Not Provided"}</p>
-                        <p className="text-xs text-slate-400">Grade: {student.grade || "N/A"}</p>
-                      </td>
-                      <td className="p-4">
-                        <p className="text-slate-700">{student.whatsapp || "Not Provided"}</p>
-                        <p className="text-xs text-slate-400">
-                          {[student.state, student.country].filter(Boolean).join(", ") || "Location N/A"}
-                        </p>
-                      </td>
-                      <td className="p-4">
-                        <p className="font-semibold text-slate-700">{student.fee || "Not Set"}</p>
+                      <td className="p-3.5 font-medium text-slate-700">{student.fee || "-"}</td>
+                      <td className="p-3.5">
                         <span
-                          className={`inline-block mt-0.5 px-2 py-0.5 text-xs font-semibold rounded-full ${
+                          className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                             student.payment_status === "Paid"
                               ? "bg-green-100 text-green-700"
                               : student.payment_status === "Pending"
@@ -253,9 +255,18 @@ function Students() {
                           {student.payment_status || "Unpaid"}
                         </span>
                       </td>
-                      <td className="p-4">
+                      <td className="p-3.5 text-slate-700">{student.age || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.grade || "-"}</td>
+                      <td className="p-3.5 font-medium text-slate-700">{student.course_class || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.country || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.state || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.family_name || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.whatsapp || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.teams_id || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.source || "-"}</td>
+                      <td className="p-3.5">
                         <span
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-full ${
+                          className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
                             student.account_status === "Active"
                               ? "bg-green-100 text-green-700"
                               : student.account_status === "Trial"
@@ -266,34 +277,36 @@ function Students() {
                           {student.account_status || "Active"}
                         </span>
                       </td>
-                      <td className="p-4">
-                        <div className="flex items-center justify-center gap-2">
+                      <td className="p-3.5 text-slate-700">{student.trial_date || "-"}</td>
+                      <td className="p-3.5 text-slate-700">{student.joining_date || "-"}</td>
+                      <td className="p-3.5 sticky right-0 bg-white">
+                        <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => {
                               setSelectedStudent(student);
                               setIsEditing(false);
                             }}
-                            className="p-2 rounded-lg text-blue-600 hover:bg-blue-50"
+                            className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50"
                             title="View Full Details"
                           >
-                            <Eye size={18} />
+                            <Eye size={17} />
                           </button>
                           <button
                             onClick={() => {
                               setSelectedStudent(student);
                               setIsEditing(true);
                             }}
-                            className="p-2 rounded-lg text-green-600 hover:bg-green-50"
+                            className="p-1.5 rounded-lg text-green-600 hover:bg-green-50"
                             title="Edit Student"
                           >
-                            <Pencil size={18} />
+                            <Pencil size={17} />
                           </button>
                           <button
                             onClick={() => handleDelete(student.databaseId)}
-                            className="p-2 rounded-lg text-red-600 hover:bg-red-50"
+                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
                             title="Delete Student"
                           >
-                            <Trash2 size={18} />
+                            <Trash2 size={17} />
                           </button>
                         </div>
                       </td>
