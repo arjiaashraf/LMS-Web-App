@@ -26,7 +26,7 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
-const cors = require("cors");
+
 
 app.use(
   cors({
