@@ -10380,7 +10380,6 @@ app.get(
   authenticateToken,
   authorizeRoles("admin"),
   (req, res) => {
-    const XLSX = require("xlsx");
     const query = `
       SELECT 
         CONCAT('STU-00', u.id) AS Student_ID,
@@ -10423,15 +10422,27 @@ app.get(
     db.query(query, (err, results) => {
       if (err) return res.status(500).json({ message: "Database error", error: err });
 
-      const worksheet = XLSX.utils.json_to_sheet(results);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+      const headers = [
+        "Student_ID", "Name", "Family_Name", "Email", "WhatsApp",
+        "Age", "Grade", "Course_Class", "Fee", "Payment_Status",
+        "Joining_Date", "Country", "State", "Teams_ID", "Status"
+      ];
 
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+      const escapeCsv = (val) => {
+        const str = val === null || val === undefined ? "" : String(val);
+        return `"${str.replace(/"/g, '""')}"`;
+      };
 
-      res.setHeader("Content-Disposition", 'attachment; filename="Students_List.xlsx"');
-      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-      res.send(buffer);
+      const csvRows = [
+        headers.join(","),
+        ...results.map((row) => headers.map((h) => escapeCsv(row[h])).join(","))
+      ];
+
+      const csvContent = "\uFEFF" + csvRows.join("\r\n");
+
+      res.setHeader("Content-Disposition", 'attachment; filename="Students_List.csv"');
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.send(csvContent);
     });
   }
 );
