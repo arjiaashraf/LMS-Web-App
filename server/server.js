@@ -19,39 +19,49 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
 const allowedOrigins = (
   process.env.FRONTEND_URL ||
-  "http://localhost:5173,http://localhost:5174"
+  "http://localhost:5173,http://localhost:5174,https://lms-web-app-phi.vercel.app"
 )
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow non-browser clients without an Origin header.
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+const corsOptions = {
+  origin(origin, callback) {
+    const cleanOrigin = origin ? origin.replace(/\/+$/, "") : "";
+    if (
+      !cleanOrigin ||
+      allowedOrigins.includes(cleanOrigin) ||
+      /^https:\/\/lms-web-app.*\.vercel\.app$/.test(cleanOrigin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: false,
+  optionsSuccessStatus: 204,
+};
 
-      return callback(new Error("CORS origin not allowed."));
-    },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-    credentials: false,
-  })
-);
+app.use(cors(corsOptions));
 
 // Limit repeated authentication requests.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 30,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     message: "Too many login attempts. Try again later.",
   },
@@ -59,9 +69,10 @@ const loginLimiter = rateLimit({
 
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 20,
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     message: "Too many verification requests. Try again later.",
   },
@@ -10427,6 +10438,9 @@ app.get(
   }
 );
 // START SERVER
+// START SERVER
+const PORT = process.env.PORT || 5000;
+
 if (!process.env.VERCEL) {
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
