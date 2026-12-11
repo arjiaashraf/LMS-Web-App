@@ -10374,13 +10374,13 @@ app.post('/api/reset-password', async (req, res) => {
     });
   }
 });
-const XLSX = require("xlsx");
 
 app.get(
   "/api/admin/students/export-excel",
   authenticateToken,
   authorizeRoles("admin"),
   (req, res) => {
+    const XLSX = require("xlsx");
     const query = `
       SELECT 
         CONCAT('STU-00', u.id) AS Student_ID,
