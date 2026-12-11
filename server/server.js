@@ -26,7 +26,20 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
+const cors = require("cors");
 
+app.use(
+  cors({
+    origin: [
+      "https://lms-web-app-phi.vercel.app",
+      "http://localhost:5173",
+      "http://localhost:3000"
+    ],
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
+  })
+);
 const allowedOrigins = (
   process.env.FRONTEND_URL ||
   "http://localhost:5173,http://localhost:5174,https://lms-web-app-phi.vercel.app"
