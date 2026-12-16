@@ -116,7 +116,10 @@ function InstructorAssignments({
         throw new Error("Invalid batches response.");
       }
 
-      setBatches(data);
+      const subjectBatches = data.filter(
+        (b: Batch) => !b.course_title?.toLowerCase().includes("quran")
+      );
+      setBatches(subjectBatches);
     } catch (err) {
       setBatchError(
         err instanceof Error

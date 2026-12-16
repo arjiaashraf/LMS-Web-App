@@ -204,7 +204,10 @@ function StudentDashboard() {
             upcomingAssignments: Array.isArray(
               data.upcomingAssignments
             )
-              ? data.upcomingAssignments
+              ? data.upcomingAssignments.filter(
+                  (a: AssignmentPreview) =>
+                    !a.course_title?.toLowerCase().includes("quran")
+                )
               : [],
             upcomingExams: Array.isArray(
               data.upcomingExams

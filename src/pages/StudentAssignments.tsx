@@ -72,7 +72,10 @@ function StudentAssignments() {
       const res = await fetch(`/api/student/assignments/${id}`);
       const data = await res.json();
       if (res.ok && Array.isArray(data)) {
-        setAssignments(data);
+        const subjectAssignments = data.filter(
+          (a: Assignment) => !a.course_title?.toLowerCase().includes("quran")
+        );
+        setAssignments(subjectAssignments);
       } else {
         console.error("Assignments API error:", data);
       }
@@ -313,7 +316,7 @@ function StudentAssignments() {
           <div className="bg-white rounded-xl p-12 text-center">
             <ClipboardList size={45} className="mx-auto text-slate-300 mb-4" />
             <h3 className="text-lg font-bold text-slate-700">No assignments found</h3>
-            <p className="text-sm text-slate-500 mt-1">Assignments from your enrolled courses will appear here.</p>
+            <p className="text-sm text-slate-500 mt-1">Assignments from your enrolled subject courses will appear here.</p>
           </div>
         )}
       </main>

@@ -2786,11 +2786,17 @@ app.post('/api/student/submit-assignment', (req, res) => {
   const checkQuery = `
     SELECT a.id
     FROM assignments a
+    JOIN course_batches cb
+      ON cb.id = a.course_batch_id
+    JOIN courses c
+      ON c.id = cb.course_id
     JOIN course_enrollments ce
       ON ce.course_batch_id = a.course_batch_id
     WHERE a.id = ?
       AND ce.student_id = ?
       AND ce.status = 'Active'
+      AND LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+      AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
     LIMIT 1
   `;
 
@@ -3046,23 +3052,30 @@ app.get('/api/student/dashboard/:id', async (req, res) => {
       ),
 
       // 2. Pending assignments
+      // 2. Pending assignments (Subject courses only)
       query(
         `SELECT COUNT(*) AS total
          FROM assignments a
-         WHERE EXISTS (
-           SELECT 1
-           FROM course_enrollments ce
-           WHERE ce.course_batch_id = a.course_batch_id
-             AND ce.student_id = ?
-             AND ce.status = 'Active'
-         )
-         AND NOT EXISTS (
-           SELECT 1
-           FROM assignment_submissions s
-           WHERE s.assignment_id = a.id
-             AND s.student_id = ?
-             AND s.status IN ('Submitted', 'Graded')
-         )`,
+         JOIN course_batches cb
+           ON cb.id = a.course_batch_id
+         JOIN courses c
+           ON c.id = cb.course_id
+         WHERE LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+           AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
+           AND EXISTS (
+             SELECT 1
+             FROM course_enrollments ce
+             WHERE ce.course_batch_id = a.course_batch_id
+               AND ce.student_id = ?
+               AND ce.status = 'Active'
+           )
+           AND NOT EXISTS (
+             SELECT 1
+             FROM assignment_submissions s
+             WHERE s.assignment_id = a.id
+               AND s.student_id = ?
+               AND s.status IN ('Submitted', 'Graded')
+           )`,
         [studentId, studentId]
       ),
 
@@ -3105,6 +3118,8 @@ app.get('/api/student/dashboard/:id', async (req, res) => {
          JOIN courses c
            ON c.id = cb.course_id
          WHERE a.due_date >= CURDATE()
+           AND LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+           AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
            AND EXISTS (
              SELECT 1
              FROM course_enrollments ce
@@ -3849,13 +3864,15 @@ app.get('/api/student/assignments/:studentId', (req, res) => {
       ) latest ON latest.max_id = s1.id
     ) s ON s.assignment_id = a.id
 
-    WHERE EXISTS (
-      SELECT 1
-      FROM course_enrollments ce
-      WHERE ce.course_batch_id = a.course_batch_id
-        AND ce.student_id = ?
-        AND ce.status = 'Active'
-    )
+    WHERE LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+      AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
+      AND EXISTS (
+        SELECT 1
+        FROM course_enrollments ce
+        WHERE ce.course_batch_id = a.course_batch_id
+          AND ce.student_id = ?
+          AND ce.status = 'Active'
+      )
 
     ORDER BY a.due_date ASC, a.id DESC
   `;
@@ -3892,6 +3909,8 @@ app.get('/api/teacher/assignment-batches/:teacherId', (req, res) => {
     JOIN courses c ON c.id = cb.course_id
     WHERE cb.instructor_id = ?
       AND c.status = 'Published'
+      AND LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+      AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
     ORDER BY c.title, cb.id
   `;
 
@@ -3913,7 +3932,9 @@ app.get('/api/teacher/assignments/:teacherId', (req, res) => {
     SELECT a.*, c.title AS course_title 
     FROM assignments a
     JOIN courses c ON a.course_id = c.id
-    WHERE c.proposed_by = ? OR c.id IN (SELECT course_id FROM course_batches WHERE instructor_id = ?)
+    WHERE (c.proposed_by = ? OR c.id IN (SELECT course_id FROM course_batches WHERE instructor_id = ?))
+      AND LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+      AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
   `;
   db.query(query, [teacherId, teacherId], (err, results) => {
     if (err) return res.status(500).json({ message: "Database error", error: err });
@@ -3957,6 +3978,8 @@ app.post('/api/teacher/assignments', (req, res) => {
     WHERE cb.id = ?
       AND cb.instructor_id = ?
       AND c.status = 'Published'
+      AND LOWER(COALESCE(c.category, '')) NOT LIKE '%quran%'
+      AND LOWER(COALESCE(c.title, '')) NOT LIKE '%quran%'
   `;
 
   db.query(checkQuery, [batchId, teacherId], (checkErr, batches) => {
