@@ -465,7 +465,8 @@ app.use("/api/student", async (req, res, next) => {
     /^\/attendance\/(\d+)$/,
     /^\/class-schedules\/(\d+)$/,
     /^\/exams\/(\d+)$/,
-    /^\/exam-attempt-statuses\/(\d+)$/
+    /^\/exam-attempt-statuses\/(\d+)$/,
+    /^\/complaints\/(\d+)$/,
   ];
 
   for (const pattern of studentIdPatterns) {
@@ -478,7 +479,7 @@ app.use("/api/student", async (req, res, next) => {
 
   // Check student IDs supplied inside JSON.
   // Multipart data is parsed later by Multer.
-  for (const field of ["student_id", "studentId"]) {
+  for (const field of ["student_id", "studentId", "user_id"]) {
     if (
       req.body?.[field] !== undefined &&
       !secureSameUser(req.body[field], userId)
@@ -1227,6 +1228,25 @@ const route = `${req.baseUrl}${req.path}`.replace(/^\/api(?=\/)/, "");
         : deny();
     }
 
+    // =============================================
+    // INSTRUCTOR COMPLAINTS
+    // =============================================
+
+    if (
+      method === "POST" &&
+      route === "/teacher/complaints"
+    ) {
+      return ownId(body.user_id) ? next() : deny();
+    }
+
+    const teacherComplaints = route.match(
+      /^\/teacher\/complaints\/(\d+)$/
+    );
+
+    if (method === "GET" && teacherComplaints) {
+      return ownId(teacherComplaints[1]) ? next() : deny();
+    }
+
     // Unrecognized instructor API: DENY BY DEFAULT.
     return res.status(403).json({
       message: "Instructor route needs authorization policy."
@@ -1361,6 +1381,7 @@ const campus95SecurityGate = async (req, res, next) => {
           /^\/api\/student\/attendance\/(\d+)$/,
           /^\/api\/student\/exams\/(\d+)$/,
           /^\/api\/student\/exam-attempt-statuses\/(\d+)$/,
+          /^\/api\/student\/complaints\/(\d+)$/,
         ];
 
         for (const pattern of studentIdPaths) {
@@ -1376,7 +1397,7 @@ const campus95SecurityGate = async (req, res, next) => {
 
         // Student ID inside JSON or multipart form data.
         const bodyStudentId =
-          req.body?.student_id ?? req.body?.studentId;
+          req.body?.student_id ?? req.body?.studentId ?? req.body?.user_id;
 
         if (
           bodyStudentId !== undefined &&
