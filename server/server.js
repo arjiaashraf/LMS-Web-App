@@ -10560,7 +10560,192 @@ app.get(
     });
   }
 );
-// START SERVER
+
+// =====================================
+// COMPLAINTS SYSTEM (STUDENT, INSTRUCTOR & ADMIN)
+// =====================================
+
+const ensureComplaintsTable = () => {
+  const createSql = `
+    CREATE TABLE IF NOT EXISTS complaints (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      user_role ENUM('student', 'instructor') NOT NULL,
+      category VARCHAR(100) NOT NULL,
+      subject VARCHAR(255) NOT NULL,
+      message TEXT NOT NULL,
+      status ENUM('Pending', 'In Progress', 'Resolved') DEFAULT 'Pending',
+      admin_reply TEXT NULL,
+      replied_at DATETIME NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `;
+  db.query(createSql, (err) => {
+    if (err) console.error('Ensure complaints table error:', err);
+  });
+};
+
+ensureComplaintsTable();
+
+// 1. SUBMIT COMPLAINT (Student or Instructor)
+app.post('/api/complaints', (req, res) => {
+  const { user_id, user_role, category, subject, message } = req.body;
+
+  const userId = Number(user_id);
+  const role = String(user_role || '').toLowerCase();
+
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return res.status(400).json({ message: 'Invalid user ID' });
+  }
+
+  if (!['student', 'instructor'].includes(role)) {
+    return res.status(403).json({ message: 'Only students and instructors can submit complaints' });
+  }
+
+  if (!category || !subject || !subject.trim() || !message || !message.trim()) {
+    return res.status(400).json({ message: 'Category, subject, and message are required' });
+  }
+
+  const insertQuery = `
+    INSERT INTO complaints (user_id, user_role, category, subject, message, status)
+    VALUES (?, ?, ?, ?, ?, 'Pending')
+  `;
+
+  db.query(
+    insertQuery,
+    [userId, role, category.trim(), subject.trim().slice(0, 255), message.trim()],
+    (err, result) => {
+      if (err) {
+        console.error('Submit complaint error:', err);
+        return res.status(500).json({ message: 'Failed to submit complaint' });
+      }
+      res.status(201).json({
+        message: 'Complaint submitted successfully',
+        complaint_id: result.insertId,
+      });
+    }
+  );
+});
+
+// 2. GET MY COMPLAINTS (Student or Instructor)
+app.get('/api/complaints/user/:userId', (req, res) => {
+  const userId = Number(req.params.userId);
+  const role = String(req.query.role || '').toLowerCase();
+
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return res.status(400).json({ message: 'Invalid user ID' });
+  }
+
+  const params = [userId];
+  let roleFilter = '';
+  if (['student', 'instructor'].includes(role)) {
+    roleFilter = 'AND c.user_role = ?';
+    params.push(role);
+  }
+
+  const query = `
+    SELECT
+      c.id,
+      c.user_id,
+      c.user_role,
+      c.category,
+      c.subject,
+      c.message,
+      c.status,
+      c.admin_reply,
+      c.replied_at,
+      c.created_at
+    FROM complaints c
+    WHERE c.user_id = ? ${roleFilter}
+    ORDER BY c.created_at DESC, c.id DESC
+  `;
+
+  db.query(query, params, (err, results) => {
+    if (err) {
+      console.error('Fetch user complaints error:', err);
+      return res.status(500).json({ message: 'Failed to load complaints' });
+    }
+    res.json(results);
+  });
+});
+
+// 3. GET ALL COMPLAINTS (Admin)
+app.get('/api/admin/complaints', (req, res) => {
+  const query = `
+    SELECT
+      c.id,
+      c.user_id,
+      c.user_role,
+      u.name AS user_name,
+      u.email AS user_email,
+      c.category,
+      c.subject,
+      c.message,
+      c.status,
+      c.admin_reply,
+      c.replied_at,
+      c.created_at
+    FROM complaints c
+    JOIN users u ON u.id = c.user_id
+    ORDER BY
+      FIELD(c.status, 'Pending', 'In Progress', 'Resolved'),
+      c.created_at DESC,
+      c.id DESC
+  `;
+
+  db.query(query, (err, results) => {
+    if (err) {
+      console.error('Admin fetch complaints error:', err);
+      return res.status(500).json({ message: 'Failed to load complaints' });
+    }
+    res.json(results);
+  });
+});
+
+// 4. ADMIN RESPOND & UPDATE STATUS
+app.put('/api/admin/complaints/:id/respond', (req, res) => {
+  const complaintId = Number(req.params.id);
+  const { status, admin_reply } = req.body;
+
+  if (!Number.isInteger(complaintId) || complaintId <= 0) {
+    return res.status(400).json({ message: 'Invalid complaint ID' });
+  }
+
+  const allowedStatuses = ['Pending', 'In Progress', 'Resolved'];
+  if (!allowedStatuses.includes(status)) {
+    return res.status(400).json({ message: 'Invalid complaint status' });
+  }
+
+  const cleanReply =
+    typeof admin_reply === 'string' && admin_reply.trim()
+      ? admin_reply.trim()
+      : null;
+
+  const updateQuery = `
+    UPDATE complaints
+    SET
+      status = ?,
+      admin_reply = ?,
+      replied_at = CASE WHEN ? IS NOT NULL THEN NOW() ELSE replied_at END
+    WHERE id = ?
+  `;
+
+  db.query(
+    updateQuery,
+    [status, cleanReply, cleanReply, complaintId],
+    (err, result) => {
+      if (err) {
+        console.error('Admin reply complaint error:', err);
+        return res.status(500).json({ message: 'Failed to update complaint' });
+      }
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ message: 'Complaint not found' });
+      }
+      res.json({ message: 'Complaint response saved successfully' });
+    }
+  );
+});
 // START SERVER
 const PORT = process.env.PORT || 5000;
 

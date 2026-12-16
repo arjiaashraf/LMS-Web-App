@@ -11,6 +11,7 @@ import Attendance from "./pages/Attendance";
 import AdminExams from "./pages/AdminExams";
 import OnlineClasses from "./pages/OnlineClass";
 import Reports from "./pages/Reports";
+import AdminComplaints from "./pages/AdminComplaints";
 import VerifyEmail from "./pages/VerifyEmail";
 
 // ================= AUTH PAGES =================
@@ -37,6 +38,7 @@ import StudentAnnouncements from "./pages/StudentAnnouncements";
 import StudentProfile from "./pages/StudentProfile";
 import StudentOnlineClasses from "./pages/StudentOnlineClasses";
 import StudentExamAttempt from "./pages/StudentExamAttempt";
+import SubmitComplaint from "./pages/SubmitComplaint";
 
 // ================= MAIN APP =================
 
@@ -110,6 +112,11 @@ function App() {
           element={<OnlineClasses />}
         />
 
+        <Route
+          path="/admin/complaints"
+          element={<AdminComplaints />}
+        />
+
         <Route path="/reports" element={<Reports />} />
 
         {/* ========== INSTRUCTOR ROUTES ========== */}
@@ -137,6 +144,13 @@ function App() {
         <Route
           path="/instructor/exams/:examId/extensions"
           element={<InstructorExamExtensions />}
+        />
+
+        {/* ========== STUDENT & INSTRUCTOR COMPLAINTS ========== */}
+
+        <Route
+          path="/submit-complaint"
+          element={<SubmitComplaint />}
         />
 
         {/* ========== STUDENT ROUTES ========== */}

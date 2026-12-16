@@ -1,8 +1,7 @@
-
 import {
   GraduationCap, BookOpen, LogOut, User, Settings,
   FileText, Video, ClipboardCheck, ClipboardList,
-  Users, CalendarClock, RefreshCw, ChevronRight
+  Users, CalendarClock, RefreshCw, ChevronRight, Headphones
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
@@ -13,6 +12,7 @@ import InstructorAssignments from "./InstructorAssignments";
 import InstructorOnlineClasses from "./InstructorOnlineClasses";
 import InstructorAttendance from "./InstructorAttendance";
 import InstructorExams from "./InstructorExams";
+import SubmitComplaint from "./SubmitComplaint";
 
 import { apiFetch } from "../services/api";
 
@@ -23,7 +23,8 @@ type Tab =
   | "assignments"
   | "classes"
   | "attendance"
-  | "exams";
+  | "exams"
+  | "complaints";
 
 type DashboardData = {
   assignedCoursesCount: number;
@@ -326,6 +327,11 @@ function InstructorDashboard() {
       icon: ClipboardList
     },
     {
+      tab: "complaints",
+      name: "Submit Complaint",
+      icon: Headphones
+    },
+    {
       tab: "profile",
       name: "My Profile",
       icon: Settings
@@ -339,7 +345,8 @@ function InstructorDashboard() {
     assignments: "Assignment Management",
     classes: "Online Classes & Schedule",
     attendance: "Attendance Management",
-    exams: "Exams & Results Management"
+    exams: "Exams & Results Management",
+    complaints: "Submit Complaint"
   };
 
   const summaryCards = [
@@ -692,6 +699,12 @@ function InstructorDashboard() {
 
           {activeTab === "exams" && (
             <InstructorExams
+              onBack={() => setActiveTab("dashboard")}
+            />
+          )}
+
+          {activeTab === "complaints" && (
+            <SubmitComplaint
               onBack={() => setActiveTab("dashboard")}
             />
           )}
