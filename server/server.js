@@ -108,20 +108,7 @@ fs.mkdirSync(receiptDirectory, {
 });
 
 
-const receiptStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, receiptDirectory);
-  },
-  filename: (req, file, cb) => {
-    const extension = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'application/pdf': '.pdf'
-    }[file.mimetype];
-
-    cb(null, crypto.randomUUID() + extension);
-  }
-});
+const receiptStorage = multer.memoryStorage();
 
 const receiptUpload = multer({
   storage: receiptStorage,
@@ -1679,13 +1666,9 @@ app.get(
   authenticateToken,
   authorizeRoles("admin"),
   (req, res) => {
-
     const enrollmentId = Number(req.params.enrollmentId);
 
-    if (
-      !Number.isSafeInteger(enrollmentId) ||
-      enrollmentId <= 0
-    ) {
+    if (!Number.isSafeInteger(enrollmentId) || enrollmentId <= 0) {
       return res.status(400).json({
         message: "Invalid enrollment ID."
       });
@@ -1697,7 +1680,6 @@ app.get(
        WHERE id = ?`,
       [enrollmentId],
       (err, results) => {
-
         if (err) {
           return res.status(500).json({
             message: "Database error."
@@ -1710,18 +1692,31 @@ app.get(
           });
         }
 
-        const filename = results[0].payment_proof;
+        const proof = String(results[0].payment_proof).trim();
 
-        if (
-          !/^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(filename)
-        ) {
-          return res.status(404).json({
-            message: "Valid receipt not found."
-          });
+        // 1. Database stored Data URL (Base64)
+        const dataUrlMatch = /^data:(image\/jpeg|image\/png|application\/pdf);base64,(.+)$/s.exec(proof);
+        if (dataUrlMatch) {
+          const mimeType = dataUrlMatch[1];
+          const fileBuffer = Buffer.from(dataUrlMatch[2], "base64");
+          res.setHeader("Content-Type", mimeType);
+          res.setHeader("Content-Length", fileBuffer.length);
+          return res.send(fileBuffer);
         }
 
-        return res.sendFile(filename, {
-          root: receiptDirectory
+        // 2. Fallback for legacy local disk files
+        if (/^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(proof)) {
+          const fullPath = path.join(receiptDirectory, proof);
+          if (!fs.existsSync(fullPath)) {
+            return res.status(404).json({
+              message: "Receipt file no longer exists on server storage."
+            });
+          }
+          return res.sendFile(proof, { root: receiptDirectory });
+        }
+
+        return res.status(404).json({
+          message: "Valid receipt not found."
         });
       }
     );
@@ -3646,6 +3641,8 @@ if (studentId !== req.user.id) {
           });
         }
 
+        const receiptDataUrl = `data:${receipt.mimetype};base64,${receipt.buffer.toString('base64')}`;
+
         const insertQuery = `
           INSERT INTO course_enrollments
           (student_id, course_batch_id, payment_method,
@@ -3660,7 +3657,7 @@ if (studentId !== req.user.id) {
             batchId,
             payment_method,
             transaction_id.trim(),
-            receipt.filename
+            receiptDataUrl
           ],
           (insertErr, result) => {
 

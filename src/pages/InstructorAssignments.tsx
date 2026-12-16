@@ -903,7 +903,7 @@ function InstructorAssignments({
 
                 {!batchError && batches.length === 0 && (
                   <p className="text-xs text-slate-500 mt-1">
-                    No assigned batches found.
+                    No subject course batches found. Assignments are disabled for Quran courses.
                   </p>
                 )}
               </div>
