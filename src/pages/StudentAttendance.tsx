@@ -256,7 +256,7 @@ function StudentAttendance() {
             <ArrowLeft size={20} />
           </Link>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
               <CalendarDays size={20} />
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
@@ -272,7 +272,7 @@ function StudentAttendance() {
             </p>
             <p className="text-xs text-slate-500">Student</p>
           </div>
-          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
             {studentUser.name
               ? studentUser.name.substring(0, 2).toUpperCase()
               : "ST"}
@@ -291,7 +291,7 @@ function StudentAttendance() {
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="border border-slate-300 rounded-lg px-4 py-2 text-sm font-medium text-slate-700 bg-white outline-none focus:border-emerald-600 min-w-44"
+              className="border border-slate-300 rounded-lg px-4 py-2 text-sm font-medium text-slate-700 bg-white outline-none focus:border-blue-600 min-w-44"
             >
               {monthOptions.map((m) => (
                 <option key={m.key} value={m.key}>
@@ -302,7 +302,7 @@ function StudentAttendance() {
             </select>
             <button
               onClick={() => setAppliedMonth(selectedMonth)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition shadow-sm cursor-pointer"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition shadow-sm cursor-pointer"
             >
               View Report
             </button>
@@ -363,7 +363,7 @@ function StudentAttendance() {
             </div>
 
             {/* Attendance Percentage Donut */}
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 flex flex-col items-center justify-center">
+            <div className="rounded-xl bg-blue-50/60 border border-blue-100 p-3 flex flex-col items-center justify-center">
               <p className="text-xs font-bold text-slate-700 mb-1">
                 Attendance Percentage
               </p>
@@ -374,7 +374,7 @@ function StudentAttendance() {
                     cy="42"
                     r={radius}
                     fill="none"
-                    stroke="#e2e8f0"
+                    stroke="#dbeafe"
                     strokeWidth="8"
                   />
                   <circle
@@ -382,7 +382,7 @@ function StudentAttendance() {
                     cy="42"
                     r={radius}
                     fill="none"
-                    stroke="#16a34a"
+                    stroke="#2563eb"
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
@@ -401,7 +401,7 @@ function StudentAttendance() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-emerald-700 text-white text-sm">
+                  <tr className="bg-blue-600 text-white text-sm">
                     <th className="px-5 py-3.5 font-semibold w-24">Date</th>
                     <th className="px-5 py-3.5 font-semibold w-36">Day</th>
                     <th className="px-5 py-3.5 font-semibold w-40">
@@ -453,7 +453,7 @@ function StudentAttendance() {
           {/* FOOTER NOTE + EXPORT BUTTONS */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
             <p className="text-xs sm:text-sm text-slate-600 flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center shrink-0">
+              <span className="w-5 h-5 rounded-full bg-blue-600 text-white inline-flex items-center justify-center shrink-0">
                 <Info size={12} />
               </span>
               <span>
@@ -467,11 +467,11 @@ function StudentAttendance() {
                 onClick={handleExportPDF}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
               >
-                <FileText size={15} className="text-emerald-700" /> Export PDF
+                <FileText size={15} className="text-blue-600" /> Export PDF
               </button>
               <button
                 onClick={handleExportExcel}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
               >
                 <FileSpreadsheet size={15} /> Export Excel
               </button>
@@ -499,7 +499,7 @@ function StudentAttendance() {
                       Present: {c.present} / {c.total} classes
                     </p>
                   </div>
-                  <span className="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                  <span className="text-sm font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
                     {c.percentage}%
                   </span>
                 </div>

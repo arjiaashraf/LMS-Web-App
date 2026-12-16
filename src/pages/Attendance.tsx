@@ -301,7 +301,7 @@ function Attendance() {
             >
               <ArrowLeft size={20} />
             </Link>
-            <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
               <CalendarDays size={22} />
             </div>
             <div>
@@ -319,11 +319,11 @@ function Attendance() {
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
             >
-              <FileText size={15} className="text-emerald-700" /> Export PDF
+              <FileText size={15} className="text-blue-600" /> Export PDF
             </button>
             <button
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
             >
               <FileSpreadsheet size={15} /> Export Excel
             </button>
@@ -383,7 +383,7 @@ function Attendance() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-3 shadow-sm border border-slate-200/80 flex flex-col items-center justify-center">
+          <div className="bg-white rounded-xl p-3 shadow-sm border border-blue-100 flex flex-col items-center justify-center">
             <p className="text-xs font-bold text-slate-700 mb-1">
               Attendance Percentage
             </p>
@@ -402,7 +402,7 @@ function Attendance() {
                   cy="40"
                   r={radius}
                   fill="none"
-                  stroke="#16a34a"
+                  stroke="#2563eb"
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray={circumference}
@@ -429,14 +429,14 @@ function Attendance() {
                 placeholder="Search student, course, lesson topic, instructor..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg pl-10 pr-4 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full border border-slate-300 rounded-lg pl-10 pr-4 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
               />
             </div>
 
             <select
               value={selectedStudentId}
               onChange={(e) => setSelectedStudentId(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-700 bg-white outline-none focus:border-emerald-600"
+              className="border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-700 bg-white outline-none focus:border-blue-600"
             >
               <option value="ALL">All Students</option>
               {studentOptions.map((st) => (
@@ -449,7 +449,7 @@ function Attendance() {
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-700 bg-white outline-none focus:border-emerald-600"
+              className="border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-700 bg-white outline-none focus:border-blue-600"
             >
               <option value="ALL">All Months</option>
               {monthOptions.map((m) => (
@@ -464,7 +464,7 @@ function Attendance() {
 
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-emerald-700 text-white">
+              <thead className="bg-blue-600 text-white">
                 <tr>
                   {[
                     "Date",
@@ -520,7 +520,7 @@ function Attendance() {
 
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+                          <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-xs">
                             {record.studentName.charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -558,7 +558,7 @@ function Attendance() {
                       <td className="px-5 py-3.5">
                         <button
                           onClick={() => setSelectedRecord(record)}
-                          className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                          className="p-2 rounded-lg text-blue-600 hover:bg-blue-50 cursor-pointer"
                           title="View Details"
                         >
                           <Eye size={18} />
@@ -634,7 +634,7 @@ function Attendance() {
             <div className="p-6 border-t flex justify-end">
               <button
                 onClick={() => setSelectedRecord(null)}
-                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium cursor-pointer"
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium cursor-pointer"
               >
                 Close
               </button>

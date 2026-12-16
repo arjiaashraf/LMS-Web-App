@@ -232,7 +232,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
           /* SESSIONS LIST */
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4 border">
             <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Calendar size={20} className="text-emerald-600" /> Select a Class Session to Mark Attendance
+              <Calendar size={20} className="text-blue-600" /> Select a Class Session to Mark Attendance
             </h2>
 
             {sessions.length === 0 ? (
@@ -244,11 +244,11 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                 {sessions.map((session) => (
                   <div
                     key={session.id}
-                    className="border border-slate-200 rounded-xl p-5 hover:border-emerald-500 transition flex flex-col justify-between space-y-4 bg-slate-50/50"
+                    className="border border-slate-200 rounded-xl p-5 hover:border-blue-500 transition flex flex-col justify-between space-y-4 bg-slate-50/50"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">
                           {session.status}
                         </span>
                         <span className="text-xs text-slate-500 flex items-center gap-1">
@@ -256,13 +256,13 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                         </span>
                       </div>
                       <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                        <BookOpen size={18} className="text-emerald-600" /> {session.course_title}
+                        <BookOpen size={18} className="text-blue-600" /> {session.course_title}
                       </h3>
                       <p className="text-xs text-slate-500">
                         Date: {session.session_date.split("T")[0]}
                       </p>
                       {session.lesson_topic && (
-                        <p className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                        <p className="text-xs text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-100">
                           <strong>Lesson:</strong> {session.lesson_topic}
                         </p>
                       )}
@@ -270,7 +270,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
 
                     <button
                       onClick={() => handleSelectSession(session)}
-                      className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Users size={16} /> Mark / Edit Attendance &amp; Lesson
                     </button>
@@ -300,9 +300,9 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
             </div>
 
             {/* DAILY LESSON / TOPIC INPUT */}
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2">
+            <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-2">
               <label className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                <FileText size={16} className="text-emerald-600" />
+                <FileText size={16} className="text-blue-600" />
                 Daily Lesson / Topic Covered Today
               </label>
               <input
@@ -310,7 +310,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                 value={sessionLesson}
                 onChange={(e) => setSessionLesson(e.target.value)}
                 placeholder="e.g., Noorani Qaida - Lesson 5 or Surah Al-Fatiha"
-                className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
               />
               <p className="text-xs text-slate-500">
                 This topic will appear automatically on the Student &amp; Admin Attendance report for all Present students (or customize per student below).
@@ -383,7 +383,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                                   ? sessionLesson || "Same as class lesson"
                                   : "—"
                               }
-                              className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-emerald-500"
+                              className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-blue-500"
                             />
                           </td>
                         </tr>
@@ -402,7 +402,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                   <button
                     onClick={handleSubmitAttendance}
                     disabled={submitting}
-                    className="bg-emerald-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2 shadow-sm cursor-pointer"
+                    className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 shadow-sm cursor-pointer"
                   >
                     <Save size={16} /> {submitting ? "Saving..." : "Save Attendance & Lesson"}
                   </button>
