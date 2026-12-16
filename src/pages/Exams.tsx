@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -113,7 +112,7 @@ function AdminExams() {
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to load exams."
+          data.message || "Failed to load tests."
         );
       }
 
@@ -131,7 +130,7 @@ function AdminExams() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load exams."
+          : "Unable to load tests."
       );
     } finally {
       setLoading(false);
@@ -180,7 +179,7 @@ function AdminExams() {
       if (!response.ok) {
         throw new Error(
           (data as unknown as { message?: string }).message ||
-          "Failed to load exam details."
+          "Failed to load test details."
         );
       }
 
@@ -228,14 +227,14 @@ function AdminExams() {
 
   const cards = [
     {
-      label: "Total Exams",
+      label: "Total Tests",
       value: overview.totalExams,
       icon: ClipboardList,
       color: "text-purple-600",
       background: "bg-purple-100",
     },
     {
-      label: "Published Exams",
+      label: "Published Tests",
       value: overview.publishedExams,
       icon: BookOpen,
       color: "text-blue-600",
@@ -270,10 +269,10 @@ function AdminExams() {
 
             <div>
               <h1 className="text-2xl font-bold text-slate-800">
-                Exams & Results
+                Tests & Results
               </h1>
               <p className="text-sm text-slate-500">
-                Monitor instructor exams and student performance
+                Monitor instructor tests and student performance
               </p>
             </div>
           </div>
@@ -321,16 +320,16 @@ function AdminExams() {
           })}
         </div>
 
-        {/* EXAM LIST */}
+        {/* TEST LIST */}
         <section className="bg-white rounded-xl border shadow-sm">
           <div className="p-6 border-b">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-800">
-                  All Instructor Exams
+                  All Instructor Tests
                 </h2>
                 <p className="text-sm text-slate-500 mt-1">
-                  View exams, results and student attempts
+                  View tests, results and student attempts
                 </p>
               </div>
 
@@ -344,7 +343,7 @@ function AdminExams() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search exam, course, teacher..."
+                    placeholder="Search test, course, teacher..."
                     className="border rounded-lg pl-9 pr-3 py-2.5 text-sm w-full sm:w-64 outline-none focus:border-purple-500"
                   />
                 </div>
@@ -354,9 +353,9 @@ function AdminExams() {
                   onChange={(e) => setFilter(e.target.value)}
                   className="border rounded-lg px-3 py-2.5 text-sm bg-white"
                 >
-                  <option value="All">All Exams</option>
-                  <option value="Published">Published Exams</option>
-                  <option value="Draft">Draft Exams</option>
+                  <option value="All">All Tests</option>
+                  <option value="Published">Published Tests</option>
+                  <option value="Draft">Draft Tests</option>
                   <option value="Results Published">
                     Results Published
                   </option>
@@ -373,18 +372,18 @@ function AdminExams() {
 
           {loading ? (
             <p className="p-8 text-center text-slate-500">
-              Loading exams...
+              Loading tests...
             </p>
           ) : filteredExams.length === 0 ? (
             <p className="p-8 text-center text-slate-500">
-              No exams found.
+              No tests found.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 text-slate-600 border-b">
                   <tr>
-                    <th className="p-4">Exam</th>
+                    <th className="p-4">Test</th>
                     <th className="p-4">Course</th>
                     <th className="p-4">Instructor</th>
                     <th className="p-4">Date</th>
@@ -499,12 +498,12 @@ function AdminExams() {
             </div>
 
             <div className="p-6 space-y-6">
-              {/* EXAM DETAILS */}
+              {/* TEST DETAILS */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-slate-50 rounded-lg p-4">
                   <p className="text-xs text-slate-500 flex items-center gap-2">
                     <Calendar size={14} />
-                    Exam Date
+                    Test Date
                   </p>
                   <p className="font-bold mt-2">
                     {dateLabel(selectedExam.exam_date)}
@@ -513,7 +512,7 @@ function AdminExams() {
 
                 <div className="bg-slate-50 rounded-lg p-4">
                   <p className="text-xs text-slate-500">
-                    Exam Type
+                    Test Type
                   </p>
                   <p className="font-bold mt-2">
                     {selectedExam.exam_type}
@@ -652,7 +651,7 @@ function AdminExams() {
               </div>
 
               <div className="border-t pt-4 text-xs text-slate-500">
-                Admin monitoring only. Exam creation,
+                Admin monitoring only. Test creation,
                 marks editing and result publication
                 remain under the instructor module.
               </div>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch as fetch } from "../services/api";
@@ -177,7 +176,7 @@ export default function InstructorExamExtensions() {
               Manage Extensions & Retakes
             </h1>
             <p className="text-slate-500 mt-1">
-              {exam?.title || "Online Examination"}
+              {exam?.title || "Online Test"}
             </p>
           </div>
 
@@ -186,7 +185,7 @@ export default function InstructorExamExtensions() {
             className="flex gap-2 items-center text-purple-700"
           >
             <ArrowLeft size={18} />
-            Back to Exams
+            Back to Tests
           </Link>
         </header>
 
@@ -278,7 +277,7 @@ export default function InstructorExamExtensions() {
                   </h2>
 
                   <p className="text-sm text-slate-500">
-                    Individual exam permission
+                    Individual test permission
                   </p>
                 </div>
 
@@ -357,7 +356,7 @@ export default function InstructorExamExtensions() {
                       className="w-full border p-3 rounded-lg"
                     >
                       <option value="0">
-                        0 — Missed exam extension
+                        0 — Missed test extension
                       </option>
                       <option value="1">1 extra attempt</option>
                       <option value="2">2 extra attempts</option>

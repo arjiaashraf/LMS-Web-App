@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch as fetch } from "../services/api";
@@ -249,7 +248,7 @@ export default function StudentExams() {
     return () => clearInterval(interval);
   }, []);
 
-  // ========== LOAD STUDENT EXAMS ==========
+  // ========== LOAD STUDENT TESTS ==========
 
   useEffect(() => {
     const studentId = getStudentId();
@@ -291,7 +290,7 @@ export default function StudentExams() {
 
         if (!examResponse.ok) {
           throw new Error(
-            examData.message || "Failed to load exams."
+            examData.message || "Failed to load tests."
           );
         }
 
@@ -325,7 +324,7 @@ export default function StudentExams() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load examinations."
+              : "Unable to load tests."
           );
         }
       } finally {
@@ -345,14 +344,14 @@ export default function StudentExams() {
     setPage(1);
   };
 
-  // ========== EXAM AVAILABILITY ==========
+  // ========== TEST AVAILABILITY ==========
 
   function getAvailability(exam: Exam): Availability {
     if (exam.exam_status !== "Published") {
       return {
         label: "Draft",
         canStart: false,
-        message: "Exam has not been published.",
+        message: "Test has not been published.",
       };
     }
 
@@ -360,7 +359,7 @@ export default function StudentExams() {
       return {
         label: "Unavailable",
         canStart: false,
-        message: "This legacy exam is not configured for online attempts.",
+        message: "This legacy test is not configured for online attempts.",
       };
     }
 
@@ -375,7 +374,7 @@ export default function StudentExams() {
       return {
         label: "Not Ready",
         canStart: false,
-        message: "Exam schedule is incomplete.",
+        message: "Test schedule is incomplete.",
       };
     }
 
@@ -386,7 +385,7 @@ export default function StudentExams() {
       return {
         label: "Result Published",
         canStart: false,
-        message: "Your examination result is available.",
+        message: "Your test result is available.",
       };
     }
 
@@ -412,7 +411,7 @@ export default function StudentExams() {
         label: "In Progress",
         canStart: true,
         message:
-          "Your examination is in progress. Resume before the timer expires.",
+          "Your test is in progress. Resume before the timer expires.",
       };
     }
 
@@ -441,26 +440,9 @@ export default function StudentExams() {
         label: "Submitted",
         canStart: false,
         message:
-          "You have submitted this examination.",
+          "You have submitted this test.",
       };
     }
-    if (hasCompletedAttempt && !canRetake) {
-  return {
-    label: "Submitted",
-    canStart: false,
-    message: "You have submitted this examination.",
-  };
-}
-
-if (now < start) {
-  return {
-    label: canRetake ? "Retake Upcoming" : "Upcoming",
-    canStart: false,
-    message: canRetake
-      ? "Your instructor has scheduled an additional attempt."
-      : "Exam has not started yet.",
-  };
-}
 
     if (now < start) {
       return {
@@ -469,10 +451,10 @@ if (now < start) {
           : "Upcoming",
         canStart: false,
         message: exam.extension_id
-          ? `Your individual exam window opens on ${formatDate(
+          ? `Your individual test window opens on ${formatDate(
               exam.exam_date
             )} at ${formatTime(exam.exam_start_time)}.`
-          : `Exam opens on ${formatDate(
+          : `Test opens on ${formatDate(
               exam.exam_date
             )} at ${formatTime(exam.exam_start_time)}.`,
       };
@@ -492,7 +474,7 @@ if (now < start) {
         label: "Missed",
         canStart: false,
         message:
-          "You did not attempt this exam before the closing time.",
+          "You did not attempt this test before the closing time.",
       };
     }
 
@@ -518,12 +500,12 @@ if (now < start) {
       label: "Available",
       canStart: true,
       message: exam.extension_id
-        ? "Your individual exam extension is available now."
-        : "Your examination is available now.",
+        ? "Your individual test extension is available now."
+        : "Your test is available now.",
     };
   }
 
-  // ========== START / RESUME EXAM ==========
+  // ========== START / RESUME TEST ==========
 
   async function handleStartExam(exam: Exam) {
     if (startingExamId !== null) return;
@@ -571,7 +553,7 @@ if (now < start) {
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Unable to start examination."
+          data.message || "Unable to start test."
         );
       }
 
@@ -602,7 +584,7 @@ if (now < start) {
         [exam.id]:
           err instanceof Error
             ? err.message
-            : "Unable to start exam.",
+            : "Unable to start test.",
       }));
     } finally {
       setStartingExamId(null);
@@ -661,7 +643,7 @@ if (now < start) {
 
           <div>
             <h1 className="text-2xl font-bold text-slate-800">
-              Exams & Results
+              Tests & Results
             </h1>
 
             <p className="text-sm text-slate-500">
@@ -674,7 +656,7 @@ if (now < start) {
           type="button"
           onClick={() => setReloadKey((key) => key + 1)}
           className="p-2 rounded-lg hover:bg-slate-100"
-          aria-label="Refresh exams"
+          aria-label="Refresh tests"
         >
           <RefreshCw size={19} />
         </button>
@@ -689,11 +671,11 @@ if (now < start) {
 
           <div>
             <h2 className="text-2xl font-bold">
-              My Examinations
+              My Tests & Assessments
             </h2>
 
             <p className="text-purple-100 mt-1">
-              View upcoming exams, attempt online papers,
+              View upcoming tests, attempt online papers,
               and check published results.
             </p>
           </div>
@@ -703,11 +685,11 @@ if (now < start) {
         <div
           className="flex flex-wrap gap-2 mb-5"
           role="group"
-          aria-label="Filter exams"
+          aria-label="Filter tests"
         >
           {(
             [
-              ["all", "All Exams"],
+              ["all", "All Tests"],
               ["upcoming", "Upcoming"],
               ["results", "My Results"],
             ] as const
@@ -731,7 +713,7 @@ if (now < start) {
         {/* LOAD / ERROR */}
         {loading ? (
           <p className="text-slate-500 bg-white rounded-xl p-8 text-center">
-            Loading exams...
+            Loading tests...
           </p>
         ) : error ? (
           <div
@@ -752,7 +734,7 @@ if (now < start) {
           </div>
         ) : exams.length === 0 ? (
           <div className="bg-white p-10 rounded-xl text-center text-slate-500">
-            No online examinations found.
+            No online tests found.
           </div>
         ) : (
           <div className="space-y-5">
@@ -771,10 +753,10 @@ if (now < start) {
 
               const startLabel =
                 availability.label === "In Progress"
-                  ? "Resume Exam"
+                  ? "Resume Test"
                   : availability.label === "Retake Available"
                     ? "Start Retake"
-                    : "Start Exam";
+                    : "Start Test";
 
               return (
                 <article
@@ -787,7 +769,7 @@ if (now < start) {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      {/* EXAM TITLE */}
+                      {/* TEST TITLE */}
                       <div className="flex flex-wrap justify-between gap-3">
                         <h3 className="text-lg font-bold text-slate-800">
                           {exam.title}
@@ -813,12 +795,12 @@ if (now < start) {
 
                           <p className="mt-1">
                             Your instructor has assigned you
-                            a separate exam schedule.
+                            a separate test schedule.
                           </p>
                         </div>
                       )}
 
-                      {/* EXAM DETAILS */}
+                      {/* TEST DETAILS */}
                       <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm text-slate-500 mt-4">
                         <span className="inline-flex gap-2 items-center">
                           <CalendarDays size={16} />
@@ -963,12 +945,12 @@ if (now < start) {
 {availability.label === "Retake Upcoming"
   ? "Retake Opens on Scheduled Date"
   : availability.label === "Upcoming"
-    ? "Exam Not Started Yet"
+    ? "Test Not Started Yet"
     : availability.label === "Submitted"
       ? "Already Submitted"
       : availability.label === "Result Published"
         ? "Result Published"
-        : "Exam Unavailable"}
+        : "Test Unavailable"}
                                   </>
                                 )}
                               </button>
