@@ -19,9 +19,6 @@ import {
   Trash2,
 } from "lucide-react";
 
-
-// MySQL DATE must be provided by the API as YYYY-MM-DD (not an ISO timestamp).
-// Avoid converting date-only values through new Date(), which can shift days.
 const formatExamDate = (value: string | null | undefined): string => {
   if (!value) return "N/A";
   const dateOnly = value.trim().slice(0, 10);
@@ -45,7 +42,7 @@ type Exam = {
   total_marks: number;
   exam_date: string;
   exam_status: "Draft" | "Published";
-  exam_mode: "Online" | "Offline"; // Legacy DB records are excluded from this online UI.
+  exam_mode: "Online" | "Offline";
   start_time: string | null;
   duration_minutes: number | null;
   attempt_limit: number;
@@ -93,7 +90,6 @@ interface InstructorExamsProps {
   onBack?: () => void;
 }
 
-// Convert stored JSON options to array
 const parseQuestionOptions = (
   options: ExamQuestion["options"]
 ): string[] => {
@@ -141,10 +137,10 @@ function InstructorExams({ onBack }: InstructorExamsProps) {
   const [creatingExam, setCreatingExam] = useState(false);
   const [examError, setExamError] = useState("");
 
-  // Create Exam Form
+  // Create Test Form
   const [courseId, setCourseId] = useState("");
   const [title, setTitle] = useState("");
-  const [examType, setExamType] = useState("Midterm");
+  const [examType, setExamType] = useState("Weekly Test");
   const [totalMarks, setTotalMarks] = useState("");
   const [examDate, setExamDate] = useState("");
 
@@ -166,9 +162,8 @@ function InstructorExams({ onBack }: InstructorExamsProps) {
   const [correctAnswer, setCorrectAnswer] = useState("");
   const [questionMarks, setQuestionMarks] = useState("1");
 
-  // ========== EXAM SETTINGS STATES ==========
+  // ========== TEST SETTINGS STATES ==========
 
-  // Published or draft online exams can be rescheduled only if nobody attempted them.
   const [rescheduleExam, setRescheduleExam] = useState<Exam | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
@@ -177,7 +172,6 @@ function InstructorExams({ onBack }: InstructorExamsProps) {
   const [savingReschedule, setSavingReschedule] = useState(false);
 
   const [settingsExam, setSettingsExam] = useState<Exam | null>(null);
-
 
   const [durationMinutes, setDurationMinutes] = useState("60");
   const [startTime, setStartTime] = useState("09:00");
@@ -192,13 +186,13 @@ function InstructorExams({ onBack }: InstructorExamsProps) {
     useState<number | null>(null);
 
   const [assignmentMarks, setAssignmentMarks] =
-  useState<AssignmentMark[]>([]);
+    useState<AssignmentMark[]>([]);
 
-const [loadingAssignmentMarks, setLoadingAssignmentMarks] =
-  useState(false);
+  const [loadingAssignmentMarks, setLoadingAssignmentMarks] =
+    useState(false);
 
-const [assignmentMarksError, setAssignmentMarksError] =
-  useState("");
+  const [assignmentMarksError, setAssignmentMarksError] =
+    useState("");
 
   // ========== AUTHENTICATION ==========
 
@@ -230,7 +224,7 @@ const [assignmentMarksError, setAssignmentMarksError] =
     }
   };
 
-  // ========== FETCH EXAMS ==========
+  // ========== FETCH TESTS ==========
 
   const fetchInstructorExams = async () => {
     try {
@@ -244,11 +238,11 @@ const [assignmentMarksError, setAssignmentMarksError] =
         setExams(data.filter((exam: Exam) => exam.exam_mode === "Online"));
       }
     } catch (error) {
-      console.error("Fetch exams error:", error);
+      console.error("Fetch tests error:", error);
     }
   };
 
-  // ========== CREATE EXAM ==========
+  // ========== CREATE TEST ==========
 
   const handleCreateExam = async (
     e: FormEvent<HTMLFormElement>
@@ -283,14 +277,14 @@ const [assignmentMarksError, setAssignmentMarksError] =
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to create exam."
+          data.message || "Failed to create test."
         );
       }
 
       setShowModal(false);
       setCourseId("");
       setTitle("");
-      setExamType("Midterm");
+      setExamType("Weekly Test");
       setTotalMarks("");
       setExamDate("");
 
@@ -299,21 +293,21 @@ const [assignmentMarksError, setAssignmentMarksError] =
       setExamError(
         error instanceof Error
           ? error.message
-          : "Failed to create exam."
+          : "Failed to create test."
       );
     } finally {
       setCreatingExam(false);
     }
   };
 
-  // ========== DELETE EXAM ==========
+  // ========== DELETE TEST ==========
 
   const handleDeleteExam = async (exam: Exam) => {
     if (deletingExamId !== null) return;
 
     const confirmed = window.confirm(
       `Delete "${exam.title}"?\n\n` +
-      "This will permanently delete the exam along with its questions, student attempts, submissions, marks, and extensions."
+      "This will permanently delete the test along with its questions, student attempts, submissions, marks, and extensions."
     );
 
     if (!confirmed) return;
@@ -338,7 +332,7 @@ const [assignmentMarksError, setAssignmentMarksError] =
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to delete exam."
+          data.message || "Failed to delete test."
         );
       }
 
@@ -358,63 +352,61 @@ const [assignmentMarksError, setAssignmentMarksError] =
       await fetchInstructorExams();
       alert(
         data.message ||
-        "Exam and all related submissions and marks deleted successfully."
+        "Test and all related submissions and marks deleted successfully."
       );
     } catch (error) {
       alert(
         error instanceof Error
           ? error.message
-          : "Failed to delete exam."
+          : "Failed to delete test."
       );
     } finally {
       setDeletingExamId(null);
     }
   };
-  
 
-  
-const fetchAssignmentMarks = async (batchId?: number) => {
-  if (!batchId) {
-    setAssignmentMarks([]);
-    return;
-  }
-
-  setLoadingAssignmentMarks(true);
-  setAssignmentMarksError("");
-
-  try {
-    const response = await fetch(
-      `/api/teacher/batches/${batchId}/assignment-marks/${teacherId}`
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message || "Failed to load assignment marks."
-      );
+  const fetchAssignmentMarks = async (batchId?: number) => {
+    if (!batchId) {
+      setAssignmentMarks([]);
+      return;
     }
 
-    setAssignmentMarks(
-      Array.isArray(data.assignments)
-        ? data.assignments
-        : []
-    );
-  } catch (error) {
-    setAssignmentMarks([]);
+    setLoadingAssignmentMarks(true);
+    setAssignmentMarksError("");
 
-    setAssignmentMarksError(
-      error instanceof Error
-        ? error.message
-        : "Unable to load assignment marks."
-    );
-  } finally {
-    setLoadingAssignmentMarks(false);
-  }
-};
+    try {
+      const response = await fetch(
+        `/api/teacher/batches/${batchId}/assignment-marks/${teacherId}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to load assignment marks."
+        );
+      }
+
+      setAssignmentMarks(
+        Array.isArray(data.assignments)
+          ? data.assignments
+          : []
+      );
+    } catch (error) {
+      setAssignmentMarks([]);
+
+      setAssignmentMarksError(
+        error instanceof Error
+          ? error.message
+          : "Unable to load assignment marks."
+      );
+    } finally {
+      setLoadingAssignmentMarks(false);
+    }
+  };
 
   // ========== FETCH GRADING STUDENTS ==========
-    const handleSelectExam = async (exam: Exam) => {
+  const handleSelectExam = async (exam: Exam) => {
     setSelectedExam(exam);
     void fetchAssignmentMarks(exam.course_batch_id);
     setStudentResults([]);
@@ -466,7 +458,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
     );
   };
 
-  // ========== GRADE CALCULATION (adjust thresholds to your university policy) ==========
+  // ========== GRADE CALCULATION ==========
 
   const calculateGrade = (marks: number | string | null, total: number) => {
     if (marks === null || marks === "" || !Number.isFinite(Number(marks)) || total <= 0) return "—";
@@ -479,7 +471,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
     return "F";
   };
 
-  // ========== SAVE ONLINE FEEDBACK (marks remain unchanged) ==========
+  // ========== SAVE ONLINE FEEDBACK ==========
 
   const handleSaveFeedback = async (student: StudentResult) => {
     if (!selectedExam || selectedExam.exam_mode !== "Online" ||
@@ -620,7 +612,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
     if (questionExam.exam_status === "Published") {
       setQuestionError(
-        "Cannot add questions to a published exam."
+        "Cannot add questions to a published test."
       );
       return;
     }
@@ -651,7 +643,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
       Number(questionExam.total_marks)
     ) {
       setQuestionError(
-        "Question marks exceed the total exam marks."
+        "Question marks exceed the total test marks."
       );
       return;
     }
@@ -755,7 +747,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
     }
   };
 
-  // ========== RESCHEDULE ONLINE EXAM ==========
+  // ========== RESCHEDULE ONLINE TEST ==========
 
   const openRescheduleExam = (exam: Exam) => {
     setRescheduleExam(exam);
@@ -786,11 +778,11 @@ const fetchAssignmentMarks = async (batchId?: number) => {
       );
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.message || "Could not reschedule the exam.");
+        throw new Error(data.message || "Could not reschedule the test.");
       }
       setRescheduleExam(null);
       await fetchInstructorExams();
-      alert("Exam rescheduled successfully. Students will see the new date after refresh.");
+      alert("Test rescheduled successfully. Students will see the new date after refresh.");
     } catch (error) {
       setRescheduleError(error instanceof Error ? error.message : "Reschedule failed.");
     } finally {
@@ -798,7 +790,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
     }
   };
 
-  // ========== OPEN EXAM SETTINGS ==========
+  // ========== OPEN TEST SETTINGS ==========
 
   const openExamSettings = (exam: Exam) => {
     setSettingsExam(exam);
@@ -816,7 +808,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
     setSettingsError("");
   };
 
-  // ========== SAVE EXAM SETTINGS ==========
+  // ========== SAVE TEST SETTINGS ==========
 
   const handleSaveExamSettings = async (
     e: FormEvent<HTMLFormElement>
@@ -857,26 +849,26 @@ const fetchAssignmentMarks = async (batchId?: number) => {
       await fetchInstructorExams();
 
       setSettingsExam(null);
-      alert("Exam settings saved successfully!");
+      alert("Test settings saved successfully!");
     } catch (error) {
       setSettingsError(
         error instanceof Error
           ? error.message
-          : "Failed to save exam settings."
+          : "Failed to save test settings."
       );
     } finally {
       setSavingSettings(false);
     }
   };
 
-  // ========== PUBLISH EXAM ==========
+  // ========== PUBLISH TEST ==========
 
   const handlePublishExam = async (exam: Exam) => {
     if (publishingExamId !== null) return;
 
     const confirmed = window.confirm(
       `Publish "${exam.title}"?\n\n` +
-      "Make sure all questions and exam settings are correct."
+      "Make sure all questions and test settings are correct."
     );
 
     if (!confirmed) return;
@@ -901,18 +893,18 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to publish exam."
+          data.message || "Failed to publish test."
         );
       }
 
       await fetchInstructorExams();
 
-      alert("Exam published successfully!");
+      alert("Test published successfully!");
     } catch (error) {
       alert(
         error instanceof Error
           ? error.message
-          : "Failed to publish exam."
+          : "Failed to publish test."
       );
     } finally {
       setPublishingExamId(null);
@@ -954,13 +946,13 @@ const fetchAssignmentMarks = async (batchId?: number) => {
             <h1 className="text-2xl font-bold text-slate-800">
               {selectedExam
                 ? `Grading: ${selectedExam.title}`
-                : "Exams & Assessments"}
+                : "Tests & Assessments"}
             </h1>
 
             <p className="text-sm text-slate-500">
               {selectedExam
                 ? `Course: ${selectedExam.course_title}`
-                : "Create and manage student assessments"}
+                : "Create and manage weekly & monthly student tests"}
             </p>
           </div>
         </div>
@@ -984,13 +976,13 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               className="flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-lg font-medium transition"
             >
               <Plus size={18} />
-              Create New Exam
+              Create New Test
             </button>
           </div>
         )}
       </div>
 
-      {/* ========== EXAM LIST ========== */}
+      {/* ========== TEST LIST ========== */}
 
       {!selectedExam ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1003,7 +995,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               />
 
               <p className="text-slate-600 font-medium">
-                No exams created yet.
+                No tests created yet.
               </p>
             </div>
           ) : (
@@ -1013,7 +1005,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                 className="bg-white rounded-xl p-5 border shadow-sm flex flex-col justify-between"
               >
                 <div>
-                  {/* COURSE AND EXAM TYPE */}
+                  {/* COURSE AND TEST TYPE */}
 
                   <div className="flex justify-between items-start gap-2 mb-3">
                     <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-md flex items-center gap-1">
@@ -1030,7 +1022,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     {exam.title}
                   </h3>
 
-                  {/* EXAM DETAILS */}
+                  {/* TEST DETAILS */}
 
                   <div className="space-y-2 text-sm text-slate-600">
 
@@ -1065,23 +1057,19 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                       </strong>
                     </p>
 
-                    {(
-                      <>
-                        <p className="text-sm">
-                          Duration:{" "}
-                          <strong>
-                            {exam.duration_minutes || 0} Minutes
-                          </strong>
-                        </p>
+                    <p className="text-sm">
+                      Duration:{" "}
+                      <strong>
+                        {exam.duration_minutes || 0} Minutes
+                      </strong>
+                    </p>
 
-                        <p className="text-sm">
-                          Start Time:{" "}
-                          <strong>
-                            {exam.start_time?.slice(0, 5) || "--"}
-                          </strong>
-                        </p>
-                      </>
-                    )}
+                    <p className="text-sm">
+                      Start Time:{" "}
+                      <strong>
+                        {exam.start_time?.slice(0, 5) || "--"}
+                      </strong>
+                    </p>
                   </div>
                 </div>
 
@@ -1089,11 +1077,11 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
                 <div className="mt-5 pt-4 border-t space-y-3">
 
-                  {/* EXAM STATUS */}
+                  {/* TEST STATUS */}
 
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-500">
-                      Exam Status
+                      Test Status
                     </span>
 
                     <span
@@ -1107,7 +1095,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     </span>
                   </div>
 
-                  {/* EXAM SETTINGS */}
+                  {/* TEST SETTINGS */}
 
                   <button
                     type="button"
@@ -1118,7 +1106,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     className="w-full bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
                   >
                     <Settings size={17} />
-                    Exam Settings
+                    Test Settings
                   </button>
 
                   {exam.exam_mode === "Online" && (
@@ -1128,11 +1116,11 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                       className="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
                     >
                       <Calendar size={17} />
-                      Extend / Reschedule Exam
+                      Extend / Reschedule Test
                     </button>
                   )}
 
-                  {/* PUBLISH EXAM */}
+                  {/* PUBLISH TEST */}
 
                   {exam.exam_status !== "Published" && (
                     <button
@@ -1148,7 +1136,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                       <Send size={17} />
                       {publishingExamId === exam.id
                         ? "Publishing..."
-                        : "Publish Exam"}
+                        : "Publish Test"}
                     </button>
                   )}
 
@@ -1165,34 +1153,32 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     Manage Questions
                   </button>
 
+                  {/* REVIEW STUDENT SUBMISSIONS */}
 
-                  
-{/* REVIEW STUDENT SUBMISSIONS */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/instructor/exams/${exam.id}/submissions`)
+                    }
+                    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
+                  >
+                    <ClipboardList size={17} />
+                    Review Student Answers
+                  </button>
 
-<button
-  type="button"
-  onClick={() =>
-    navigate(`/instructor/exams/${exam.id}/submissions`)
-  }
-  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
->
-  <ClipboardList size={17} />
-  Review Student Answers
-</button>
+                  {exam.exam_mode === "Online" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(`/instructor/exams/${exam.id}/extensions`)
+                      }
+                      className="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
+                    >
+                      Manage Extensions / Retakes
+                    </button>
+                  )}
 
-{exam.exam_mode === "Online" && (
-  <button
-    type="button"
-    onClick={() =>
-      navigate(`/instructor/exams/${exam.id}/extensions`)
-    }
-    className="w-full bg-amber-50 hover:bg-amber-100 text-amber-800 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2"
-  >
-    Manage Extensions / Retakes
-  </button>
-)}
-
-                  {/* DELETE EXAM */}
+                  {/* DELETE TEST */}
 
                   <button
                     type="button"
@@ -1203,9 +1189,8 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     <Trash2 size={17} />
                     {deletingExamId === exam.id
                       ? "Deleting..."
-                      : "Delete Exam"}
+                      : "Delete Test"}
                   </button>
-
 
                 </div>
               </div>
@@ -1221,7 +1206,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
           <div className="flex justify-between items-center border-b pb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-800">
-                Online Exam Results & Feedback
+                Online Test Results & Feedback
               </h2>
 
               <p className="text-xs text-slate-500 mt-1">
@@ -1236,7 +1221,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               }
               className="text-sm text-slate-600 border px-3 py-1.5 rounded-lg hover:bg-slate-50"
             >
-              Back to Exams List
+              Back to Tests List
             </button>
           </div>
 
@@ -1246,7 +1231,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
             </p>
           ) : studentResults.length === 0 ? (
             <p className="text-center py-10 text-slate-500">
-              No students enrolled in this exam batch.
+              No students enrolled in this batch.
             </p>
           ) : (
             <div className="space-y-4">
@@ -1266,8 +1251,6 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                       <th className="p-3">Status</th>
                     </tr>
                   </thead>
-
-
 
                   <tbody className="divide-y text-slate-700">
                     {studentResults.map((student) => (
@@ -1328,20 +1311,19 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                           />
                         </td>
 
-                        {(
-                          <td className="p-3">
-                            {student.status === "Graded" && selectedExam.result_published !== 1 ? (
-                              <button
-                                type="button"
-                                disabled={savingFeedbackId !== null}
-                                onClick={() => void handleSaveFeedback(student)}
-                                className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs whitespace-nowrap"
-                              >
-                                {savingFeedbackId === student.student_id ? "Saving..." : "Save Feedback"}
-                              </button>
-                            ) : <span className="text-xs text-slate-500">{selectedExam.result_published === 1 ? "Published" : "Awaiting grading"}</span>}
-                          </td>
-                        )}
+                        <td className="p-3">
+                          {student.status === "Graded" && selectedExam.result_published !== 1 ? (
+                            <button
+                              type="button"
+                              disabled={savingFeedbackId !== null}
+                              onClick={() => void handleSaveFeedback(student)}
+                              className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs whitespace-nowrap"
+                            >
+                              {savingFeedbackId === student.student_id ? "Saving..." : "Save Feedback"}
+                            </button>
+                          ) : <span className="text-xs text-slate-500">{selectedExam.result_published === 1 ? "Published" : "Awaiting grading"}</span>}
+                        </td>
+
                         <td className="p-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -1366,94 +1348,94 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
               {/* ========== ASSIGNMENT MARKS (READ ONLY) ========== */}
 
-<section className="mt-8 border-t pt-6 space-y-4">
-  <div>
-    <h3 className="text-lg font-bold text-slate-800">
-      Assignment Marks & Results
-    </h3>
+              <section className="mt-8 border-t pt-6 space-y-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">
+                    Assignment Marks & Results
+                  </h3>
 
-    <p className="text-sm text-slate-500 mt-1">
-      Assignment grades from the same course batch.
-      Marks are managed in the Assignments module.
-    </p>
-  </div>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Assignment grades from the same course batch.
+                    Marks are managed in the Assignments module.
+                  </p>
+                </div>
 
-  {loadingAssignmentMarks ? (
-    <p className="text-sm text-slate-500">
-      Loading assignment results...
-    </p>
-  ) : assignmentMarksError ? (
-    <p className="text-sm text-red-600">
-      {assignmentMarksError}
-    </p>
-  ) : assignmentMarks.length === 0 ? (
-    <p className="text-sm text-slate-500">
-      No assignments found for this batch.
-    </p>
-  ) : (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-slate-600">
-          <tr>
-            <th className="p-3">Assignment</th>
-            <th className="p-3">Student</th>
-            <th className="p-3">Marks</th>
-            <th className="p-3">Feedback</th>
-            <th className="p-3">Status</th>
-          </tr>
-        </thead>
+                {loadingAssignmentMarks ? (
+                  <p className="text-sm text-slate-500">
+                    Loading assignment results...
+                  </p>
+                ) : assignmentMarksError ? (
+                  <p className="text-sm text-red-600">
+                    {assignmentMarksError}
+                  </p>
+                ) : assignmentMarks.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    No assignments found for this batch.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="p-3">Assignment</th>
+                          <th className="p-3">Student</th>
+                          <th className="p-3">Marks</th>
+                          <th className="p-3">Feedback</th>
+                          <th className="p-3">Status</th>
+                        </tr>
+                      </thead>
 
-        <tbody className="divide-y">
-          {assignmentMarks.map((item) => (
-            <tr
-              key={`${item.assignment_id}-${item.student_id}`}
-              className="hover:bg-slate-50"
-            >
-              <td className="p-3 font-medium">
-                {item.assignment_title}
-              </td>
+                      <tbody className="divide-y">
+                        {assignmentMarks.map((item) => (
+                          <tr
+                            key={`${item.assignment_id}-${item.student_id}`}
+                            className="hover:bg-slate-50"
+                          >
+                            <td className="p-3 font-medium">
+                              {item.assignment_title}
+                            </td>
 
-              <td className="p-3">
-                {item.student_name}
-              </td>
+                            <td className="p-3">
+                              {item.student_name}
+                            </td>
 
-              <td className="p-3">
-                {item.status === "Graded" &&
-                item.marks_obtained !== null
-                  ? `${item.marks_obtained} / ${item.total_marks}`
-                  : "—"}
-              </td>
+                            <td className="p-3">
+                              {item.status === "Graded" &&
+                              item.marks_obtained !== null
+                                ? `${item.marks_obtained} / ${item.total_marks}`
+                                : "—"}
+                            </td>
 
-              <td className="p-3 text-slate-600">
-                {item.status === "Graded"
-                  ? item.feedback || "—"
-                  : "—"}
-              </td>
+                            <td className="p-3 text-slate-600">
+                              {item.status === "Graded"
+                                ? item.feedback || "—"
+                                : "—"}
+                            </td>
 
-              <td className="p-3">
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    item.status === "Graded"
-                      ? "bg-green-100 text-green-700"
-                      : item.status === "Submitted"
-                        ? "bg-blue-100 text-blue-700"
-                        : "bg-amber-100 text-amber-700"
-                  }`}
-                >
-                  {item.status}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )}
-</section>
+                            <td className="p-3">
+                              <span
+                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                  item.status === "Graded"
+                                    ? "bg-green-100 text-green-700"
+                                    : item.status === "Submitted"
+                                      ? "bg-blue-100 text-blue-700"
+                                      : "bg-amber-100 text-amber-700"
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
 
               <div className="flex justify-end pt-4 border-t">
                 <p className="text-sm text-green-700 font-medium">
-                  Online exam marks are saved after automatic grading and
+                  Online test marks are saved after automatic grading and
                   instructor review. Review student answers to finalize marks.
                 </p>
               </div>
@@ -1487,7 +1469,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               <div>
                 <h2 className="text-xl font-bold text-slate-800">Manage Marks &amp; Results</h2>
                 <p className="text-sm text-slate-500 mt-1">
-                  Choose an exam to view its results and the course batch assignment marks.
+                  Choose a test to view its results and the course batch assignment marks.
                 </p>
               </div>
               <button
@@ -1500,7 +1482,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               </button>
             </div>
             {exams.length === 0 ? (
-              <p className="text-center text-slate-500 py-8">No exams available.</p>
+              <p className="text-center text-slate-500 py-8">No tests available.</p>
             ) : (
               <div className="space-y-3">
                 {exams.map((exam) => (
@@ -1589,7 +1571,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
                 <div>
                   <p className="text-xs text-purple-600">
-                    Exam Total
+                    Test Total
                   </p>
 
                   <p className="text-xl font-bold text-purple-800">
@@ -1601,7 +1583,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
             {questionExam.exam_status === "Published" && (
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-5 text-sm text-amber-800">
-                This exam is already published.
+                This test is already published.
                 Questions are displayed in read-only mode.
               </div>
             )}
@@ -1974,7 +1956,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               Existing submissions cannot be moved to a new schedule.
             </p>
             <label className="block text-sm font-medium text-slate-700">
-              New Exam Date
+              New Test Date
               <input type="date" required value={rescheduleDate}
                 onChange={(e) => setRescheduleDate(e.target.value)}
                 className="mt-1 block w-full border rounded-lg px-3 py-2" />
@@ -2008,7 +1990,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
         </div>
       )}
 
-      {/* ========== EXAM SETTINGS MODAL ========== */}
+      {/* ========== TEST SETTINGS MODAL ========== */}
 
       {settingsExam && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -2017,7 +1999,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
             <div className="flex items-center justify-between border-b pb-4 mb-5">
               <div>
                 <h2 className="text-xl font-bold text-slate-800">
-                  Exam Settings
+                  Test Settings
                 </h2>
 
                 <p className="text-sm text-slate-500 mt-1">
@@ -2039,47 +2021,47 @@ const fetchAssignmentMarks = async (batchId?: number) => {
               className="space-y-5"
             >
               <div className="rounded-lg bg-purple-50 border border-purple-100 p-3 text-sm font-medium text-purple-700">
-                Online Examination
+                Online Test
               </div>
 
               <div>
-                    <label className="block text-sm font-medium mb-2">
-                      Duration (Minutes)
-                    </label>
+                <label className="block text-sm font-medium mb-2">
+                  Duration (Minutes)
+                </label>
 
-                    <input
-                      type="number"
-                      min="1"
-                      max="480"
-                      required
-                      value={durationMinutes}
-                      onChange={(e) =>
-                        setDurationMinutes(e.target.value)
-                      }
-                      className="w-full border rounded-lg p-3"
-                    />
-                  </div>
+                <input
+                  type="number"
+                  min="1"
+                  max="480"
+                  required
+                  value={durationMinutes}
+                  onChange={(e) =>
+                    setDurationMinutes(e.target.value)
+                  }
+                  className="w-full border rounded-lg p-3"
+                />
+              </div>
 
               <div>
-                    <label className="block text-sm font-medium mb-2">
-                      Exam Start Time
-                    </label>
+                <label className="block text-sm font-medium mb-2">
+                  Test Start Time
+                </label>
 
-                    <input
-                      type="time"
-                      required
-                      value={startTime}
-                      onChange={(e) =>
-                        setStartTime(e.target.value)
-                      }
-                      className="w-full border rounded-lg p-3"
-                    />
+                <input
+                  type="time"
+                  required
+                  value={startTime}
+                  onChange={(e) =>
+                    setStartTime(e.target.value)
+                  }
+                  className="w-full border rounded-lg p-3"
+                />
 
-                    <p className="text-xs text-slate-500 mt-2">
-                      Exam Date:{" "}
-                      {formatExamDate(settingsExam.exam_date)}
-                    </p>
-                  </div>
+                <p className="text-xs text-slate-500 mt-2">
+                  Test Date:{" "}
+                  {formatExamDate(settingsExam.exam_date)}
+                </p>
+              </div>
 
               {/* ATTEMPT LIMIT */}
 
@@ -2135,7 +2117,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
         </div>
       )}
 
-      {/* ========== CREATE EXAM MODAL ========== */}
+      {/* ========== CREATE TEST MODAL ========== */}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -2143,7 +2125,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
 
             <div className="flex justify-between items-center mb-4 border-b pb-3">
               <h3 className="text-lg font-bold text-slate-800">
-                Create New Exam / Assessment
+                Create New Test / Assessment
               </h3>
 
               <button
@@ -2189,11 +2171,11 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                 </select>
               </div>
 
-              {/* EXAM TITLE */}
+              {/* TEST TITLE */}
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Exam Title
+                  Test Title
                 </label>
 
                 <input
@@ -2202,18 +2184,18 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                   onChange={(e) =>
                     setTitle(e.target.value)
                   }
-                  placeholder="e.g. Midterm Examination"
+                  placeholder="e.g. Weekly Test - Module 1"
                   required
                   className="w-full border rounded-lg px-3 py-2 outline-none focus:border-purple-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* EXAM TYPE */}
+                {/* TEST TYPE */}
 
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Exam Type
+                    Test Type
                   </label>
 
                   <select
@@ -2223,9 +2205,9 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                     }
                     className="w-full border rounded-lg px-3 py-2 outline-none focus:border-purple-500"
                   >
-                    <option value="Quiz">Quiz</option>
-                    <option value="Midterm">Midterm</option>
-                    <option value="Final">Final</option>
+                    <option value="Weekly Test">Weekly Test</option>
+                    <option value="Monthly Test">Monthly Test</option>
+                    <option value="Practice Test">Practice Test</option>
                   </select>
                 </div>
 
@@ -2250,11 +2232,11 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                 </div>
               </div>
 
-              {/* EXAM DATE */}
+              {/* TEST DATE */}
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Exam Date
+                  Test Date
                 </label>
 
                 <input
@@ -2294,7 +2276,7 @@ const fetchAssignmentMarks = async (batchId?: number) => {
                 >
                   {creatingExam
                     ? "Creating..."
-                    : "Create Exam"}
+                    : "Create Test"}
                 </button>
               </div>
             </form>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch } from "../services/api";
@@ -206,7 +205,7 @@ function StudentResults() {
             </h1>
 
             <p className="text-sm text-slate-500">
-              Your published examination results
+              Your published test & assessment results
             </p>
           </div>
         </div>
@@ -232,11 +231,11 @@ function StudentResults() {
 
             <div>
               <h2 className="text-2xl font-bold">
-                Academic Results
+                Test & Assessment Results
               </h2>
 
               <p className="text-purple-100 mt-1">
-                View your real Online Exam marks, grades
+                View your online test marks, grades
                 and instructor feedback.
               </p>
             </div>
@@ -248,7 +247,7 @@ function StudentResults() {
 
           <div className="bg-white rounded-xl shadow-sm p-6">
             <p className="text-sm text-slate-500">
-              Overall Exam Percentage
+              Overall Test Percentage
             </p>
 
             <h2 className="text-3xl font-bold text-purple-600 mt-2">
@@ -258,7 +257,7 @@ function StudentResults() {
             </h2>
 
             <p className="text-sm text-slate-500 mt-2">
-              Based on published exam marks
+              Based on published test marks
             </p>
           </div>
 
@@ -272,7 +271,7 @@ function StudentResults() {
             </h2>
 
             <p className="text-sm text-slate-500 mt-2">
-              Graded online examinations
+              Graded online tests
             </p>
           </div>
 
@@ -286,7 +285,7 @@ function StudentResults() {
             </h2>
 
             <p className="text-sm text-slate-500 mt-2">
-              Courses with published exam results
+              Courses with published test results
             </p>
           </div>
 
@@ -296,7 +295,7 @@ function StudentResults() {
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
           <div className="p-6 border-b">
             <h2 className="text-xl font-bold text-slate-800">
-              Published Exam Results
+              Published Test Results
             </h2>
 
             <p className="text-sm text-slate-500 mt-1">
@@ -338,7 +337,7 @@ function StudentResults() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="text-left px-6 py-4">
-                      Course / Exam
+                      Course / Test
                     </th>
                     <th className="text-center px-6 py-4">
                       Type

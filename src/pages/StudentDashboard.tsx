@@ -84,7 +84,7 @@ const studentNavigation = [
     icon: Award
   },
   {
-    name: "Examinations",
+    name: "Tests & Assessments",
     path: "/student-announcements",
     icon: Bell
   },
@@ -326,11 +326,11 @@ function StudentDashboard() {
       iconBackground: "bg-green-100"
     },
     {
-      title: "Upcoming Exams",
+      title: "Upcoming Tests",
       value: studentData.upcomingExams.length,
       icon: Award,
       link: "/student-announcements",
-      linkText: "View Examinations",
+      linkText: "View Tests",
       color: "text-purple-600",
       iconBackground: "bg-purple-100"
     }
@@ -414,7 +414,7 @@ function StudentDashboard() {
                 Student Dashboard
               </h1>
               <p className="text-sm text-slate-500 hidden sm:block">
-                Welcome back! Here's your academic overview.
+                Welcome back! Here's your learning overview.
               </p>
             </div>
           </div>
@@ -518,7 +518,7 @@ function StudentDashboard() {
             })}
           </div>
 
-          {/* ASSIGNMENTS + EXAMS */}
+          {/* ASSIGNMENTS + TESTS */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
             {/* UPCOMING ASSIGNMENTS */}
@@ -529,7 +529,7 @@ function StudentDashboard() {
                     Upcoming Assignments
                   </h2>
                   <p className="text-sm text-slate-500 mt-1">
-                    Your upcoming academic tasks
+                    Your upcoming course tasks
                   </p>
                 </div>
 
@@ -584,15 +584,15 @@ function StudentDashboard() {
               </div>
             </section>
 
-            {/* UPCOMING EXAMS */}
+            {/* UPCOMING TESTS */}
             <section className="bg-white rounded-xl shadow-sm overflow-hidden">
               <div className="p-6 border-b flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-bold text-slate-800">
-                    Upcoming Exams
+                    Upcoming Tests
                   </h2>
                   <p className="text-sm text-slate-500 mt-1">
-                    Published exams in your enrolled batches
+                    Published tests in your enrolled batches
                   </p>
                 </div>
 
@@ -608,8 +608,8 @@ function StudentDashboard() {
                 {studentData.upcomingExams.length === 0 ? (
                   <p className="p-5 text-sm text-slate-500">
                     {loading
-                      ? "Loading exams..."
-                      : "No upcoming exams."}
+                      ? "Loading tests..."
+                      : "No upcoming tests."}
                   </p>
                 ) : (
                   studentData.upcomingExams.map((exam) => (

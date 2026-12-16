@@ -30,7 +30,7 @@ const navigation = [
   { name: "Courses", path: "/courses", icon: BookOpen },
   { name: "Assignments", path: "/assignments", icon: ClipboardList },
   { name: "Attendance", path: "/attendance", icon: CalendarCheck },
-  { name: "Exams & Results", path: "/exams", icon: FileText },
+  { name: "Tests & Results", path: "/exams", icon: FileText },
   { name: "Online Classes", path: "/announcements", icon: Video },
   { name: "Complaints", path: "/admin/complaints", icon: Headphones },
   { name: "Reports", path: "/reports", icon: BarChart3 }

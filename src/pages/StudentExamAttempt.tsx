@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -140,7 +139,7 @@ export default function StudentExamAttempt() {
   savedRef.current = savedAnswers;
   studentIdRef.current = studentId;
 
-  // ========== LOAD EXAM QUESTIONS ==========
+  // ========== LOAD TEST QUESTIONS ==========
 
   useEffect(() => {
     if (!studentId) {
@@ -149,7 +148,7 @@ export default function StudentExamAttempt() {
     }
 
     if (!Number.isSafeInteger(id) || id <= 0) {
-      setError("Invalid exam attempt ID.");
+      setError("Invalid test attempt ID.");
       setLoading(false);
       return;
     }
@@ -171,7 +170,7 @@ export default function StudentExamAttempt() {
           if (data.expired) setServerExpired(true);
 
           throw new Error(
-            data.message || "Could not load examination."
+            data.message || "Could not load test."
           );
         }
 
@@ -211,7 +210,7 @@ export default function StudentExamAttempt() {
           setError(
             err instanceof Error
               ? err.message
-              : "Failed to load exam."
+              : "Failed to load test."
           );
         }
       } finally {
@@ -231,7 +230,7 @@ export default function StudentExamAttempt() {
     };
   }, [id, studentId, navigate]);
 
-  // ========== EXAM TIMER ==========
+  // ========== TEST TIMER ==========
 
   useEffect(() => {
     if (!attempt || submission) return;
@@ -421,7 +420,7 @@ export default function StudentExamAttempt() {
     }));
   }
 
-  // ========== SUBMIT EXAM ==========
+  // ========== SUBMIT TEST ==========
 
   async function submitExam(auto = false) {
     if (
@@ -435,7 +434,7 @@ export default function StudentExamAttempt() {
     if (
       !auto &&
       !window.confirm(
-        "Submit exam? You cannot change answers after submitting."
+        "Submit test? You cannot change answers after submitting."
       )
     ) {
       return;
@@ -488,7 +487,7 @@ export default function StudentExamAttempt() {
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to submit exam."
+          data.message || "Failed to submit test."
         );
       }
 
@@ -526,7 +525,7 @@ export default function StudentExamAttempt() {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center gap-3 text-slate-600">
         <Loader2 className="animate-spin" size={23} />
-        Loading your examination...
+        Loading your test...
       </main>
     );
   }
@@ -543,7 +542,7 @@ export default function StudentExamAttempt() {
           />
 
           <h1 className="text-2xl font-bold text-slate-800">
-            Exam Submitted
+            Test Submitted
           </h1>
 
           <p className="text-slate-600 mt-3">
@@ -570,14 +569,14 @@ export default function StudentExamAttempt() {
             to="/student-announcements"
             className="inline-block mt-6 px-6 py-3 bg-purple-600 text-white rounded-lg font-medium"
           >
-            Back to My Examinations
+            Back to My Tests
           </Link>
         </section>
       </main>
     );
   }
 
-  // ========== EXAM ERROR PAGE ==========
+  // ========== TEST ERROR PAGE ==========
 
   if (!attempt || questions.length === 0) {
     return (
@@ -586,11 +585,11 @@ export default function StudentExamAttempt() {
           <AlertTriangle className="text-amber-600 mb-3" />
 
           <h1 className="font-bold text-xl">
-            Exam could not be opened
+            Test could not be opened
           </h1>
 
           <p className="text-red-700 mt-3">
-            {error || "No exam questions available."}
+            {error || "No test questions available."}
           </p>
 
           {serverExpired && (
@@ -610,7 +609,7 @@ export default function StudentExamAttempt() {
             to="/student-announcements"
             className="block mt-5 text-purple-700 underline"
           >
-            Back to My Examinations
+            Back to My Tests
           </Link>
         </section>
       </main>
@@ -629,7 +628,7 @@ export default function StudentExamAttempt() {
 
   const choices = optionList(question.options);
 
-  // ========== EXAMINATION INTERFACE ==========
+  // ========== TEST INTERFACE ==========
 
   return (
     <div className="min-h-screen bg-slate-100 p-4 md:p-8">
@@ -838,7 +837,7 @@ export default function StudentExamAttempt() {
                   <Send size={16} />
                   {submitting
                     ? "Submitting..."
-                    : "Submit Exam"}
+                    : "Submit Test"}
                 </button>
               )}
             </div>
@@ -892,7 +891,7 @@ export default function StudentExamAttempt() {
             >
               {submitting
                 ? "Submitting..."
-                : "Submit Exam"}
+                : "Submit Test"}
             </button>
 
             {expired && (

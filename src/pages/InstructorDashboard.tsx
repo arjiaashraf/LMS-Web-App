@@ -323,7 +323,7 @@ function InstructorDashboard() {
     },
     {
       tab: "exams",
-      name: "Exams & Results",
+      name: "Tests & Results",
       icon: ClipboardList
     },
     {
@@ -345,7 +345,7 @@ function InstructorDashboard() {
     assignments: "Assignment Management",
     classes: "Online Classes & Schedule",
     attendance: "Attendance Management",
-    exams: "Exams & Results Management",
+    exams: "Tests & Assessments Management",
     complaints: "Submit Complaint"
   };
 
@@ -372,7 +372,7 @@ function InstructorDashboard() {
       tone: "text-orange-600 bg-orange-50"
     },
     {
-      label: "Created Exams",
+      label: "Created Tests",
       value: dashboard?.totalExamsCount,
       icon: ClipboardList,
       target: "exams" as Tab,

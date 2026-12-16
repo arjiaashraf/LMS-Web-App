@@ -5206,7 +5206,7 @@ app.post('/api/teacher/exams', (req, res) => {
     !Number.isInteger(courseId) || courseId <= 0 ||
     !Number.isInteger(teacherId) || teacherId <= 0 ||
     !title?.trim() ||
-    !['Quiz', 'Midterm', 'Final'].includes(exam_type) ||
+    !['Weekly Test', 'Monthly Test', 'Practice Test'].includes(exam_type) ||
     !Number.isInteger(marks) || marks <= 0 ||
     !/^\d{4}-\d{2}-\d{2}$/.test(exam_date || '')
   ) {
