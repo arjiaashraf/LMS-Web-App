@@ -10588,19 +10588,12 @@ const ensureComplaintsTable = () => {
 
 ensureComplaintsTable();
 
-// 1. SUBMIT COMPLAINT (Student or Instructor)
-app.post('/api/complaints', (req, res) => {
-  const { user_id, user_role, category, subject, message } = req.body;
-
+const handleCreateComplaint = (expectedRole) => (req, res) => {
+  const { user_id, category, subject, message } = req.body;
   const userId = Number(user_id);
-  const role = String(user_role || '').toLowerCase();
 
   if (!Number.isInteger(userId) || userId <= 0) {
     return res.status(400).json({ message: 'Invalid user ID' });
-  }
-
-  if (!['student', 'instructor'].includes(role)) {
-    return res.status(403).json({ message: 'Only students and instructors can submit complaints' });
   }
 
   if (!category || !subject || !subject.trim() || !message || !message.trim()) {
@@ -10614,7 +10607,7 @@ app.post('/api/complaints', (req, res) => {
 
   db.query(
     insertQuery,
-    [userId, role, category.trim(), subject.trim().slice(0, 255), message.trim()],
+    [userId, expectedRole, category.trim(), subject.trim().slice(0, 255), message.trim()],
     (err, result) => {
       if (err) {
         console.error('Submit complaint error:', err);
@@ -10626,51 +10619,50 @@ app.post('/api/complaints', (req, res) => {
       });
     }
   );
-});
+};
 
-// 2. GET MY COMPLAINTS (Student or Instructor)
-app.get('/api/complaints/user/:userId', (req, res) => {
+const handleGetUserComplaints = (expectedRole) => (req, res) => {
   const userId = Number(req.params.userId);
-  const role = String(req.query.role || '').toLowerCase();
 
   if (!Number.isInteger(userId) || userId <= 0) {
     return res.status(400).json({ message: 'Invalid user ID' });
   }
 
-  const params = [userId];
-  let roleFilter = '';
-  if (['student', 'instructor'].includes(role)) {
-    roleFilter = 'AND c.user_role = ?';
-    params.push(role);
-  }
-
   const query = `
     SELECT
-      c.id,
-      c.user_id,
-      c.user_role,
-      c.category,
-      c.subject,
-      c.message,
-      c.status,
-      c.admin_reply,
-      c.replied_at,
-      c.created_at
-    FROM complaints c
-    WHERE c.user_id = ? ${roleFilter}
-    ORDER BY c.created_at DESC, c.id DESC
+      id,
+      user_id,
+      user_role,
+      category,
+      subject,
+      message,
+      status,
+      admin_reply,
+      replied_at,
+      created_at
+    FROM complaints
+    WHERE user_id = ? AND user_role = ?
+    ORDER BY created_at DESC, id DESC
   `;
 
-  db.query(query, params, (err, results) => {
+  db.query(query, [userId, expectedRole], (err, results) => {
     if (err) {
       console.error('Fetch user complaints error:', err);
       return res.status(500).json({ message: 'Failed to load complaints' });
     }
     res.json(results);
   });
-});
+};
 
-// 3. GET ALL COMPLAINTS (Admin)
+// STUDENT COMPLAINT ROUTES
+app.post('/api/student/complaints', handleCreateComplaint('student'));
+app.get('/api/student/complaints/:userId', handleGetUserComplaints('student'));
+
+// INSTRUCTOR COMPLAINT ROUTES
+app.post('/api/teacher/complaints', handleCreateComplaint('instructor'));
+app.get('/api/teacher/complaints/:userId', handleGetUserComplaints('instructor'));
+
+// ADMIN COMPLAINT ROUTES
 app.get('/api/admin/complaints', (req, res) => {
   const query = `
     SELECT
@@ -10703,7 +10695,6 @@ app.get('/api/admin/complaints', (req, res) => {
   });
 });
 
-// 4. ADMIN RESPOND & UPDATE STATUS
 app.put('/api/admin/complaints/:id/respond', (req, res) => {
   const complaintId = Number(req.params.id);
   const { status, admin_reply } = req.body;

@@ -50,6 +50,11 @@ function SubmitComplaint({ onBack }: SubmitComplaintProps) {
       ? "instructor"
       : "student";
 
+  const apiBasePath =
+    userRole === "instructor"
+      ? "/api/teacher/complaints"
+      : "/api/student/complaints";
+
   const categories = useMemo(() => {
     if (userRole === "instructor") {
       return [
@@ -88,14 +93,12 @@ function SubmitComplaint({ onBack }: SubmitComplaintProps) {
       return;
     }
     fetchMyComplaints();
-  }, [currentUser.id, navigate]);
+  }, [currentUser.id, apiBasePath, navigate]);
 
   const fetchMyComplaints = async () => {
     try {
       setLoading(true);
-      const res = await apiFetch(
-        `/api/complaints/user/${currentUser.id}?role=${userRole}`
-      );
+      const res = await apiFetch(`${apiBasePath}/${currentUser.id}`);
       const data = await res.json();
       if (res.ok && Array.isArray(data)) {
         setComplaints(data);
@@ -122,12 +125,11 @@ function SubmitComplaint({ onBack }: SubmitComplaintProps) {
 
     setSubmitting(true);
     try {
-      const res = await apiFetch("/api/complaints", {
+      const res = await apiFetch(apiBasePath, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           user_id: currentUser.id,
-          user_role: userRole,
           category,
           subject: subject.trim(),
           message: message.trim(),
