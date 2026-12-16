@@ -4531,124 +4531,41 @@ app.post('/api/teacher/class-schedule', (req, res) => {
           cleanTopic
         ],
         (insertErr, result) => {
-          if (insertErr) {
-            console.error('Schedule class error:', insertErr);
-            return res.status(500).json({
-              message: 'Failed to schedule online class'
-            });
+          if (insertErr && insertErr.code === 'ER_BAD_FIELD_ERROR') {
+            const fallbackQuery = `
+              INSERT INTO class_schedules
+                (course_id, course_batch_id, instructor_id,
+                 session_date, start_time, end_time,
+                 time_zone, meeting_link, status)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
+            `;
+            return db.query(
+              fallbackQuery,
+              [
+                courseId,
+                batchId,
+                instructorId,
+                session_date,
+                start_time,
+                end_time,
+                time_zone || 'PKT',
+                meeting_link
+              ],
+              (fbErr, fbResult) => {
+                if (fbErr) {
+                  console.error('Schedule class error:', fbErr);
+                  return res.status(500).json({
+                    message: 'Failed to schedule online class'
+                  });
+                }
+                return res.status(201).json({
+                  message: 'Online class scheduled successfully',
+                  schedule_id: fbResult.insertId
+                });
+              }
+            );
           }
 
-          res.status(201).json({
-            message: 'Online class scheduled successfully',
-            schedule_id: result.insertId
-          });
-        }
-      );
-    }
-  );
-});
-
-
-app.post('/api/teacher/class-schedule', (req, res) => {
-  const {
-    course_id,
-    course_batch_id,
-    instructor_id,
-    session_date,
-    start_time,
-    end_time,
-    time_zone,
-    meeting_link
-  } = req.body;
-
-  const courseId = Number(course_id);
-  const batchId = Number(course_batch_id);
-  const instructorId = Number(instructor_id);
-
-  if (
-    !Number.isInteger(courseId) || courseId <= 0 ||
-    !Number.isInteger(batchId) || batchId <= 0 ||
-    !Number.isInteger(instructorId) || instructorId <= 0 ||
-    !session_date || !start_time || !end_time ||
-    !meeting_link
-  ) {
-    return res.status(400).json({
-      message: 'All required class details must be provided'
-    });
-  }
-
-  if (start_time >= end_time) {
-    return res.status(400).json({
-      message: 'End time must be after start time'
-    });
-  }
-
-  try {
-    const url = new URL(meeting_link);
-    if (!['https:', 'http:'].includes(url.protocol)) {
-      throw new Error('Invalid protocol');
-    }
-  } catch {
-    return res.status(400).json({
-      message: 'Enter a valid meeting URL'
-    });
-  }
-
-  const checkQuery = `
-    SELECT cb.id
-    FROM course_batches cb
-    WHERE cb.id = ?
-      AND cb.course_id = ?
-      AND (
-        cb.instructor_id = ?
-        OR EXISTS (
-          SELECT 1
-          FROM batch_instructors bi
-          WHERE bi.batch_id = cb.id
-            AND bi.instructor_id = ?
-        )
-      )
-    LIMIT 1
-  `;
-
-  db.query(
-    checkQuery,
-    [batchId, courseId, instructorId, instructorId],
-    (err, rows) => {
-      if (err) {
-        console.error('Batch verification error:', err);
-        return res.status(500).json({
-          message: 'Failed to verify instructor batch'
-        });
-      }
-
-      if (rows.length === 0) {
-        return res.status(403).json({
-          message: 'Instructor is not assigned to this batch'
-        });
-      }
-
-      const insertQuery = `
-        INSERT INTO class_schedules
-          (course_id, course_batch_id, instructor_id,
-           session_date, start_time, end_time,
-           time_zone, meeting_link, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
-      `;
-
-      db.query(
-        insertQuery,
-        [
-          courseId,
-          batchId,
-          instructorId,
-          session_date,
-          start_time,
-          end_time,
-          time_zone || 'PKT',
-          meeting_link
-        ],
-        (insertErr, result) => {
           if (insertErr) {
             console.error('Schedule class error:', insertErr);
             return res.status(500).json({
