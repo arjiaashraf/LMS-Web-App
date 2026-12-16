@@ -1,13 +1,30 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
-  CalendarCheck,
-  CheckCircle,
-  XCircle,
-  Clock,
+  CalendarDays,
+  Check,
+  X,
+  Pause,
+  Star,
   ArrowLeft,
+  Info,
+  FileSpreadsheet,
+  FileText,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch as fetch } from "../services/api";
+
+type AttendanceLessonRecord = {
+  id: number;
+  fullDate: string;
+  dateDay: string;
+  dayName: string;
+  monthKey: string;
+  monthLabel: string;
+  status: string;
+  lessonTopic: string;
+  course: string;
+  instructorName?: string;
+};
 
 type CourseAttendance = {
   course: string;
@@ -15,19 +32,18 @@ type CourseAttendance = {
   total: number;
   present: number;
   absent: number;
+  leave?: number;
+  holiday?: number;
   percentage: number;
 };
 
 function StudentAttendance() {
-  const [attendance, setAttendance] = useState<CourseAttendance[]>([]);
-  const [stats, setStats] = useState({
-  totalClasses: 0,
-  presentCount: 0,
-  absentCount: 0,
-  attendancePercentage: 0
-});
+  const [records, setRecords] = useState<AttendanceLessonRecord[]>([]);
+  const [courses, setCourses] = useState<CourseAttendance[]>([]);
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
+  const [appliedMonth, setAppliedMonth] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  
+
   const navigate = useNavigate();
   const studentUser = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -44,8 +60,23 @@ function StudentAttendance() {
       const res = await fetch(`/api/student/attendance/${studentId}`);
       const data = await res.json();
       if (res.ok) {
-        setAttendance(data.courses || []);
-        setStats(data.stats || { totalClasses: 0, presentCount: 0, absentCount: 0, attendancePercentage: 0 });
+        const fetchedRecords: AttendanceLessonRecord[] = data.records || [];
+        setRecords(fetchedRecords);
+        setCourses(data.courses || []);
+
+        if (fetchedRecords.length > 0) {
+          const latestMonth =
+            fetchedRecords[fetchedRecords.length - 1].monthKey;
+          setSelectedMonth(latestMonth);
+          setAppliedMonth(latestMonth);
+        } else {
+          const now = new Date();
+          const currentKey = `${now.getFullYear()}-${String(
+            now.getMonth() + 1
+          ).padStart(2, "0")}`;
+          setSelectedMonth(currentKey);
+          setAppliedMonth(currentKey);
+        }
       }
     } catch (err) {
       console.error("Error fetching attendance:", err);
@@ -54,171 +85,428 @@ function StudentAttendance() {
     }
   };
 
-  const totalPresent = stats.presentCount;
-const totalAbsent = stats.absentCount;
-const overallPercentage = stats.attendancePercentage;
+  const monthOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    records.forEach((r) => {
+      if (r.monthKey && !map.has(r.monthKey)) {
+        map.set(r.monthKey, r.monthLabel);
+      }
+    });
+
+    if (map.size === 0) {
+      const now = new Date();
+      const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+        2,
+        "0"
+      )}`;
+      const label = now.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      });
+      map.set(key, label);
+    }
+
+    return Array.from(map.entries()).map(([key, label]) => ({ key, label }));
+  }, [records]);
+
+  const monthlyRecords = useMemo(() => {
+    if (!appliedMonth || appliedMonth === "ALL") return records;
+    return records.filter((r) => r.monthKey === appliedMonth);
+  }, [records, appliedMonth]);
+
+  const summary = useMemo(() => {
+    const present = monthlyRecords.filter(
+      (r) => r.status === "Present"
+    ).length;
+    const absent = monthlyRecords.filter((r) => r.status === "Absent").length;
+    const leave = monthlyRecords.filter(
+      (r) => r.status === "Leave" || r.status === "Excused"
+    ).length;
+    const holiday = monthlyRecords.filter(
+      (r) => r.status === "Holiday"
+    ).length;
+
+    const workingDays = present + absent + leave;
+    const percentage =
+      workingDays > 0 ? Math.round((present / workingDays) * 100) : 0;
+
+    return { present, absent, leave, holiday, percentage };
+  }, [monthlyRecords]);
+
+  const activeMonthLabel =
+    appliedMonth === "ALL"
+      ? "All Months"
+      : monthOptions.find((m) => m.key === appliedMonth)?.label || appliedMonth;
+
+  const handleExportExcel = () => {
+    const headers = [
+      "Date",
+      "Day",
+      "Course",
+      "Attendance",
+      "Daily Lesson / Topic",
+    ];
+    const rows = monthlyRecords.map((r) => [
+      r.fullDate,
+      r.dayName,
+      r.course,
+      r.status,
+      r.lessonTopic || "-",
+    ]);
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers, ...rows]
+        .map((row) =>
+          row
+            .map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`)
+            .join(",")
+        )
+        .join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `Attendance_Lessons_${activeMonthLabel.replace(/\s+/g, "_")}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportPDF = () => {
+    window.print();
+  };
+
+  const renderStatusBadge = (status: string) => {
+    if (status === "Present") {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-emerald-700 text-sm">
+          <span className="w-5 h-5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center">
+            <Check size={12} strokeWidth={3} />
+          </span>
+          Present
+        </span>
+      );
+    }
+    if (status === "Absent") {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-red-600 text-sm">
+          <span className="w-5 h-5 rounded-full bg-red-500 text-white inline-flex items-center justify-center">
+            <X size={12} strokeWidth={3} />
+          </span>
+          Absent
+        </span>
+      );
+    }
+    if (status === "Leave" || status === "Excused") {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-amber-600 text-sm">
+          <span className="w-5 h-5 rounded-full bg-amber-400 text-white inline-flex items-center justify-center">
+            <Pause size={11} strokeWidth={3} />
+          </span>
+          Leave
+        </span>
+      );
+    }
+    if (status === "Holiday") {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-indigo-600 text-sm">
+          <span className="w-5 h-5 rounded-full bg-indigo-500 text-white inline-flex items-center justify-center">
+            <Star size={11} fill="currentColor" />
+          </span>
+          Holiday
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-2 font-semibold text-slate-700 text-sm">
+        {status}
+      </span>
+    );
+  };
+
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset =
+    circumference - (summary.percentage / 100) * circumference;
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
-        <p className="text-slate-600 font-medium">Loading attendance records...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <p className="text-slate-600 font-medium">
+          Loading attendance &amp; lessons...
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      {/* HEADER */}
-      <header className="bg-white border-b h-20 flex items-center justify-between px-6">
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-slate-50">
+      {/* TOP BAR */}
+      <header className="bg-white border-b px-6 py-4 flex items-center justify-between print:hidden">
+        <div className="flex items-center gap-3">
           <Link
             to="/student-dashboard"
             className="p-2 rounded-lg hover:bg-slate-100 text-slate-600"
+            title="Back to Dashboard"
           >
-            <ArrowLeft size={22} />
+            <ArrowLeft size={20} />
           </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800">Attendance</h1>
-            <p className="text-sm text-slate-500">View your attendance record</p>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <CalendarDays size={20} />
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
+              Monthly Attendance &amp; Lessons
+            </h1>
           </div>
         </div>
-        <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-          {studentUser.name ? studentUser.name.substring(0, 2).toUpperCase() : "ST"}
+
+        <div className="flex items-center gap-3">
+          <div className="text-right hidden sm:block">
+            <p className="text-sm font-bold text-slate-800">
+              {studentUser.name || "Student"}
+            </p>
+            <p className="text-xs text-slate-500">Student</p>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold">
+            {studentUser.name
+              ? studentUser.name.substring(0, 2).toUpperCase()
+              : "ST"}
+          </div>
         </div>
       </header>
 
-      {/* MAIN */}
-      <main className="max-w-7xl mx-auto p-6">
-        {/* INTRO */}
-        <div className="bg-blue-600 text-white rounded-xl p-6 mb-6">
-          <div className="flex items-center gap-4">
-            <div className="bg-white/20 p-3 rounded-lg">
-              <CalendarCheck size={30} />
+      {/* MAIN CONTENT */}
+      <main className="max-w-6xl mx-auto p-6 space-y-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-6">
+          {/* MONTH FILTER ROW */}
+          <div className="flex flex-wrap items-center gap-3 print:hidden">
+            <label className="text-sm font-semibold text-slate-700">
+              Select Month:
+            </label>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="border border-slate-300 rounded-lg px-4 py-2 text-sm font-medium text-slate-700 bg-white outline-none focus:border-emerald-600 min-w-44"
+            >
+              {monthOptions.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+              <option value="ALL">All Months</option>
+            </select>
+            <button
+              onClick={() => setAppliedMonth(selectedMonth)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition shadow-sm cursor-pointer"
+            >
+              View Report
+            </button>
+          </div>
+
+          {/* SUMMARY CARDS + DONUT PERCENTAGE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch">
+            {/* Present */}
+            <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Check size={22} strokeWidth={3} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-emerald-800">Present</p>
+                <p className="text-2xl font-extrabold text-slate-800">
+                  {summary.present}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-2xl font-bold">Attendance Overview</h2>
-              <p className="text-blue-100 mt-1">
-                Keep track of your attendance in all enrolled courses.
+
+            {/* Absent */}
+            <div className="rounded-xl bg-red-50/70 border border-red-100 p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-full bg-red-500 text-white flex items-center justify-center shrink-0">
+                <X size={22} strokeWidth={3} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-red-700">Absent</p>
+                <p className="text-2xl font-extrabold text-slate-800">
+                  {summary.absent}
+                </p>
+              </div>
+            </div>
+
+            {/* Leave */}
+            <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-full bg-amber-400 text-white flex items-center justify-center shrink-0">
+                <Pause size={20} strokeWidth={3} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-amber-800">Leave</p>
+                <p className="text-2xl font-extrabold text-slate-800">
+                  {summary.leave}
+                </p>
+              </div>
+            </div>
+
+            {/* Holiday */}
+            <div className="rounded-xl bg-indigo-50/70 border border-indigo-100 p-4 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-full bg-indigo-500 text-white flex items-center justify-center shrink-0">
+                <Star size={20} fill="currentColor" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-indigo-800">Holiday</p>
+                <p className="text-2xl font-extrabold text-slate-800">
+                  {summary.holiday}
+                </p>
+              </div>
+            </div>
+
+            {/* Attendance Percentage Donut */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 flex flex-col items-center justify-center">
+              <p className="text-xs font-bold text-slate-700 mb-1">
+                Attendance Percentage
               </p>
-            </div>
-          </div>
-        </div>
-
-        {/* STATISTICS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Overall Attendance</p>
-                <h2 className="text-3xl font-bold text-green-600 mt-2">
-                  {overallPercentage}%
-                </h2>
-              </div>
-              <div className="bg-green-100 text-green-600 p-3 rounded-lg">
-                <CalendarCheck size={25} />
-              </div>
-            </div>
-            <p className="text-sm text-green-600 mt-3">Good attendance</p>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Classes Present</p>
-                <h2 className="text-3xl font-bold text-blue-600 mt-2">
-                  {totalPresent}
-                </h2>
-              </div>
-              <div className="bg-blue-100 text-blue-600 p-3 rounded-lg">
-                <CheckCircle size={25} />
+              <div className="relative w-20 h-20 flex items-center justify-center">
+                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 84 84">
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r={radius}
+                    fill="none"
+                    stroke="#e2e8f0"
+                    strokeWidth="8"
+                  />
+                  <circle
+                    cx="42"
+                    cy="42"
+                    r={radius}
+                    fill="none"
+                    stroke="#16a34a"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                  />
+                </svg>
+                <span className="absolute text-base font-extrabold text-slate-800">
+                  {summary.percentage}%
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Classes Absent</p>
-                <h2 className="text-3xl font-bold text-red-600 mt-2">
-                  {totalAbsent}
-                </h2>
-              </div>
-              <div className="bg-red-100 text-red-600 p-3 rounded-lg">
-                <XCircle size={25} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* COURSE ATTENDANCE */}
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-          <div className="p-6 border-b">
-            <h2 className="text-xl font-bold text-slate-800">Course Attendance</h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Attendance percentage for each course
-            </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-slate-50">
-                <tr>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-slate-600">Course</th>
-                  <th className="text-center px-6 py-4 text-sm font-semibold text-slate-600">Total Classes</th>
-                  <th className="text-center px-6 py-4 text-sm font-semibold text-slate-600">Present</th>
-                  <th className="text-center px-6 py-4 text-sm font-semibold text-slate-600">Absent</th>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-slate-600">Attendance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attendance.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
-                      No attendance records found yet.
-                    </td>
+          {/* MONTHLY ATTENDANCE & LESSONS TABLE */}
+          <div className="rounded-xl border border-slate-200 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-emerald-700 text-white text-sm">
+                    <th className="px-5 py-3.5 font-semibold w-24">Date</th>
+                    <th className="px-5 py-3.5 font-semibold w-36">Day</th>
+                    <th className="px-5 py-3.5 font-semibold w-40">
+                      Attendance
+                    </th>
+                    <th className="px-5 py-3.5 font-semibold">
+                      Daily Lesson / Topic
+                    </th>
                   </tr>
-                ) : (
-                  attendance.map((course) => (
-                    <tr key={course.code} className="border-t hover:bg-slate-50">
-                      <td className="px-6 py-5">
-                        <p className="font-semibold text-slate-800">{course.course}</p>
-                        <p className="text-xs text-slate-500 mt-1">{course.code}</p>
-                      </td>
-                      <td className="text-center px-6 py-5 text-slate-700">{course.total}</td>
-                      <td className="text-center px-6 py-5 text-green-600 font-semibold">{course.present}</td>
-                      <td className="text-center px-6 py-5 text-red-600 font-semibold">{course.absent}</td>
-                      <td className="px-6 py-5 min-w-56">
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-semibold text-slate-700">{course.percentage}%</span>
-                          {course.percentage >= 90 ? (
-                            <CheckCircle size={17} className="text-green-600" />
-                          ) : (
-                            <Clock size={17} className="text-orange-500" />
-                          )}
-                        </div>
-                        <div className="h-2 bg-slate-200 rounded-full">
-                          <div
-                            className={`h-2 rounded-full ${
-                              course.percentage >= 90 ? "bg-green-500" : "bg-orange-500"
-                            }`}
-                            style={{ width: `${course.percentage}%` }}
-                          />
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-sm">
+                  {monthlyRecords.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-6 py-10 text-center text-slate-500"
+                      >
+                        No attendance or lesson records found for{" "}
+                        {activeMonthLabel}.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    monthlyRecords.map((row) => (
+                      <tr key={row.id} className="hover:bg-slate-50/90">
+                        <td className="px-5 py-3.5 font-semibold text-slate-800">
+                          {row.dateDay}
+                        </td>
+                        <td className="px-5 py-3.5 font-medium text-slate-700">
+                          {row.dayName}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {renderStatusBadge(row.status)}
+                        </td>
+                        <td className="px-5 py-3.5 font-medium text-slate-800">
+                          {row.lessonTopic ? (
+                            <span>{row.lessonTopic}</span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* FOOTER NOTE + EXPORT BUTTONS */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+            <p className="text-xs sm:text-sm text-slate-600 flex items-center gap-2">
+              <span className="w-5 h-5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center shrink-0">
+                <Info size={12} />
+              </span>
+              <span>
+                <strong>Note:</strong> Attendance and lessons are updated by your
+                teacher.
+              </span>
+            </p>
+
+            <div className="flex items-center gap-2.5 print:hidden">
+              <button
+                onClick={handleExportPDF}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                <FileText size={15} className="text-emerald-700" /> Export PDF
+              </button>
+              <button
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                <FileSpreadsheet size={15} /> Export Excel
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* NOTE */}
-        <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 mt-6">
-          <p className="text-sm text-blue-800">
-            <strong>Attendance Policy:</strong> Students should maintain the required attendance percentage for each course.
-          </p>
-        </div>
+        {/* COURSE BREAKDOWN SUMMARY */}
+        {courses.length > 0 && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 print:hidden">
+            <h2 className="text-base font-bold text-slate-800 mb-4">
+              Course-wise Attendance Summary
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {courses.map((c) => (
+                <div
+                  key={c.code}
+                  className="border border-slate-200 rounded-xl p-4 flex items-center justify-between"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-800 text-sm">
+                      {c.course}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Present: {c.present} / {c.total} classes
+                    </p>
+                  </div>
+                  <span className="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                    {c.percentage}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

@@ -4434,6 +4434,130 @@ app.post('/api/teacher/class-schedule', (req, res) => {
     start_time,
     end_time,
     time_zone,
+    meeting_link,
+    lesson_topic
+  } = req.body;
+
+  const courseId = Number(course_id);
+  const batchId = Number(course_batch_id);
+  const instructorId = Number(instructor_id);
+  const cleanTopic =
+    typeof lesson_topic === 'string' && lesson_topic.trim()
+      ? lesson_topic.trim().slice(0, 255)
+      : null;
+
+  if (
+    !Number.isInteger(courseId) || courseId <= 0 ||
+    !Number.isInteger(batchId) || batchId <= 0 ||
+    !Number.isInteger(instructorId) || instructorId <= 0 ||
+    !session_date || !start_time || !end_time ||
+    !meeting_link
+  ) {
+    return res.status(400).json({
+      message: 'All required class details must be provided'
+    });
+  }
+
+  if (start_time >= end_time) {
+    return res.status(400).json({
+      message: 'End time must be after start time'
+    });
+  }
+
+  try {
+    const url = new URL(meeting_link);
+    if (!['https:', 'http:'].includes(url.protocol)) {
+      throw new Error('Invalid protocol');
+    }
+  } catch {
+    return res.status(400).json({
+      message: 'Enter a valid meeting URL'
+    });
+  }
+
+  const checkQuery = `
+    SELECT cb.id
+    FROM course_batches cb
+    WHERE cb.id = ?
+      AND cb.course_id = ?
+      AND (
+        cb.instructor_id = ?
+        OR EXISTS (
+          SELECT 1
+          FROM batch_instructors bi
+          WHERE bi.batch_id = cb.id
+            AND bi.instructor_id = ?
+        )
+      )
+    LIMIT 1
+  `;
+
+  db.query(
+    checkQuery,
+    [batchId, courseId, instructorId, instructorId],
+    (err, rows) => {
+      if (err) {
+        console.error('Batch verification error:', err);
+        return res.status(500).json({
+          message: 'Failed to verify instructor batch'
+        });
+      }
+
+      if (rows.length === 0) {
+        return res.status(403).json({
+          message: 'Instructor is not assigned to this batch'
+        });
+      }
+
+      const insertQuery = `
+        INSERT INTO class_schedules
+          (course_id, course_batch_id, instructor_id,
+           session_date, start_time, end_time,
+           time_zone, meeting_link, lesson_topic, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
+      `;
+
+      db.query(
+        insertQuery,
+        [
+          courseId,
+          batchId,
+          instructorId,
+          session_date,
+          start_time,
+          end_time,
+          time_zone || 'PKT',
+          meeting_link,
+          cleanTopic
+        ],
+        (insertErr, result) => {
+          if (insertErr) {
+            console.error('Schedule class error:', insertErr);
+            return res.status(500).json({
+              message: 'Failed to schedule online class'
+            });
+          }
+
+          res.status(201).json({
+            message: 'Online class scheduled successfully',
+            schedule_id: result.insertId
+          });
+        }
+      );
+    }
+  );
+});
+
+
+app.post('/api/teacher/class-schedule', (req, res) => {
+  const {
+    course_id,
+    course_batch_id,
+    instructor_id,
+    session_date,
+    start_time,
+    end_time,
+    time_zone,
     meeting_link
   } = req.body;
 
@@ -4587,6 +4711,7 @@ app.put('/api/teacher/class-schedule/status/:scheduleId', (req, res) => {
 
 
 // STUDENT - Get Online Classes for Enrolled Batches
+// STUDENT - Get Online Classes for Enrolled Batches
 app.get('/api/student/class-schedules/:studentId', (req, res) => {
   const studentId = Number(req.params.studentId);
 
@@ -4608,6 +4733,7 @@ app.get('/api/student/class-schedules/:studentId', (req, res) => {
       cs.end_time,
       cs.time_zone,
       cs.meeting_link,
+      cs.lesson_topic,
       cs.status
     FROM class_schedules cs
     JOIN courses c
@@ -4723,9 +4849,13 @@ app.get("/api/teacher/attendance/:sessionId", (req, res) => {
   }
 
   const query = `
-    SELECT student_id, status
-    FROM attendance_records
-    WHERE class_session_id = ?
+    SELECT
+      ar.student_id,
+      ar.status,
+      COALESCE(ar.lesson_topic, cs.lesson_topic, '') AS lesson_topic
+    FROM attendance_records ar
+    JOIN class_schedules cs ON cs.id = ar.class_session_id
+    WHERE ar.class_session_id = ?
   `;
 
   db.query(query, [sessionId], (err, results) => {
@@ -4747,10 +4877,13 @@ app.post("/api/teacher/attendance", (req, res) => {
     class_session_id,
     teacher_id,
     attendance_data,
+    lesson_topic,
   } = req.body;
 
   const sessionId = Number(class_session_id);
   const teacherId = Number(teacher_id);
+  const cleanSessionTopic =
+    typeof lesson_topic === "string" ? lesson_topic.trim().slice(0, 255) : "";
 
   if (
     !Number.isInteger(sessionId) ||
@@ -4768,6 +4901,8 @@ app.post("/api/teacher/attendance", (req, res) => {
     "Absent",
     "Late",
     "Excused",
+    "Leave",
+    "Holiday",
   ];
 
   const studentIds = attendance_data.map((record) =>
@@ -4775,125 +4910,128 @@ app.post("/api/teacher/attendance", (req, res) => {
   );
 
   if (
-    studentIds.some(
-      (id) => !Number.isInteger(id) || id <= 0
-    ) ||
+    studentIds.some((id) => !Number.isInteger(id) || id <= 0) ||
     new Set(studentIds).size !== studentIds.length ||
-    attendance_data.some(
-      (record) => !allowedStatuses.includes(record.status)
-    )
+    attendance_data.some((record) => !allowedStatuses.includes(record.status))
   ) {
     return res.status(400).json({
       message: "Invalid student IDs or attendance statuses",
     });
   }
 
-  // Verify that this session belongs to the instructor
   const sessionQuery = `
     SELECT id, course_batch_id, status
     FROM class_schedules
     WHERE id = ? AND instructor_id = ?
   `;
 
-  db.query(
-    sessionQuery,
-    [sessionId, teacherId],
-    (sessionErr, sessions) => {
-      if (sessionErr) {
-        console.error(sessionErr);
-        return res.status(500).json({
-          message: "Failed to verify class session",
-        });
-      }
+  db.query(sessionQuery, [sessionId, teacherId], (sessionErr, sessions) => {
+    if (sessionErr) {
+      console.error(sessionErr);
+      return res.status(500).json({
+        message: "Failed to verify class session",
+      });
+    }
 
-      if (sessions.length === 0) {
-        return res.status(403).json({
-          message: "Class session not assigned to this instructor",
-        });
-      }
+    if (sessions.length === 0) {
+      return res.status(403).json({
+        message: "Class session not assigned to this instructor",
+      });
+    }
 
-      const session = sessions[0];
+    const session = sessions[0];
 
-      if (session.status === "Cancelled") {
-        return res.status(400).json({
-          message: "Cannot mark attendance for a cancelled class",
-        });
-      }
+    if (session.status === "Cancelled") {
+      return res.status(400).json({
+        message: "Cannot mark attendance for a cancelled class",
+      });
+    }
 
-      if (!session.course_batch_id) {
-        return res.status(400).json({
-          message: "Class has no assigned batch",
-        });
-      }
+    if (!session.course_batch_id) {
+      return res.status(400).json({
+        message: "Class has no assigned batch",
+      });
+    }
 
-      // Verify students belong to the selected batch
-      const placeholders = studentIds.map(() => "?").join(",");
+    const placeholders = studentIds.map(() => "?").join(",");
 
-      const enrollmentQuery = `
-        SELECT DISTINCT student_id
-        FROM course_enrollments
-        WHERE course_batch_id = ?
-          AND status = 'Active'
-          AND student_id IN (${placeholders})
-      `;
+    const enrollmentQuery = `
+      SELECT DISTINCT student_id
+      FROM course_enrollments
+      WHERE course_batch_id = ?
+        AND status = 'Active'
+        AND student_id IN (${placeholders})
+    `;
 
-      db.query(
-        enrollmentQuery,
-        [session.course_batch_id, ...studentIds],
-        (enrollmentErr, enrollments) => {
-          if (enrollmentErr) {
-            console.error(enrollmentErr);
-            return res.status(500).json({
-              message: "Failed to verify enrolled students",
-            });
-          }
+    db.query(
+      enrollmentQuery,
+      [session.course_batch_id, ...studentIds],
+      (enrollmentErr, enrollments) => {
+        if (enrollmentErr) {
+          console.error(enrollmentErr);
+          return res.status(500).json({
+            message: "Failed to verify enrolled students",
+          });
+        }
 
-          const enrolledIds = new Set(
-            enrollments.map((row) => Number(row.student_id))
-          );
+        const enrolledIds = new Set(
+          enrollments.map((row) => Number(row.student_id))
+        );
 
-          if (
-            studentIds.some((id) => !enrolledIds.has(id))
-          ) {
-            return res.status(400).json({
-              message: "Some students are not enrolled in this batch",
-            });
-          }
+        if (studentIds.some((id) => !enrolledIds.has(id))) {
+          return res.status(400).json({
+            message: "Some students are not enrolled in this batch",
+          });
+        }
 
-          // Save or update existing attendance
-          const values = attendance_data.map((record) => [
+        const values = attendance_data.map((record) => {
+          const rowTopic =
+            typeof record.lesson_topic === "string" && record.lesson_topic.trim()
+              ? record.lesson_topic.trim().slice(0, 255)
+              : cleanSessionTopic || null;
+
+          return [
             sessionId,
             Number(record.student_id),
             record.status,
             teacherId,
-          ]);
+            rowTopic,
+          ];
+        });
 
-          const saveQuery = `
-            INSERT INTO attendance_records
-              (class_session_id, student_id, status, marked_by)
-            VALUES ?
-            ON DUPLICATE KEY UPDATE
-              status = VALUES(status),
-              marked_by = VALUES(marked_by),
-              updated_at = CURRENT_TIMESTAMP
-          `;
+        const saveQuery = `
+          INSERT INTO attendance_records
+            (class_session_id, student_id, status, marked_by, lesson_topic)
+          VALUES ?
+          ON DUPLICATE KEY UPDATE
+            status = VALUES(status),
+            marked_by = VALUES(marked_by),
+            lesson_topic = VALUES(lesson_topic),
+            updated_at = CURRENT_TIMESTAMP
+        `;
 
-          db.query(saveQuery, [values], (saveErr) => {
-            if (saveErr) {
-              console.error("Save attendance error:", saveErr);
-              return res.status(500).json({
-                message: "Failed to save attendance",
-              });
-            }
-
-            res.json({
-              message: "Attendance saved successfully",
+        db.query(saveQuery, [values], (saveErr) => {
+          if (saveErr) {
+            console.error("Save attendance error:", saveErr);
+            return res.status(500).json({
+              message: "Failed to save attendance",
             });
+          }
+
+          if (cleanSessionTopic) {
+            db.query(
+              `UPDATE class_schedules SET lesson_topic = ? WHERE id = ?`,
+              [cleanSessionTopic, sessionId]
+            );
+          }
+
+          res.json({
+            message: "Attendance and lesson saved successfully",
           });
-        }
-      );
-    }
-  );
+        });
+      }
+    );
+  });
 });
 
 
@@ -4903,11 +5041,11 @@ app.get("/api/student/attendance/:studentId", (req, res) => {
 
   if (!Number.isInteger(studentId) || studentId <= 0) {
     return res.status(400).json({
-      message: "Invalid student ID"
+      message: "Invalid student ID",
     });
   }
 
-  const query = `
+  const courseQuery = `
     SELECT
       c.id AS course_id,
       c.title AS course,
@@ -4916,7 +5054,9 @@ app.get("/api/student/attendance/:studentId", (req, res) => {
       SUM(CASE WHEN ar.status = 'Present' THEN 1 ELSE 0 END) AS present,
       SUM(CASE WHEN ar.status = 'Absent' THEN 1 ELSE 0 END) AS absent,
       SUM(CASE WHEN ar.status = 'Late' THEN 1 ELSE 0 END) AS late,
-      SUM(CASE WHEN ar.status = 'Excused' THEN 1 ELSE 0 END) AS excused
+      SUM(CASE WHEN ar.status = 'Excused' THEN 1 ELSE 0 END) AS excused,
+      SUM(CASE WHEN ar.status = 'Leave' THEN 1 ELSE 0 END) AS leave_count,
+      SUM(CASE WHEN ar.status = 'Holiday' THEN 1 ELSE 0 END) AS holiday_count
     FROM attendance_records ar
     JOIN class_schedules cs
       ON cs.id = ar.class_session_id
@@ -4934,57 +5074,96 @@ app.get("/api/student/attendance/:studentId", (req, res) => {
     ORDER BY c.title ASC
   `;
 
-  db.query(query, [studentId], (err, results) => {
+  const recordsQuery = `
+    SELECT
+      ar.id,
+      DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS fullDate,
+      DATE_FORMAT(cs.session_date, '%d') AS dateDay,
+      DAYNAME(cs.session_date) AS dayName,
+      DATE_FORMAT(cs.session_date, '%Y-%m') AS monthKey,
+      DATE_FORMAT(cs.session_date, '%M %Y') AS monthLabel,
+      ar.status,
+      COALESCE(NULLIF(ar.lesson_topic, ''), NULLIF(cs.lesson_topic, ''), '') AS lessonTopic,
+      c.title AS course,
+      u.name AS instructorName
+    FROM attendance_records ar
+    JOIN class_schedules cs
+      ON cs.id = ar.class_session_id
+    JOIN courses c
+      ON c.id = cs.course_id
+    LEFT JOIN users u
+      ON u.id = COALESCE(ar.marked_by, cs.instructor_id)
+    WHERE ar.student_id = ?
+      AND EXISTS (
+        SELECT 1
+        FROM course_enrollments ce
+        WHERE ce.student_id = ar.student_id
+          AND ce.course_batch_id = cs.course_batch_id
+          AND ce.status = 'Active'
+      )
+    ORDER BY cs.session_date ASC, ar.id ASC
+  `;
+
+  db.query(courseQuery, [studentId], (err, results) => {
     if (err) {
       console.error("Student attendance error:", err);
       return res.status(500).json({
-        message: "Failed to fetch student attendance"
+        message: "Failed to fetch student attendance",
       });
     }
 
-    const courses = results.map((row) => {
-      const total = Number(row.total);
-      const present = Number(row.present);
-      const absent = Number(row.absent);
-      const late = Number(row.late);
-      const excused = Number(row.excused);
+    db.query(recordsQuery, [studentId], (recErr, recRows) => {
+      if (recErr) {
+        console.error("Student attendance records error:", recErr);
+        return res.status(500).json({
+          message: "Failed to fetch attendance records",
+        });
+      }
 
-      return {
-        course: row.course,
-        code: `Course ${row.course_id} - Batch ${row.batch_id}`,
-        total,
-        present,
-        absent,
-        late,
-        excused,
-        percentage: total > 0
-          ? Number(((present / total) * 100).toFixed(1))
-          : 0
+      const courses = results.map((row) => {
+        const total = Number(row.total);
+        const present = Number(row.present);
+        const absent = Number(row.absent);
+        const late = Number(row.late);
+        const excused = Number(row.excused);
+        const leave = Number(row.leave_count || 0);
+        const holiday = Number(row.holiday_count || 0);
+
+        return {
+          course: row.course,
+          code: `Course ${row.course_id} - Batch ${row.batch_id}`,
+          total,
+          present,
+          absent,
+          late,
+          excused,
+          leave,
+          holiday,
+          percentage:
+            total > 0 ? Number(((present / total) * 100).toFixed(1)) : 0,
+        };
+      });
+
+      const totalClasses = courses.reduce((sum, c) => sum + c.total, 0);
+      const presentCount = courses.reduce((sum, c) => sum + c.present, 0);
+      const absentCount = courses.reduce((sum, c) => sum + c.absent, 0);
+      const leaveCount = courses.reduce((sum, c) => sum + c.leave, 0);
+      const holidayCount = courses.reduce((sum, c) => sum + c.holiday, 0);
+
+      const stats = {
+        totalClasses,
+        presentCount,
+        absentCount,
+        leaveCount,
+        holidayCount,
+        attendancePercentage:
+          totalClasses > 0
+            ? Number(((presentCount / totalClasses) * 100).toFixed(1))
+            : 0,
       };
+
+      res.json({ courses, stats, records: recRows });
     });
-
-    const totalClasses = courses.reduce(
-      (sum, course) => sum + course.total, 0
-    );
-
-    const presentCount = courses.reduce(
-      (sum, course) => sum + course.present, 0
-    );
-
-    const absentCount = courses.reduce(
-      (sum, course) => sum + course.absent, 0
-    );
-
-    const stats = {
-      totalClasses,
-      presentCount,
-      absentCount,
-      attendancePercentage: totalClasses > 0
-        ? Number(((presentCount / totalClasses) * 100).toFixed(1))
-        : 0
-    };
-
-    res.json({ courses, stats });
   });
 });
 
@@ -4999,9 +5178,14 @@ app.get("/api/admin/attendance", (req, res) => {
       c.title AS course,
       cs.course_batch_id AS batchId,
       DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS date,
+      DATE_FORMAT(cs.session_date, '%d') AS dateDay,
+      DAYNAME(cs.session_date) AS dayName,
+      DATE_FORMAT(cs.session_date, '%Y-%m') AS monthKey,
+      DATE_FORMAT(cs.session_date, '%M %Y') AS monthLabel,
       cs.start_time AS startTime,
       cs.end_time AS endTime,
       ar.status,
+      COALESCE(NULLIF(ar.lesson_topic, ''), NULLIF(cs.lesson_topic, ''), '') AS lessonTopic,
       ar.marked_by AS instructorId,
       instructor.name AS instructorName
     FROM attendance_records ar
@@ -5020,7 +5204,7 @@ app.get("/api/admin/attendance", (req, res) => {
     if (err) {
       console.error("Admin attendance error:", err);
       return res.status(500).json({
-        message: "Failed to fetch attendance records"
+        message: "Failed to fetch attendance records",
       });
     }
 

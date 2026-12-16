@@ -8,6 +8,7 @@ import {
   Save,
   Users,
   BookOpen,
+  FileText,
 } from "lucide-react";
 
 type ClassSession = {
@@ -19,6 +20,7 @@ type ClassSession = {
   end_time: string;
   status: string;
   course_batch_id: number | null;
+  lesson_topic?: string | null;
 };
 
 type Student = {
@@ -27,7 +29,7 @@ type Student = {
   email: string;
 };
 
-type AttendanceStatus = "Present" | "Absent" | "Late" | "Excused";
+type AttendanceStatus = "Present" | "Absent" | "Leave" | "Holiday";
 
 interface InstructorAttendanceProps {
   onBack?: () => void;
@@ -38,9 +40,11 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
   const [selectedSession, setSelectedSession] = useState<ClassSession | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [attendance, setAttendance] = useState<{ [studentId: number]: AttendanceStatus }>({});
+  const [sessionLesson, setSessionLesson] = useState("");
+  const [studentLessons, setStudentLessons] = useState<{ [studentId: number]: string }>({});
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  
+
   const navigate = useNavigate();
   const teacherUser = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -52,87 +56,98 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
     fetchTeacherSessions();
   }, []);
 
-  
-const fetchTeacherSessions = async () => {
-  try {
-    const res = await fetch(
-      `/api/teacher/class-schedules/${teacherUser.id}`
-    );
-
-    if (!res.ok) {
-      throw new Error("Failed to fetch class sessions");
+  const fetchTeacherSessions = async () => {
+    try {
+      const res = await fetch(`/api/teacher/class-schedules/${teacherUser.id}`);
+      if (!res.ok) {
+        throw new Error("Failed to fetch class sessions");
+      }
+      const data = await res.json();
+      setSessions(data);
+    } catch (err) {
+      console.error("Error fetching teacher sessions:", err);
     }
+  };
 
-    const data = await res.json();
-    setSessions(data);
-  } catch (err) {
-    console.error("Error fetching teacher sessions:", err);
-  }
-};
+  const handleSelectSession = async (session: ClassSession) => {
+    setSelectedSession(session);
+    setLoading(true);
+    setStudents([]);
+    setAttendance({});
+    setSessionLesson(session.lesson_topic || "");
+    setStudentLessons({});
 
+    try {
+      if (!session.course_batch_id) {
+        alert("This class has no batch assigned.");
+        return;
+      }
 
-  
-const handleSelectSession = async (session: ClassSession) => {
-  setSelectedSession(session);
-  setLoading(true);
-  setStudents([]);
-  setAttendance({});
-
-  try {
-    if (!session.course_batch_id) {
-      alert("This class has no batch assigned.");
-      return;
-    }
-
-    // Fetch students of the selected batch
-    const studentsRes = await fetch(
-      `/api/admin/class-batch-students/${session.course_batch_id}`
-    );
-
-    if (!studentsRes.ok) {
-      throw new Error("Failed to fetch batch students");
-    }
-
-    const studentsData: Student[] = await studentsRes.json();
-
-    // Fetch previously saved attendance
-    const attendanceRes = await fetch(
-      `/api/teacher/attendance/${session.id}`
-    );
-
-    let attendanceData: {
-      student_id: number;
-      status: AttendanceStatus;
-    }[] = [];
-
-    if (attendanceRes.ok) {
-      attendanceData = await attendanceRes.json();
-    }
-
-    setStudents(studentsData);
-
-    const initialAttendance: {
-      [studentId: number]: AttendanceStatus;
-    } = {};
-
-    studentsData.forEach((student) => {
-      const existingRecord = attendanceData.find(
-        (record) => record.student_id === student.id
+      const studentsRes = await fetch(
+        `/api/admin/class-batch-students/${session.course_batch_id}`
       );
 
-      initialAttendance[student.id] = existingRecord
-        ? existingRecord.status
-        : "Present";
-    });
+      if (!studentsRes.ok) {
+        throw new Error("Failed to fetch batch students");
+      }
 
-    setAttendance(initialAttendance);
-  } catch (err) {
-    console.error("Error loading attendance:", err);
-    alert("Failed to load students for this batch.");
-  } finally {
-    setLoading(false);
-  }
-};
+      const studentsData: Student[] = await studentsRes.json();
+
+      const attendanceRes = await fetch(`/api/teacher/attendance/${session.id}`);
+
+      let attendanceData: {
+        student_id: number;
+        status: string;
+        lesson_topic?: string;
+      }[] = [];
+
+      if (attendanceRes.ok) {
+        attendanceData = await attendanceRes.json();
+      }
+
+      setStudents(studentsData);
+
+      const initialAttendance: { [studentId: number]: AttendanceStatus } = {};
+      const initialStudentLessons: { [studentId: number]: string } = {};
+      let detectedTopic = session.lesson_topic || "";
+
+      studentsData.forEach((student) => {
+        const existingRecord = attendanceData.find(
+          (record) => record.student_id === student.id
+        );
+
+        const rawStatus = existingRecord?.status || "Present";
+        const normalizedStatus: AttendanceStatus =
+          rawStatus === "Absent"
+            ? "Absent"
+            : rawStatus === "Leave" || rawStatus === "Excused"
+            ? "Leave"
+            : rawStatus === "Holiday"
+            ? "Holiday"
+            : "Present";
+
+        initialAttendance[student.id] = normalizedStatus;
+
+        if (existingRecord?.lesson_topic) {
+          initialStudentLessons[student.id] = existingRecord.lesson_topic;
+          if (!detectedTopic) {
+            detectedTopic = existingRecord.lesson_topic;
+          }
+        } else {
+          initialStudentLessons[student.id] = "";
+        }
+      });
+
+      setSessionLesson(detectedTopic);
+      setStudentLessons(initialStudentLessons);
+      setAttendance(initialAttendance);
+    } catch (err) {
+      console.error("Error loading attendance:", err);
+      alert("Failed to load students for this batch.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleStatusChange = (studentId: number, status: AttendanceStatus) => {
     setAttendance((prev) => ({
@@ -144,10 +159,19 @@ const handleSelectSession = async (session: ClassSession) => {
   const handleSubmitAttendance = async () => {
     if (!selectedSession) return;
 
-    const attendanceData = Object.keys(attendance).map((studentId) => ({
-      student_id: Number(studentId),
-      status: attendance[Number(studentId)],
-    }));
+    const attendanceData = Object.keys(attendance).map((studentId) => {
+      const id = Number(studentId);
+      const status = attendance[id];
+      const specificTopic = (studentLessons[id] || "").trim();
+      const finalTopic =
+        status === "Present" ? specificTopic || sessionLesson.trim() : specificTopic;
+
+      return {
+        student_id: id,
+        status,
+        lesson_topic: finalTopic,
+      };
+    });
 
     setSubmitting(true);
     try {
@@ -157,14 +181,16 @@ const handleSelectSession = async (session: ClassSession) => {
         body: JSON.stringify({
           class_session_id: selectedSession.id,
           teacher_id: teacherUser.id,
+          lesson_topic: sessionLesson.trim(),
           attendance_data: attendanceData,
         }),
       });
 
       const data = await res.json();
       if (res.ok) {
-        alert("Attendance submitted successfully!");
+        alert("Attendance and daily lesson saved successfully!");
         setSelectedSession(null);
+        fetchTeacherSessions();
       } else {
         alert(data.message || "Failed to submit attendance.");
       }
@@ -192,8 +218,12 @@ const handleSelectSession = async (session: ClassSession) => {
               <ArrowLeft size={20} />
             </button>
             <div>
-              <h1 className="text-2xl font-bold text-slate-800">Attendance Management</h1>
-              <p className="text-sm text-slate-500">Record and manage attendance for your class sessions</p>
+              <h1 className="text-2xl font-bold text-slate-800">
+                Attendance &amp; Daily Lessons
+              </h1>
+              <p className="text-sm text-slate-500">
+                Record student attendance and the daily lesson/topic taught in class
+              </p>
             </div>
           </div>
         </div>
@@ -202,21 +232,23 @@ const handleSelectSession = async (session: ClassSession) => {
           /* SESSIONS LIST */
           <div className="bg-white rounded-2xl shadow-sm p-6 space-y-4 border">
             <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Calendar size={20} className="text-blue-600" /> Select a Class Session to Mark Attendance
+              <Calendar size={20} className="text-emerald-600" /> Select a Class Session to Mark Attendance
             </h2>
 
             {sessions.length === 0 ? (
-              <p className="text-slate-500 text-center py-10">No class sessions assigned to you yet.</p>
+              <p className="text-slate-500 text-center py-10">
+                No class sessions assigned to you yet.
+              </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {sessions.map((session) => (
                   <div
                     key={session.id}
-                    className="border border-slate-200 rounded-xl p-5 hover:border-blue-500 transition flex flex-col justify-between space-y-4 bg-slate-50/50"
+                    className="border border-slate-200 rounded-xl p-5 hover:border-emerald-500 transition flex flex-col justify-between space-y-4 bg-slate-50/50"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
                           {session.status}
                         </span>
                         <span className="text-xs text-slate-500 flex items-center gap-1">
@@ -224,18 +256,23 @@ const handleSelectSession = async (session: ClassSession) => {
                         </span>
                       </div>
                       <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                        <BookOpen size={18} className="text-blue-600" /> {session.course_title}
+                        <BookOpen size={18} className="text-emerald-600" /> {session.course_title}
                       </h3>
                       <p className="text-xs text-slate-500">
                         Date: {session.session_date.split("T")[0]}
                       </p>
+                      {session.lesson_topic && (
+                        <p className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                          <strong>Lesson:</strong> {session.lesson_topic}
+                        </p>
+                      )}
                     </div>
 
                     <button
                       onClick={() => handleSelectSession(session)}
-                      className="w-full bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <Users size={16} /> Mark / Edit Attendance
+                      <Users size={16} /> Mark / Edit Attendance &amp; Lesson
                     </button>
                   </div>
                 ))}
@@ -262,6 +299,24 @@ const handleSelectSession = async (session: ClassSession) => {
               </button>
             </div>
 
+            {/* DAILY LESSON / TOPIC INPUT */}
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2">
+              <label className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                <FileText size={16} className="text-emerald-600" />
+                Daily Lesson / Topic Covered Today
+              </label>
+              <input
+                type="text"
+                value={sessionLesson}
+                onChange={(e) => setSessionLesson(e.target.value)}
+                placeholder="e.g., Noorani Qaida - Lesson 5 or Surah Al-Fatiha"
+                className="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              />
+              <p className="text-xs text-slate-500">
+                This topic will appear automatically on the Student &amp; Admin Attendance report for all Present students (or customize per student below).
+              </p>
+            </div>
+
             {loading ? (
               <p className="text-center py-10 text-slate-500">Loading enrolled students...</p>
             ) : students.length === 0 ? (
@@ -273,41 +328,63 @@ const handleSelectSession = async (session: ClassSession) => {
                     <thead>
                       <tr className="border-b text-slate-600 text-sm">
                         <th className="pb-3 font-semibold">Student Name</th>
-                        <th className="pb-3 font-semibold">Email</th>
-                        <th className="pb-3 font-semibold text-center">Status</th>
+                        <th className="pb-3 font-semibold text-center">Attendance Status</th>
+                        <th className="pb-3 font-semibold">Individual Lesson / Note (Optional)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y text-slate-700">
                       {students.map((student) => (
                         <tr key={student.id} className="hover:bg-slate-50">
-                          <td className="py-3 font-medium">{student.name}</td>
-                          <td className="py-3 text-slate-500 text-sm">{student.email}</td>
+                          <td className="py-3 pr-4">
+                            <p className="font-medium text-slate-800">{student.name}</p>
+                            <p className="text-xs text-slate-500">{student.email}</p>
+                          </td>
                           <td className="py-3">
-                            <div className="flex justify-center gap-2">
-                              {(["Present", "Absent", "Late", "Excused"] as AttendanceStatus[]).map((status) => {
-                                const isSelected = attendance[student.id] === status;
-                                return (
-                                  <button
-                                    key={status}
-                                    type="button"
-                                    onClick={() => handleStatusChange(student.id, status)}
-                                    className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                                      isSelected
-                                        ? status === "Present"
-                                          ? "bg-green-600 text-white shadow-sm"
-                                          : status === "Absent"
-                                          ? "bg-red-600 text-white shadow-sm"
-                                          : status === "Late"
-                                          ? "bg-yellow-500 text-white shadow-sm"
-                                          : "bg-purple-600 text-white shadow-sm"
-                                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                                    }`}
-                                  >
-                                    {status}
-                                  </button>
-                                );
-                              })}
+                            <div className="flex justify-center flex-wrap gap-2">
+                              {(["Present", "Absent", "Leave", "Holiday"] as AttendanceStatus[]).map(
+                                (status) => {
+                                  const isSelected = attendance[student.id] === status;
+                                  return (
+                                    <button
+                                      key={status}
+                                      type="button"
+                                      onClick={() => handleStatusChange(student.id, status)}
+                                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                                        isSelected
+                                          ? status === "Present"
+                                            ? "bg-emerald-600 text-white shadow-sm"
+                                            : status === "Absent"
+                                            ? "bg-red-600 text-white shadow-sm"
+                                            : status === "Leave"
+                                            ? "bg-amber-500 text-white shadow-sm"
+                                            : "bg-indigo-600 text-white shadow-sm"
+                                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                      }`}
+                                    >
+                                      {status}
+                                    </button>
+                                  );
+                                }
+                              )}
                             </div>
+                          </td>
+                          <td className="py-3 pl-4">
+                            <input
+                              type="text"
+                              value={studentLessons[student.id] || ""}
+                              onChange={(e) =>
+                                setStudentLessons((prev) => ({
+                                  ...prev,
+                                  [student.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={
+                                attendance[student.id] === "Present"
+                                  ? sessionLesson || "Same as class lesson"
+                                  : "—"
+                              }
+                              className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-emerald-500"
+                            />
                           </td>
                         </tr>
                       ))}
@@ -325,9 +402,9 @@ const handleSelectSession = async (session: ClassSession) => {
                   <button
                     onClick={handleSubmitAttendance}
                     disabled={submitting}
-                    className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition flex items-center gap-2 shadow-sm cursor-pointer"
+                    className="bg-emerald-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition flex items-center gap-2 shadow-sm cursor-pointer"
                   >
-                    <Save size={16} /> {submitting ? "Saving..." : "Save Attendance"}
+                    <Save size={16} /> {submitting ? "Saving..." : "Save Attendance & Lesson"}
                   </button>
                 </div>
               </div>

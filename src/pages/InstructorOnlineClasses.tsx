@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +14,7 @@ import {
   X,
   BookOpen,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 
 type Course = {
@@ -42,6 +42,7 @@ type ClassSchedule = {
   end_time: string;
   time_zone: string;
   meeting_link: string;
+  lesson_topic?: string | null;
   status: ClassStatus;
 };
 
@@ -123,6 +124,7 @@ function InstructorOnlineClasses({
   const [endTime, setEndTime] = useState("");
   const [timeZone, setTimeZone] = useState("PKT");
   const [meetingLink, setMeetingLink] = useState("");
+  const [lessonTopic, setLessonTopic] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -226,6 +228,7 @@ function InstructorOnlineClasses({
     setEndTime("");
     setTimeZone("PKT");
     setMeetingLink("");
+    setLessonTopic("");
   };
 
   // =====================================
@@ -287,6 +290,7 @@ function InstructorOnlineClasses({
             end_time: endTime,
             time_zone: timeZone.trim() || "PKT",
             meeting_link: meetingLink.trim(),
+            lesson_topic: lessonTopic.trim() || null,
           }),
         }
       );
@@ -356,7 +360,6 @@ function InstructorOnlineClasses({
           : "Class cancelled successfully!"
       );
 
-      // Reload from database after server confirms update.
       await fetchClassSchedules();
     } catch (err) {
       window.alert(
@@ -549,6 +552,25 @@ function InstructorOnlineClasses({
                       </span>
                     </div>
                   </div>
+
+                  {cls.lesson_topic && (
+                    <div className="flex items-start gap-3">
+                      <FileText
+                        size={17}
+                        className="text-blue-500 shrink-0 mt-0.5"
+                      />
+
+                      <div className="min-w-0">
+                        <span className="font-medium">
+                          Lesson:{" "}
+                        </span>
+
+                        <span className="font-semibold text-slate-800 break-words">
+                          {cls.lesson_topic}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -691,6 +713,27 @@ function InstructorOnlineClasses({
                     No assigned batches found.
                   </p>
                 )}
+              </div>
+
+              {/* LESSON / TOPIC (OPTIONAL) */}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Lesson / Topic{" "}
+                  <span className="text-xs font-normal text-slate-400">
+                    (Optional — also syncs to Attendance)
+                  </span>
+                </label>
+
+                <input
+                  type="text"
+                  maxLength={255}
+                  value={lessonTopic}
+                  onChange={(event) =>
+                    setLessonTopic(event.target.value)
+                  }
+                  placeholder="e.g. Lesson 4: Tajweed Rules / Chapter 2"
+                  className="w-full border rounded-lg px-3 py-2 outline-none focus:border-blue-500"
+                />
               </div>
 
               {/* SESSION DATE */}
