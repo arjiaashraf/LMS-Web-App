@@ -26,6 +26,12 @@ type Course = {
   end_time: string;
 };
 
+type BatchStudent = {
+  id: number;
+  name: string;
+  email?: string;
+};
+
 type ClassStatus =
   | "Scheduled"
   | "Completed"
@@ -55,8 +61,7 @@ async function parseResponse(response: Response) {
 
   if (!response.ok) {
     throw new Error(
-      data.message ||
-        `Request failed (${response.status}).`
+      data.message || `Request failed (${response.status}).`
     );
   }
 
@@ -65,9 +70,7 @@ async function parseResponse(response: Response) {
 
 function getInstructorId(): number | null {
   try {
-    const user = JSON.parse(
-      localStorage.getItem("user") || "{}"
-    );
+    const user = JSON.parse(localStorage.getItem("user") || "{}");
 
     const id = Number(user.id);
 
@@ -92,10 +95,7 @@ function formatTime(time: string) {
 
   const [hours, minutes] = time.split(":").map(Number);
 
-  if (
-    !Number.isFinite(hours) ||
-    !Number.isFinite(minutes)
-  ) {
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {
     return time;
   }
 
@@ -126,11 +126,13 @@ function InstructorOnlineClasses({
   const [meetingLink, setMeetingLink] = useState("");
   const [lessonTopic, setLessonTopic] = useState("");
 
+  const [batchStudents, setBatchStudents] = useState<BatchStudent[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [updatingId, setUpdatingId] = useState<number | null>(
-    null
-  );
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const [error, setError] = useState("");
   const [courseError, setCourseError] = useState("");
@@ -198,6 +200,47 @@ function InstructorOnlineClasses({
     }
   }, [instructorId]);
 
+  // =====================================
+  // FETCH STUDENTS FOR SELECTED BATCH
+  // =====================================
+
+  const fetchStudentsForBatch = useCallback(
+    async (selectedBatchId: string) => {
+      if (!selectedBatchId || !instructorId) {
+        setBatchStudents([]);
+        setSelectedStudentIds([]);
+        return;
+      }
+
+      setStudentsLoading(true);
+      try {
+        const response = await apiFetch(
+          `/api/teacher/batch-students/${selectedBatchId}`
+        );
+        const data = await parseResponse(response);
+        if (Array.isArray(data)) {
+          setBatchStudents(data);
+        } else {
+          setBatchStudents([]);
+        }
+      } catch (err) {
+        console.error("Failed to load batch students:", err);
+        setBatchStudents([]);
+      } finally {
+        setStudentsLoading(false);
+      }
+    },
+    [instructorId]
+  );
+
+  const toggleStudentSelection = (studentId: number) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId)
+        ? prev.filter((id) => id !== studentId)
+        : [...prev, studentId]
+    );
+  };
+
   useEffect(() => {
     if (!instructorId) {
       navigate("/login", { replace: true });
@@ -229,6 +272,8 @@ function InstructorOnlineClasses({
     setTimeZone("PKT");
     setMeetingLink("");
     setLessonTopic("");
+    setBatchStudents([]);
+    setSelectedStudentIds([]);
   };
 
   // =====================================
@@ -247,6 +292,11 @@ function InstructorOnlineClasses({
       return;
     }
 
+    if (selectedStudentIds.length === 0) {
+      window.alert("Please select at least one student for this class.");
+      return;
+    }
+
     if (!sessionDate || !startTime || !endTime) {
       window.alert("Please enter class date and time.");
       return;
@@ -260,10 +310,7 @@ function InstructorOnlineClasses({
     try {
       const url = new URL(meetingLink.trim());
 
-      if (
-        url.protocol !== "https:" &&
-        url.protocol !== "http:"
-      ) {
+      if (url.protocol !== "https:" && url.protocol !== "http:") {
         throw new Error();
       }
     } catch {
@@ -291,6 +338,7 @@ function InstructorOnlineClasses({
             time_zone: timeZone.trim() || "PKT",
             meeting_link: meetingLink.trim(),
             lesson_topic: lessonTopic.trim() || null,
+            student_ids: selectedStudentIds,
           }),
         }
       );
@@ -441,10 +489,7 @@ function InstructorOnlineClasses({
         </div>
       ) : classes.length === 0 && !error ? (
         <div className="bg-white rounded-xl p-10 text-center border shadow-sm">
-          <Video
-            size={48}
-            className="mx-auto text-slate-300 mb-3"
-          />
+          <Video size={48} className="mx-auto text-slate-300 mb-3" />
 
           <p className="text-slate-600 font-medium">
             No online classes scheduled yet.
@@ -461,10 +506,7 @@ function InstructorOnlineClasses({
                 {/* COURSE AND STATUS */}
                 <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
                   <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg inline-flex items-start gap-2 min-w-0 max-w-full break-words">
-                    <BookOpen
-                      size={15}
-                      className="shrink-0 mt-0.5"
-                    />
+                    <BookOpen size={15} className="shrink-0 mt-0.5" />
 
                     <span className="break-words min-w-0">
                       {cls.course_title}
@@ -490,9 +532,7 @@ function InstructorOnlineClasses({
                       <XCircle size={13} />
                     )}
 
-                    {cls.status === "Scheduled" && (
-                      <Clock size={13} />
-                    )}
+                    {cls.status === "Scheduled" && <Clock size={13} />}
 
                     {cls.status}
                   </span>
@@ -507,9 +547,7 @@ function InstructorOnlineClasses({
                     />
 
                     <div className="min-w-0">
-                      <span className="font-medium">
-                        Date:{" "}
-                      </span>
+                      <span className="font-medium">Date: </span>
 
                       <span className="font-semibold text-slate-700">
                         {cls.session_date?.slice(0, 10) || "—"}
@@ -524,9 +562,7 @@ function InstructorOnlineClasses({
                     />
 
                     <div className="min-w-0">
-                      <span className="font-medium">
-                        Time:{" "}
-                      </span>
+                      <span className="font-medium">Time: </span>
 
                       <span className="text-slate-700 break-words">
                         {formatTime(cls.start_time)} -{" "}
@@ -543,9 +579,7 @@ function InstructorOnlineClasses({
                     />
 
                     <div>
-                      <span className="font-medium">
-                        Batch:{" "}
-                      </span>
+                      <span className="font-medium">Batch: </span>
 
                       <span className="font-semibold text-slate-700">
                         {cls.course_batch_id ?? "Not assigned"}
@@ -561,9 +595,7 @@ function InstructorOnlineClasses({
                       />
 
                       <div className="min-w-0">
-                        <span className="font-medium">
-                          Lesson:{" "}
-                        </span>
+                        <span className="font-medium">Lesson: </span>
 
                         <span className="font-semibold text-slate-800 break-words">
                           {cls.lesson_topic}
@@ -594,10 +626,7 @@ function InstructorOnlineClasses({
                       type="button"
                       disabled={updatingId !== null}
                       onClick={() =>
-                        void handleStatusUpdate(
-                          cls.id,
-                          "Completed"
-                        )
+                        void handleStatusUpdate(cls.id, "Completed")
                       }
                       className="min-w-0 w-full bg-green-50 hover:bg-green-100 text-green-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
                     >
@@ -610,10 +639,7 @@ function InstructorOnlineClasses({
                       type="button"
                       disabled={updatingId !== null}
                       onClick={() =>
-                        void handleStatusUpdate(
-                          cls.id,
-                          "Cancelled"
-                        )
+                        void handleStatusUpdate(cls.id, "Cancelled")
                       }
                       className="min-w-0 w-full bg-red-50 hover:bg-red-100 text-red-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
                     >
@@ -657,10 +683,7 @@ function InstructorOnlineClasses({
               </div>
             )}
 
-            <form
-              onSubmit={handleCreateClass}
-              className="space-y-4"
-            >
+            <form onSubmit={handleCreateClass} className="space-y-4">
               {/* COURSE AND BATCH */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -670,22 +693,21 @@ function InstructorOnlineClasses({
                 <select
                   value={batchId}
                   onChange={(event) => {
-                    const selectedBatchId =
-                      event.target.value;
+                    const selectedBatchId = event.target.value;
 
                     const selectedCourse = courses.find(
                       (course) =>
-                        String(course.batch_id) ===
-                        selectedBatchId
+                        String(course.batch_id) === selectedBatchId
                     );
 
                     setBatchId(selectedBatchId);
-
                     setCourseId(
                       selectedCourse
                         ? String(selectedCourse.course_id)
                         : ""
                     );
+                    setSelectedStudentIds([]);
+                    void fetchStudentsForBatch(selectedBatchId);
                   }}
                   required
                   className="w-full border rounded-lg px-3 py-2 outline-none focus:border-blue-500"
@@ -699,10 +721,8 @@ function InstructorOnlineClasses({
                       key={course.batch_id}
                       value={course.batch_id}
                     >
-                      {course.course_title} - Batch{" "}
-                      {course.batch_id} (
-                      {course.timing_days},{" "}
-                      {course.start_time} -{" "}
+                      {course.course_title} - Batch {course.batch_id} (
+                      {course.timing_days}, {course.start_time} -{" "}
                       {course.end_time})
                     </option>
                   ))}
@@ -714,6 +734,74 @@ function InstructorOnlineClasses({
                   </p>
                 )}
               </div>
+
+              {/* SELECT STUDENTS */}
+              {batchId && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-sm font-medium text-slate-700">
+                      Select Students *
+                    </label>
+                    {batchStudents.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedStudentIds(
+                            selectedStudentIds.length ===
+                              batchStudents.length
+                              ? []
+                              : batchStudents.map((s) => s.id)
+                          )
+                        }
+                        className="text-xs font-medium text-blue-600 hover:underline"
+                      >
+                        {selectedStudentIds.length ===
+                        batchStudents.length
+                          ? "Deselect All"
+                          : "Select All"}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="border rounded-lg p-3 max-h-40 overflow-y-auto space-y-2 bg-slate-50">
+                    {studentsLoading ? (
+                      <p className="text-xs text-slate-500">
+                        Loading students...
+                      </p>
+                    ) : batchStudents.length === 0 ? (
+                      <p className="text-xs text-slate-500">
+                        No enrolled students found in this batch.
+                      </p>
+                    ) : (
+                      batchStudents.map((student) => (
+                        <label
+                          key={student.id}
+                          className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedStudentIds.includes(
+                              student.id
+                            )}
+                            onChange={() =>
+                              toggleStudentSelection(student.id)
+                            }
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="font-medium">
+                            {student.name}
+                          </span>
+                          {student.email && (
+                            <span className="text-xs text-slate-400">
+                              ({student.email})
+                            </span>
+                          )}
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* LESSON / TOPIC (OPTIONAL) */}
               <div>

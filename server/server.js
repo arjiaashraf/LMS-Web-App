@@ -4468,16 +4468,17 @@ app.get('/api/teacher/class-schedules/:teacherId', (req, res) => {
 
 app.post('/api/teacher/class-schedule', (req, res) => {
   const {
-    course_id,
-    course_batch_id,
-    instructor_id,
-    session_date,
-    start_time,
-    end_time,
-    time_zone,
-    meeting_link,
-    lesson_topic
-  } = req.body;
+  course_id,
+  course_batch_id,
+  instructor_id,
+  session_date,
+  start_time,
+  end_time,
+  time_zone,
+  meeting_link,
+  lesson_topic,
+  student_ids, // NEW: selected students array
+} = req.body;
 
   const courseId = Number(course_id);
   const batchId = Number(course_batch_id);
@@ -4558,6 +4559,26 @@ app.post('/api/teacher/class-schedule', (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
       `;
 
+      const saveSelectedStudents = (scheduleId) => {
+        if (Array.isArray(student_ids) && student_ids.length > 0) {
+          const validStudentIds = [
+            ...new Set(student_ids.map(Number).filter((id) => id > 0))
+          ];
+          if (validStudentIds.length > 0) {
+            const mappingValues = validStudentIds.map((sid) => [scheduleId, sid]);
+            db.query(
+              `INSERT IGNORE INTO class_schedule_students (class_schedule_id, student_id) VALUES ?`,
+              [mappingValues],
+              (mapErr) => {
+                if (mapErr) {
+                  console.error('Error saving selected students:', mapErr);
+                }
+              }
+            );
+          }
+        }
+      };
+
       db.query(
         insertQuery,
         [
@@ -4599,6 +4620,7 @@ app.post('/api/teacher/class-schedule', (req, res) => {
                     message: 'Failed to schedule online class'
                   });
                 }
+                saveSelectedStudents(fbResult.insertId);
                 return res.status(201).json({
                   message: 'Online class scheduled successfully',
                   schedule_id: fbResult.insertId
@@ -4614,6 +4636,7 @@ app.post('/api/teacher/class-schedule', (req, res) => {
             });
           }
 
+          saveSelectedStudents(result.insertId);
           res.status(201).json({
             message: 'Online class scheduled successfully',
             schedule_id: result.insertId
@@ -4681,31 +4704,28 @@ app.get('/api/student/class-schedules/:studentId', (req, res) => {
 
   const query = `
     SELECT
-      cs.id,
-      cs.course_id,
-      cs.course_batch_id,
-      c.title AS course_title,
-      u.name AS instructor_name,
-      cs.session_date,
-      cs.start_time,
-      cs.end_time,
-      cs.time_zone,
-      cs.meeting_link,
-      cs.lesson_topic,
-      cs.status
-    FROM class_schedules cs
-    JOIN courses c
-      ON c.id = cs.course_id
-    JOIN users u
-      ON u.id = cs.instructor_id
-    WHERE EXISTS (
-      SELECT 1
-      FROM course_enrollments ce
-      WHERE ce.course_batch_id = cs.course_batch_id
-        AND ce.student_id = ?
-        AND ce.status = 'Active'
-    )
-    ORDER BY cs.session_date ASC, cs.start_time ASC
+  cs.id,
+  c.title AS course_title,
+  u.name AS instructor_name,
+  cs.session_date,
+  cs.start_time,
+  cs.end_time,
+  cs.time_zone,
+  cs.meeting_link,
+  cs.lesson_topic,
+  cs.status
+FROM class_schedules cs
+JOIN courses c ON c.id = cs.course_id
+JOIN users u ON u.id = cs.instructor_id
+WHERE (
+  -- Agar teacher ne specific students select kiye hain to sirf unhe dikhao
+  EXISTS (
+    SELECT 1 FROM class_schedule_students css
+    WHERE css.class_schedule_id = cs.id
+      AND css.student_id = ?
+  )
+)
+ORDER BY cs.session_date ASC, cs.start_time ASC
   `;
 
   db.query(query, [studentId], (err, results) => {
