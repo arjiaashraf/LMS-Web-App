@@ -920,7 +920,7 @@ const route = `${req.baseUrl}${req.path}`.replace(/^\/api(?=\/)/, "");
     }
 
     const batchStudents = route.match(
-      /^\/instructor\/batch-students\/(\d+)$/
+      /^\/(?:instructor|teacher)\/batch-students\/(\d+)$/
     );
 
     if (method === "GET" && batchStudents) {
@@ -1528,7 +1528,7 @@ const campus95SecurityGate = async (req, res, next) => {
 
         // Batch access.
         const batchMatch = apiPath.match(
-          /^\/api\/(?:teacher\/batches|instructor\/batch-students)\/(\d+)(?:\/.*)?$/
+          /^\/api\/(?:teacher\/batches|teacher\/batch-students|instructor\/batch-students)\/(\d+)(?:\/.*)?$/
         );
 
         if (batchMatch) {
@@ -3807,6 +3807,20 @@ app.get('/api/instructor/batch-students/:batchId', (req, res) => {
   });
 });
 
+app.get('/api/teacher/batch-students/:batchId', (req, res) => {
+  const batchId = req.params.batchId;
+  const query = `
+    SELECT u.id, u.name, u.email, u.phone, ce.enrolled_at, ce.status
+    FROM course_enrollments ce
+    JOIN users u ON ce.student_id = u.id
+    WHERE ce.course_batch_id = ? AND ce.status = 'Active'
+    ORDER BY u.name ASC
+  `;
+  db.query(query, [batchId], (err, results) => {
+    if (err) return res.status(500).json({ message: "Database error", error: err });
+    res.json(results);
+  });
+});
 
 // ================= ASSIGNMENTS & ATTENDANCE MODULES =================
 // STUDENT - Get Assignments for Active Enrolled Batches
@@ -4442,13 +4456,16 @@ app.get('/api/teacher/class-schedules/:teacherId', (req, res) => {
   if (!Number.isInteger(teacherId) || teacherId <= 0) {
     return res.status(400).json({ message: 'Invalid instructor ID' });
   }
-
-  const query = `
+const query = `
     SELECT
       cs.*,
-      c.title AS course_title
+      c.title AS course_title,
+      u.id AS student_id,
+      u.name AS student_name
     FROM class_schedules cs
     JOIN courses c ON c.id = cs.course_id
+    LEFT JOIN class_schedule_students css ON css.class_schedule_id = cs.id
+    LEFT JOIN users u ON u.id = css.student_id
     WHERE cs.instructor_id = ?
     ORDER BY cs.session_date DESC, cs.start_time DESC
   `;
@@ -4468,17 +4485,17 @@ app.get('/api/teacher/class-schedules/:teacherId', (req, res) => {
 
 app.post('/api/teacher/class-schedule', (req, res) => {
   const {
-  course_id,
-  course_batch_id,
-  instructor_id,
-  session_date,
-  start_time,
-  end_time,
-  time_zone,
-  meeting_link,
-  lesson_topic,
-  student_ids, // NEW: selected students array
-} = req.body;
+    course_id,
+    course_batch_id,
+    instructor_id,
+    session_date,
+    start_time,
+    end_time,
+    time_zone,
+    meeting_link,
+    lesson_topic,
+    student_ids,
+  } = req.body;
 
   const courseId = Number(course_id);
   const batchId = Number(course_batch_id);
@@ -4551,6 +4568,16 @@ app.post('/api/teacher/class-schedule', (req, res) => {
         });
       }
 
+      const validStudentIds = Array.isArray(student_ids)
+        ? [...new Set(student_ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))]
+        : [];
+
+      if (validStudentIds.length === 0) {
+        return res.status(400).json({
+          message: 'Please select at least one student for a 1-on-1 class'
+        });
+      }
+
       const insertQuery = `
         INSERT INTO class_schedules
           (course_id, course_batch_id, instructor_id,
@@ -4559,94 +4586,86 @@ app.post('/api/teacher/class-schedule', (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
       `;
 
-      const saveSelectedStudents = (scheduleId) => {
-        if (Array.isArray(student_ids) && student_ids.length > 0) {
-          const validStudentIds = [
-            ...new Set(student_ids.map(Number).filter((id) => id > 0))
-          ];
-          if (validStudentIds.length > 0) {
-            const mappingValues = validStudentIds.map((sid) => [scheduleId, sid]);
-            db.query(
-              `INSERT IGNORE INTO class_schedule_students (class_schedule_id, student_id) VALUES ?`,
-              [mappingValues],
-              (mapErr) => {
-                if (mapErr) {
-                  console.error('Error saving selected students:', mapErr);
-                }
+      const fallbackQuery = `
+        INSERT INTO class_schedules
+          (course_id, course_batch_id, instructor_id,
+           session_date, start_time, end_time,
+           time_zone, meeting_link, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
+      `;
+
+      const insertOneStudent = (studentId) =>
+        new Promise((resolve, reject) => {
+          db.query(
+            insertQuery,
+            [
+              courseId,
+              batchId,
+              instructorId,
+              session_date,
+              start_time,
+              end_time,
+              time_zone || 'PKT',
+              meeting_link,
+              cleanTopic
+            ],
+            (insertErr, result) => {
+              const handleMapping = (scheduleId) => {
+                db.query(
+                  `INSERT IGNORE INTO class_schedule_students (class_schedule_id, student_id) VALUES (?, ?)`,
+                  [scheduleId, studentId],
+                  (mapErr) => {
+                    if (mapErr) return reject(mapErr);
+                    resolve(scheduleId);
+                  }
+                );
+              };
+
+              if (insertErr && insertErr.code === 'ER_BAD_FIELD_ERROR') {
+                return db.query(
+                  fallbackQuery,
+                  [
+                    courseId,
+                    batchId,
+                    instructorId,
+                    session_date,
+                    start_time,
+                    end_time,
+                    time_zone || 'PKT',
+                    meeting_link
+                  ],
+                  (fbErr, fbResult) => {
+                    if (fbErr) return reject(fbErr);
+                    handleMapping(fbResult.insertId);
+                  }
+                );
               }
-            );
-          }
-        }
-      };
 
-      db.query(
-        insertQuery,
-        [
-          courseId,
-          batchId,
-          instructorId,
-          session_date,
-          start_time,
-          end_time,
-          time_zone || 'PKT',
-          meeting_link,
-          cleanTopic
-        ],
-        (insertErr, result) => {
-          if (insertErr && insertErr.code === 'ER_BAD_FIELD_ERROR') {
-            const fallbackQuery = `
-              INSERT INTO class_schedules
-                (course_id, course_batch_id, instructor_id,
-                 session_date, start_time, end_time,
-                 time_zone, meeting_link, status)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Scheduled')
-            `;
-            return db.query(
-              fallbackQuery,
-              [
-                courseId,
-                batchId,
-                instructorId,
-                session_date,
-                start_time,
-                end_time,
-                time_zone || 'PKT',
-                meeting_link
-              ],
-              (fbErr, fbResult) => {
-                if (fbErr) {
-                  console.error('Schedule class error:', fbErr);
-                  return res.status(500).json({
-                    message: 'Failed to schedule online class'
-                  });
-                }
-                saveSelectedStudents(fbResult.insertId);
-                return res.status(201).json({
-                  message: 'Online class scheduled successfully',
-                  schedule_id: fbResult.insertId
-                });
-              }
-            );
-          }
+              if (insertErr) return reject(insertErr);
+              handleMapping(result.insertId);
+            }
+          );
+        });
 
-          if (insertErr) {
-            console.error('Schedule class error:', insertErr);
-            return res.status(500).json({
-              message: 'Failed to schedule online class'
-            });
-          }
-
-          saveSelectedStudents(result.insertId);
+      Promise.all(validStudentIds.map(insertOneStudent))
+        .then((scheduleIds) => {
           res.status(201).json({
-            message: 'Online class scheduled successfully',
-            schedule_id: result.insertId
+            message:
+              scheduleIds.length === 1
+                ? '1-on-1 class scheduled successfully'
+                : `${scheduleIds.length} individual 1-on-1 classes scheduled successfully`,
+            schedule_ids: scheduleIds
           });
-        }
-      );
+        })
+        .catch((insertAllErr) => {
+          console.error('Schedule class error:', insertAllErr);
+          res.status(500).json({
+            message: 'Failed to schedule online class'
+          });
+        });
     }
   );
 });
-
 
 app.put('/api/teacher/class-schedule/status/:scheduleId', (req, res) => {
   const scheduleId = Number(req.params.scheduleId);

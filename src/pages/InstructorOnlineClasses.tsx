@@ -15,6 +15,7 @@ import {
   BookOpen,
   RefreshCw,
   FileText,
+  User,
 } from "lucide-react";
 
 type Course = {
@@ -43,6 +44,8 @@ type ClassSchedule = {
   course_id: number;
   course_batch_id: number | null;
   course_title: string;
+  student_id?: number | null;
+  student_name?: string | null;
   session_date: string;
   start_time: string;
   end_time: string;
@@ -138,7 +141,7 @@ function InstructorOnlineClasses({
   const [courseError, setCourseError] = useState("");
 
   // =====================================
-  // FETCH ASSIGNED COURSES AND BATCHES
+  // FETCH ASSIGNED COURSES
   // =====================================
 
   const fetchInstructorCourses = useCallback(async () => {
@@ -154,7 +157,7 @@ function InstructorOnlineClasses({
       const data = await parseResponse(response);
 
       if (!Array.isArray(data)) {
-        throw new Error("Invalid assigned batches response.");
+        throw new Error("Invalid assigned courses response.");
       }
 
       setCourses(data);
@@ -162,7 +165,7 @@ function InstructorOnlineClasses({
       setCourseError(
         err instanceof Error
           ? err.message
-          : "Unable to load assigned batches."
+          : "Unable to load assigned courses."
       );
     }
   }, [instructorId]);
@@ -201,7 +204,7 @@ function InstructorOnlineClasses({
   }, [instructorId]);
 
   // =====================================
-  // FETCH STUDENTS FOR SELECTED BATCH
+  // FETCH STUDENTS FOR SELECTED COURSE
   // =====================================
 
   const fetchStudentsForBatch = useCallback(
@@ -224,7 +227,7 @@ function InstructorOnlineClasses({
           setBatchStudents([]);
         }
       } catch (err) {
-        console.error("Failed to load batch students:", err);
+        console.error("Failed to load students:", err);
         setBatchStudents([]);
       } finally {
         setStudentsLoading(false);
@@ -288,12 +291,12 @@ function InstructorOnlineClasses({
     if (!instructorId || isSubmitting) return;
 
     if (!courseId || !batchId) {
-      window.alert("Please select an assigned course and batch.");
+      window.alert("Please select an assigned course.");
       return;
     }
 
     if (selectedStudentIds.length === 0) {
-      window.alert("Please select at least one student for this class.");
+      window.alert("Please select at least one student for this 1-on-1 class.");
       return;
     }
 
@@ -348,7 +351,11 @@ function InstructorOnlineClasses({
       setShowModal(false);
       resetForm();
 
-      window.alert("Online class scheduled successfully!");
+      window.alert(
+        selectedStudentIds.length === 1
+          ? "1-on-1 class scheduled successfully!"
+          : `${selectedStudentIds.length} individual 1-on-1 classes scheduled successfully!`
+      );
 
       await fetchClassSchedules();
     } catch (err) {
@@ -444,7 +451,7 @@ function InstructorOnlineClasses({
               </h1>
 
               <p className="text-sm text-slate-500 mt-1">
-                Manage and schedule live sessions for your courses
+                Manage and schedule live 1-on-1 sessions for your courses
               </p>
             </div>
           </div>
@@ -497,161 +504,179 @@ function InstructorOnlineClasses({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {classes.map((cls) => (
-            <div
-              key={cls.id}
-              className="bg-white rounded-xl p-5 border shadow-sm flex flex-col justify-between min-w-0 w-full gap-4"
-            >
-              <div className="min-w-0">
-                {/* COURSE AND STATUS */}
-                <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
-                  <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg inline-flex items-start gap-2 min-w-0 max-w-full break-words">
-                    <BookOpen size={15} className="shrink-0 mt-0.5" />
+          {classes.map((cls) => {
+            const isClosed =
+              cls.status === "Completed" || cls.status === "Cancelled";
 
-                    <span className="break-words min-w-0">
-                      {cls.course_title}
+            return (
+              <div
+                key={cls.id}
+                className="bg-white rounded-xl p-5 border shadow-sm flex flex-col justify-between min-w-0 w-full gap-4"
+              >
+                <div className="min-w-0">
+                  {/* COURSE AND STATUS */}
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+                    <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg inline-flex items-start gap-2 min-w-0 max-w-full break-words">
+                      <BookOpen size={15} className="shrink-0 mt-0.5" />
+
+                      <span className="break-words min-w-0">
+                        {cls.course_title}
+                      </span>
                     </span>
-                  </span>
 
-                  <span
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${
-                      cls.status === "Completed"
-                        ? "bg-green-100 text-green-700"
-                        : cls.status === "Cancelled"
-                        ? "bg-red-100 text-red-700"
-                        : cls.status === "Rescheduled"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-blue-100 text-blue-700"
-                    }`}
-                  >
-                    {cls.status === "Completed" && (
-                      <CheckCircle size={13} />
-                    )}
+                    <span
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 ${
+                        cls.status === "Completed"
+                          ? "bg-green-100 text-green-700"
+                          : cls.status === "Cancelled"
+                          ? "bg-red-100 text-red-700"
+                          : cls.status === "Rescheduled"
+                          ? "bg-yellow-100 text-yellow-700"
+                          : "bg-blue-100 text-blue-700"
+                      }`}
+                    >
+                      {cls.status === "Completed" && (
+                        <CheckCircle size={13} />
+                      )}
 
-                    {cls.status === "Cancelled" && (
-                      <XCircle size={13} />
-                    )}
+                      {cls.status === "Cancelled" && (
+                        <XCircle size={13} />
+                      )}
 
-                    {cls.status === "Scheduled" && <Clock size={13} />}
+                      {cls.status === "Scheduled" && <Clock size={13} />}
 
-                    {cls.status}
-                  </span>
-                </div>
-
-                {/* CLASS DETAILS */}
-                <div className="space-y-3 text-sm text-slate-600">
-                  <div className="flex items-start gap-3">
-                    <Calendar
-                      size={17}
-                      className="text-slate-400 shrink-0 mt-0.5"
-                    />
-
-                    <div className="min-w-0">
-                      <span className="font-medium">Date: </span>
-
-                      <span className="font-semibold text-slate-700">
-                        {cls.session_date?.slice(0, 10) || "—"}
-                      </span>
-                    </div>
+                      {cls.status}
+                    </span>
                   </div>
 
-                  <div className="flex items-start gap-3">
-                    <Clock
-                      size={17}
-                      className="text-slate-400 shrink-0 mt-0.5"
-                    />
-
-                    <div className="min-w-0">
-                      <span className="font-medium">Time: </span>
-
-                      <span className="text-slate-700 break-words">
-                        {formatTime(cls.start_time)} -{" "}
-                        {formatTime(cls.end_time)} (
-                        {cls.time_zone || "PKT"})
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <BookOpen
-                      size={17}
-                      className="text-slate-400 shrink-0 mt-0.5"
-                    />
-
-                    <div>
-                      <span className="font-medium">Batch: </span>
-
-                      <span className="font-semibold text-slate-700">
-                        {cls.course_batch_id ?? "Not assigned"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {cls.lesson_topic && (
+                  {/* CLASS DETAILS */}
+                  <div className="space-y-3 text-sm text-slate-600">
                     <div className="flex items-start gap-3">
-                      <FileText
+                      <User
                         size={17}
-                        className="text-blue-500 shrink-0 mt-0.5"
+                        className="text-slate-400 shrink-0 mt-0.5"
                       />
 
                       <div className="min-w-0">
-                        <span className="font-medium">Lesson: </span>
+                        <span className="font-medium">Student: </span>
 
-                        <span className="font-semibold text-slate-800 break-words">
-                          {cls.lesson_topic}
+                        <span className="font-semibold text-slate-700 break-words">
+                          {cls.student_name || "Not assigned"}
                         </span>
                       </div>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <Calendar
+                        size={17}
+                        className="text-slate-400 shrink-0 mt-0.5"
+                      />
+
+                      <div className="min-w-0">
+                        <span className="font-medium">Date: </span>
+
+                        <span className="font-semibold text-slate-700">
+                          {cls.session_date?.slice(0, 10) || "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <Clock
+                        size={17}
+                        className="text-slate-400 shrink-0 mt-0.5"
+                      />
+
+                      <div className="min-w-0">
+                        <span className="font-medium">Time: </span>
+
+                        <span className="text-slate-700 break-words">
+                          {formatTime(cls.start_time)} -{" "}
+                          {formatTime(cls.end_time)} (
+                          {cls.time_zone || "PKT"})
+                        </span>
+                      </div>
+                    </div>
+
+                    {cls.lesson_topic && (
+                      <div className="flex items-start gap-3">
+                        <FileText
+                          size={17}
+                          className="text-blue-500 shrink-0 mt-0.5"
+                        />
+
+                        <div className="min-w-0">
+                          <span className="font-medium">Lesson: </span>
+
+                          <span className="font-semibold text-slate-800 break-words">
+                            {cls.lesson_topic}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* ACTION BUTTONS */}
+                <div className="pt-4 border-t flex flex-col gap-3">
+                  {cls.meeting_link && (
+                    <a
+                      href={isClosed ? "#" : cls.meeting_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (isClosed) {
+                          e.preventDefault();
+                        }
+                      }}
+                      className={`w-full text-center py-2.5 px-3 rounded-lg font-medium text-sm flex items-center justify-center gap-2 transition ${
+                        isClosed
+                          ? "bg-slate-100 text-slate-400 pointer-events-none cursor-not-allowed"
+                          : "bg-purple-50 hover:bg-purple-100 text-purple-700"
+                      }`}
+                    >
+                      <LinkIcon size={16} />
+                      {cls.status === "Cancelled"
+                        ? "Class Cancelled"
+                        : cls.status === "Completed"
+                        ? "Class Completed"
+                        : "Join Meeting Room"}
+                    </a>
+                  )}
+
+                  {cls.status === "Scheduled" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={updatingId !== null}
+                        onClick={() =>
+                          void handleStatusUpdate(cls.id, "Completed")
+                        }
+                        className="min-w-0 w-full bg-green-50 hover:bg-green-100 text-green-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        {updatingId === cls.id
+                          ? "Updating..."
+                          : "Mark Completed"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={updatingId !== null}
+                        onClick={() =>
+                          void handleStatusUpdate(cls.id, "Cancelled")
+                        }
+                        className="min-w-0 w-full bg-red-50 hover:bg-red-100 text-red-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
+                      >
+                        {updatingId === cls.id
+                          ? "Updating..."
+                          : "Cancel Class"}
+                      </button>
                     </div>
                   )}
                 </div>
               </div>
-
-              {/* ACTION BUTTONS */}
-              <div className="pt-4 border-t flex flex-col gap-3">
-                {cls.meeting_link && (
-                  <a
-                    href={cls.meeting_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full bg-purple-50 hover:bg-purple-100 text-purple-700 text-center py-2.5 px-3 rounded-lg font-medium text-sm flex items-center justify-center gap-2 transition"
-                  >
-                    <LinkIcon size={16} />
-                    Join Meeting Room
-                  </a>
-                )}
-
-                {cls.status === "Scheduled" && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={updatingId !== null}
-                      onClick={() =>
-                        void handleStatusUpdate(cls.id, "Completed")
-                      }
-                      className="min-w-0 w-full bg-green-50 hover:bg-green-100 text-green-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
-                    >
-                      {updatingId === cls.id
-                        ? "Updating..."
-                        : "Mark Completed"}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={updatingId !== null}
-                      onClick={() =>
-                        void handleStatusUpdate(cls.id, "Cancelled")
-                      }
-                      className="min-w-0 w-full bg-red-50 hover:bg-red-100 text-red-700 px-2 py-2.5 rounded-lg text-xs font-semibold transition disabled:opacity-50"
-                    >
-                      {updatingId === cls.id
-                        ? "Updating..."
-                        : "Cancel Class"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -661,7 +686,7 @@ function InstructorOnlineClasses({
           <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-lg max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4 border-b pb-3">
               <h3 className="text-lg font-bold text-slate-800">
-                Schedule Online Class
+                Schedule 1-on-1 Online Class
               </h3>
 
               <button
@@ -684,10 +709,10 @@ function InstructorOnlineClasses({
             )}
 
             <form onSubmit={handleCreateClass} className="space-y-4">
-              {/* COURSE AND BATCH */}
+              {/* COURSE */}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Select Course & Batch
+                  Select Course
                 </label>
 
                 <select
@@ -712,25 +737,22 @@ function InstructorOnlineClasses({
                   required
                   className="w-full border rounded-lg px-3 py-2 outline-none focus:border-blue-500"
                 >
-                  <option value="">
-                    -- Choose Course & Batch --
-                  </option>
+                  <option value="">-- Choose Course --</option>
 
                   {courses.map((course) => (
                     <option
                       key={course.batch_id}
                       value={course.batch_id}
                     >
-                      {course.course_title} - Batch {course.batch_id} (
-                      {course.timing_days}, {course.start_time} -{" "}
-                      {course.end_time})
+                      {course.course_title} ({course.timing_days},{" "}
+                      {course.start_time} - {course.end_time})
                     </option>
                   ))}
                 </select>
 
                 {!courseError && courses.length === 0 && (
                   <p className="text-xs text-slate-500 mt-2">
-                    No assigned batches found.
+                    No assigned courses found.
                   </p>
                 )}
               </div>
@@ -740,7 +762,10 @@ function InstructorOnlineClasses({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-sm font-medium text-slate-700">
-                      Select Students *
+                      Select Students *{" "}
+                      <span className="text-xs font-normal text-slate-400">
+                        (Individual 1-on-1 entry per student)
+                      </span>
                     </label>
                     {batchStudents.length > 0 && (
                       <button
@@ -770,7 +795,7 @@ function InstructorOnlineClasses({
                       </p>
                     ) : batchStudents.length === 0 ? (
                       <p className="text-xs text-slate-500">
-                        No enrolled students found in this batch.
+                        No enrolled students found.
                       </p>
                     ) : (
                       batchStudents.map((student) => (
