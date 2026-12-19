@@ -97,7 +97,10 @@ function Students() {
       const response = await fetch(`/api/admin/update-student/${selectedStudent.databaseId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(selectedStudent),
+        body: JSON.stringify({
+          ...selectedStudent,
+          student_id: selectedStudent.id,
+        }),
       });
       const data = await response.json();
       if (response.ok) {
@@ -477,6 +480,18 @@ function Students() {
                   <div className="pt-4 border-t">
                     <h3 className="text-sm font-bold text-blue-700 mb-3">Admin Controls (Hidden from Student)</h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Student ID <span className="text-slate-400">(Editable for old students)</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={selectedStudent.id}
+                          onChange={(e) => setSelectedStudent({ ...selectedStudent, id: e.target.value })}
+                          placeholder="e.g. STD-0001"
+                          className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-600 mb-1">Teams ID</label>
                         <input
