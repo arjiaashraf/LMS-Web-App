@@ -1,0 +1,996 @@
+import { useState, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import {
+  ArrowLeft,
+  Eye,
+  X,
+  Search,
+  Pencil,
+  Save,
+  DollarSign,
+  Users,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+} from "lucide-react";
+import { apiFetch as fetch } from "../services/api";
+
+type Student = {
+  id: string;
+  databaseId: number;
+  name: string;
+  email: string;
+  course_class: string;
+  fee: string;
+  payment_status: string;
+  account_status: string;
+};
+
+type PendingEnrollment = {
+  id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  timing_days: string;
+  start_time: string;
+  instructor_name: string;
+  payment_proof: string;
+  created_at: string;
+  payment_method?: string;
+  transaction_id?: string;
+};
+
+type PaymentSetting = {
+  id?: number;
+  payment_method: "Bank Transfer" | "JazzCash" | "Easypaisa";
+  account_title: string;
+  account_number: string;
+  bank_name: string;
+  iban: string;
+  instructions: string;
+  is_active: boolean;
+};
+
+const paymentMethods: PaymentSetting["payment_method"][] = [
+  "Bank Transfer",
+  "JazzCash",
+  "Easypaisa",
+];
+
+function AdminPayments() {
+  const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState<
+    "student-fees" | "verification" | "settings"
+  >("student-fees");
+
+  const [students, setStudents] = useState<Student[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [savingFee, setSavingFee] = useState(false);
+
+  const [pendingEnrollments, setPendingEnrollments] = useState<
+    PendingEnrollment[]
+  >([]);
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSetting[]>([]);
+  const [savingMethod, setSavingMethod] = useState<string | null>(null);
+
+  const [receiptEnrollmentId, setReceiptEnrollmentId] = useState<number | null>(
+    null
+  );
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptType, setReceiptType] = useState("");
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState("");
+
+  const [pageError, setPageError] = useState("");
+
+  useEffect(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
+      if (
+        user.role !== "admin" ||
+        typeof user.token !== "string" ||
+        !user.token
+      ) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      void fetchAll();
+    } catch {
+      navigate("/login", { replace: true });
+    }
+  }, [navigate]);
+
+  const fetchAll = async () => {
+    try {
+      setPageError("");
+      const [resStudents, resPayments, resSettings] = await Promise.all([
+        fetch("/api/students"),
+        fetch("/api/admin/pending-enrollments"),
+        fetch("/api/admin/payment-settings"),
+      ]);
+
+      const [dataStudents, dataPayments, dataSettings] = await Promise.all([
+        resStudents.json(),
+        resPayments.json(),
+        resSettings.json(),
+      ]);
+
+      if (resStudents.ok && Array.isArray(dataStudents)) {
+        setStudents(dataStudents);
+      }
+      if (resPayments.ok && Array.isArray(dataPayments)) {
+        setPendingEnrollments(dataPayments);
+      }
+      if (resSettings.ok && Array.isArray(dataSettings)) {
+        setPaymentSettings(
+          dataSettings.map((item: PaymentSetting) => ({
+            ...item,
+            bank_name: item.bank_name || "",
+            iban: item.iban || "",
+            instructions: item.instructions || "",
+            is_active: Boolean(item.is_active),
+          }))
+        );
+      }
+    } catch (error) {
+      console.error("Error loading payments data:", error);
+      setPageError("Unable to load payment data.");
+    }
+  };
+
+  // ==========================================
+  // STUDENT FEE UPDATE
+  // ==========================================
+  const handleSaveStudentFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent || savingFee) return;
+    setSavingFee(true);
+
+    try {
+      const response = await fetch(
+        `/api/admin/update-student/${editingStudent.databaseId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...editingStudent,
+            student_id: editingStudent.id,
+          }),
+        }
+      );
+      const data = await response.json();
+      if (response.ok) {
+        alert("Student fee & payment status updated!");
+        setEditingStudent(null);
+        await fetchAll();
+      } else {
+        alert(data.message || "Failed to update payment details.");
+      }
+    } catch (error) {
+      console.error("Update student fee error:", error);
+      alert("Unable to update payment details.");
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  // ==========================================
+  // PAYMENT VERIFICATION RECEIPT PREVIEW
+  // ==========================================
+  useEffect(() => {
+    if (receiptEnrollmentId === null) {
+      setReceiptUrl(null);
+      setReceiptType("");
+      setReceiptError("");
+      setReceiptLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+
+    const loadReceipt = async () => {
+      setReceiptLoading(true);
+      setReceiptError("");
+      setReceiptUrl(null);
+      setReceiptType("");
+
+      try {
+        const response = await fetch(
+          `/api/admin/payment-receipt/${receiptEnrollmentId}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          let errorMessage = "Failed to load payment receipt.";
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorMessage;
+          } catch {
+            // Keep fallback message
+          }
+          throw new Error(errorMessage);
+        }
+
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+
+        const mimeType = blob.type.split(";")[0].toLowerCase();
+        if (!["image/jpeg", "image/png", "application/pdf"].includes(mimeType)) {
+          throw new Error(
+            "Unsupported receipt format. Only JPG, PNG and PDF are allowed."
+          );
+        }
+
+        objectUrl = URL.createObjectURL(blob);
+        setReceiptType(mimeType);
+        setReceiptUrl(objectUrl);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setReceiptError(
+          error instanceof Error
+            ? error.message
+            : "Unable to display payment receipt."
+        );
+      } finally {
+        if (!controller.signal.aborted) setReceiptLoading(false);
+      }
+    };
+
+    void loadReceipt();
+
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [receiptEnrollmentId]);
+
+  const handleVerifyEnrollment = async (
+    enrollmentId: number,
+    status: "Active" | "Rejected"
+  ) => {
+    let rejectionReason = "";
+
+    if (status === "Active") {
+      if (
+        !window.confirm(
+          "Have you checked the payment receipt and transaction details?"
+        )
+      ) {
+        return;
+      }
+    } else {
+      const reason = window.prompt(
+        "Enter the reason for rejecting this payment:"
+      );
+      if (reason === null) return;
+      rejectionReason = reason.trim();
+      if (!rejectionReason) {
+        alert("Rejection reason is required.");
+        return;
+      }
+    }
+
+    try {
+      const response = await fetch(
+        `/api/admin/verify-enrollment/${enrollmentId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status,
+            rejection_reason: rejectionReason,
+          }),
+        }
+      );
+
+      const data = await response.json();
+      if (response.ok) {
+        alert(data.message || "Enrollment updated.");
+        setReceiptEnrollmentId(null);
+        await fetchAll();
+      } else {
+        alert(data.message || "Could not update enrollment.");
+      }
+    } catch (error) {
+      console.error("Verification error:", error);
+      alert("Server error while verifying enrollment.");
+    }
+  };
+
+  // ==========================================
+  // PAYMENT SETTINGS
+  // ==========================================
+  const getPaymentSetting = (
+    method: PaymentSetting["payment_method"]
+  ): PaymentSetting =>
+    paymentSettings.find((s) => s.payment_method === method) || {
+      payment_method: method,
+      account_title: "",
+      account_number: "",
+      bank_name: "",
+      iban: "",
+      instructions: "",
+      is_active: true,
+    };
+
+  const updatePaymentSetting = (
+    method: PaymentSetting["payment_method"],
+    changes: Partial<PaymentSetting>
+  ) => {
+    setPaymentSettings((prev) => {
+      const existing = prev.find((s) => s.payment_method === method);
+      if (existing) {
+        return prev.map((s) =>
+          s.payment_method === method ? { ...s, ...changes } : s
+        );
+      }
+      return [
+        ...prev,
+        {
+          payment_method: method,
+          account_title: "",
+          account_number: "",
+          bank_name: "",
+          iban: "",
+          instructions: "",
+          is_active: true,
+          ...changes,
+        },
+      ];
+    });
+  };
+
+  const handleSavePaymentSetting = async (
+    method: PaymentSetting["payment_method"]
+  ) => {
+    const setting = getPaymentSetting(method);
+    if (!setting.account_title.trim() || !setting.account_number.trim()) {
+      alert("Account title and account number are required.");
+      return;
+    }
+
+    setSavingMethod(method);
+    try {
+      const response = await fetch("/api/admin/payment-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(setting),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save payment settings.");
+      }
+      alert(data.message || "Payment settings saved.");
+      await fetchAll();
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to save payment settings."
+      );
+    } finally {
+      setSavingMethod(null);
+    }
+  };
+
+  // ==========================================
+  // FILTERS & STATS
+  // ==========================================
+  const filteredStudents = students.filter((s) => {
+    const search = searchTerm.toLowerCase();
+    const matchesSearch =
+      s.id?.toLowerCase().includes(search) ||
+      s.name?.toLowerCase().includes(search) ||
+      s.email?.toLowerCase().includes(search) ||
+      s.course_class?.toLowerCase().includes(search);
+
+    const status = s.payment_status || "Unpaid";
+    const matchesFilter =
+      statusFilter === "All" ||
+      (statusFilter === "Pending"
+        ? status === "Pending" || status === "Pending Verification"
+        : status === statusFilter);
+
+    return matchesSearch && matchesFilter;
+  });
+
+  const paidCount = students.filter((s) => s.payment_status === "Paid").length;
+  const unpaidCount = students.filter(
+    (s) => !s.payment_status || s.payment_status === "Unpaid"
+  ).length;
+  const pendingCount = students.filter(
+    (s) =>
+      s.payment_status === "Pending" ||
+      s.payment_status === "Pending Verification"
+  ).length;
+
+  return (
+    <div className="min-h-screen bg-slate-100 p-6">
+      {/* HEADER */}
+      <header className="flex flex-wrap justify-between items-center gap-4 mb-6 bg-white p-5 rounded-xl shadow-sm">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/admin-dashboard"
+            className="p-2 rounded-lg hover:bg-slate-100"
+          >
+            <ArrowLeft size={20} />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-800">
+              Payments & Fees Management
+            </h1>
+            <p className="text-sm text-slate-500">
+              Manage student fees, verify receipts, and update payment accounts
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {pageError && (
+        <div
+          role="alert"
+          className="mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700"
+        >
+          {pageError}
+        </div>
+      )}
+
+      {/* TABS */}
+      <div className="flex flex-wrap gap-3 mb-6">
+        <button
+          onClick={() => setActiveTab("student-fees")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "student-fees"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Student Fees ({students.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("verification")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "verification"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Payment Verification Queue ({pendingEnrollments.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("settings")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "settings"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Payment Settings
+        </button>
+      </div>
+
+      {/* TAB 1: STUDENT FEES */}
+      {activeTab === "student-fees" && (
+        <div className="space-y-5">
+          {/* STATS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border">
+              <div className="bg-blue-100 text-blue-600 p-3 rounded-lg">
+                <Users size={20} />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Total Students</p>
+                <p className="text-xl font-bold text-slate-800">
+                  {students.length}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border">
+              <div className="bg-green-100 text-green-600 p-3 rounded-lg">
+                <CheckCircle size={20} />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Paid</p>
+                <p className="text-xl font-bold text-green-600">{paidCount}</p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border">
+              <div className="bg-amber-100 text-amber-600 p-3 rounded-lg">
+                <Clock size={20} />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Pending</p>
+                <p className="text-xl font-bold text-amber-600">
+                  {pendingCount}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-4 shadow-sm flex items-center gap-3 border">
+              <div className="bg-red-100 text-red-600 p-3 rounded-lg">
+                <AlertCircle size={20} />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Unpaid</p>
+                <p className="text-xl font-bold text-red-600">{unpaidCount}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* SEARCH & FILTER */}
+          <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div className="p-4 border-b flex flex-wrap gap-3 items-center justify-between">
+              <div className="relative max-w-md w-full">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="text"
+                  placeholder="Search by Student ID, name, email or course..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg pl-9 pr-4 py-2 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-blue-500"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Paid">Paid</option>
+                <option value="Pending">Pending Verification</option>
+                <option value="Unpaid">Unpaid</option>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="p-3.5">Student ID</th>
+                    <th className="p-3.5">Student Name</th>
+                    <th className="p-3.5">Email</th>
+                    <th className="p-3.5">Course</th>
+                    <th className="p-3.5">Fee</th>
+                    <th className="p-3.5">Payment Status</th>
+                    <th className="p-3.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filteredStudents.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="p-8 text-center text-slate-400"
+                      >
+                        No students found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredStudents.map((student) => (
+                      <tr key={student.databaseId} className="hover:bg-slate-50">
+                        <td className="p-3.5 font-semibold text-blue-600">
+                          {student.id}
+                        </td>
+                        <td className="p-3.5 font-medium text-slate-800">
+                          {student.name}
+                        </td>
+                        <td className="p-3.5 text-slate-600">{student.email}</td>
+                        <td className="p-3.5 text-slate-600">
+                          {student.course_class || "-"}
+                        </td>
+                        <td className="p-3.5 font-semibold text-slate-800">
+                          {student.fee || "-"}
+                        </td>
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                              student.payment_status === "Paid"
+                                ? "bg-green-100 text-green-700"
+                                : student.payment_status === "Pending" ||
+                                  student.payment_status ===
+                                    "Pending Verification"
+                                ? "bg-amber-100 text-amber-700"
+                                : "bg-red-100 text-red-700"
+                            }`}
+                          >
+                            {student.payment_status || "Unpaid"}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-center">
+                          <button
+                            onClick={() => setEditingStudent(student)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold"
+                          >
+                            <Pencil size={14} /> Update Fee
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: PAYMENT VERIFICATION QUEUE */}
+      {activeTab === "verification" && (
+        <div className="bg-white rounded-xl shadow-sm overflow-hidden p-6">
+          <h3 className="text-lg font-bold text-slate-800 mb-4">
+            Student Batch Enrollments Awaiting Payment Verification
+          </h3>
+
+          {pendingEnrollments.length === 0 ? (
+            <p className="text-slate-500 py-6 text-center">
+              No pending payment verifications.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b bg-slate-50 text-xs text-slate-500 uppercase">
+                    <th className="p-3">Student</th>
+                    <th className="p-3">Course & Batch Timing</th>
+                    <th className="p-3">Assigned Instructor</th>
+                    <th className="p-3">Payment Details & Receipt</th>
+                    <th className="p-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingEnrollments.map((enrollment) => (
+                    <tr key={enrollment.id} className="border-b text-sm">
+                      <td className="p-3 font-medium">
+                        {enrollment.student_name}
+                        <p className="text-xs text-slate-400">
+                          {enrollment.student_email}
+                        </p>
+                      </td>
+                      <td className="p-3">
+                        {enrollment.course_title}
+                        <p className="text-xs text-purple-600">
+                          {enrollment.timing_days} ({enrollment.start_time})
+                        </p>
+                      </td>
+                      <td className="p-3">{enrollment.instructor_name}</td>
+                      <td className="p-3 text-xs space-y-1">
+                        <p>
+                          <strong>Method:</strong>{" "}
+                          {enrollment.payment_method || "Not recorded"}
+                        </p>
+                        <p>
+                          <strong>Transaction ID:</strong>{" "}
+                          {enrollment.transaction_id || "Not recorded"}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setReceiptEnrollmentId(enrollment.id)}
+                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
+                        >
+                          <Eye size={14} /> View Receipt
+                        </button>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() =>
+                              handleVerifyEnrollment(enrollment.id, "Active")
+                            }
+                            className="bg-green-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-green-700"
+                          >
+                            Verify & Activate
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleVerifyEnrollment(enrollment.id, "Rejected")
+                            }
+                            className="bg-red-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-red-700"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: PAYMENT SETTINGS */}
+      {activeTab === "settings" && (
+        <div className="space-y-5">
+          <div className="bg-white rounded-xl p-5 shadow-sm">
+            <h3 className="font-bold text-lg text-slate-800">
+              Payment Account Settings
+            </h3>
+            <p className="text-sm text-slate-500 mt-1">
+              These active account details will appear in the Student Enrollment
+              payment form.
+            </p>
+          </div>
+
+          {paymentMethods.map((method) => {
+            const setting = getPaymentSetting(method);
+            return (
+              <div
+                key={method}
+                className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
+              >
+                <div className="flex justify-between items-center">
+                  <h4 className="font-bold text-lg text-blue-700">{method}</h4>
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={setting.is_active}
+                      onChange={(e) =>
+                        updatePaymentSetting(method, {
+                          is_active: e.target.checked,
+                        })
+                      }
+                    />
+                    Active
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="text-sm font-medium">
+                    Account Title
+                    <input
+                      value={setting.account_title}
+                      onChange={(e) =>
+                        updatePaymentSetting(method, {
+                          account_title: e.target.value,
+                        })
+                      }
+                      className="mt-1 block w-full border rounded-lg p-2.5"
+                      placeholder="Account holder name"
+                    />
+                  </label>
+                  <label className="text-sm font-medium">
+                    Account Number
+                    <input
+                      value={setting.account_number}
+                      onChange={(e) =>
+                        updatePaymentSetting(method, {
+                          account_number: e.target.value,
+                        })
+                      }
+                      className="mt-1 block w-full border rounded-lg p-2.5"
+                      placeholder="Account / wallet number"
+                    />
+                  </label>
+                  {method === "Bank Transfer" && (
+                    <>
+                      <label className="text-sm font-medium">
+                        Bank Name
+                        <input
+                          value={setting.bank_name}
+                          onChange={(e) =>
+                            updatePaymentSetting(method, {
+                              bank_name: e.target.value,
+                            })
+                          }
+                          className="mt-1 block w-full border rounded-lg p-2.5"
+                          placeholder="Bank name"
+                        />
+                      </label>
+                      <label className="text-sm font-medium">
+                        IBAN
+                        <input
+                          value={setting.iban}
+                          onChange={(e) =>
+                            updatePaymentSetting(method, {
+                              iban: e.target.value,
+                            })
+                          }
+                          className="mt-1 block w-full border rounded-lg p-2.5"
+                          placeholder="IBAN (optional)"
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+
+                <label className="block text-sm font-medium">
+                  Payment Instructions
+                  <textarea
+                    value={setting.instructions}
+                    onChange={(e) =>
+                      updatePaymentSetting(method, {
+                        instructions: e.target.value,
+                      })
+                    }
+                    className="mt-1 block w-full border rounded-lg p-2.5"
+                    rows={2}
+                    placeholder="Optional instructions for students"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => handleSavePaymentSetting(method)}
+                  disabled={savingMethod !== null}
+                  className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {savingMethod === method
+                    ? "Saving..."
+                    : `Save ${method} Settings`}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* UPDATE STUDENT FEE MODAL */}
+      {editingStudent && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-800">
+                  Update Student Fee
+                </h3>
+                <p className="text-xs text-blue-600 font-semibold">
+                  {editingStudent.name} ({editingStudent.id})
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingStudent(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveStudentFee} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Fee Amount
+                </label>
+                <div className="relative">
+                  <DollarSign
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    type="text"
+                    value={editingStudent.fee}
+                    onChange={(e) =>
+                      setEditingStudent({
+                        ...editingStudent,
+                        fee: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. 35 USD"
+                    className="w-full border pl-9 pr-3 py-2 rounded-lg outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Payment Status
+                </label>
+                <select
+                  value={editingStudent.payment_status}
+                  onChange={(e) =>
+                    setEditingStudent({
+                      ...editingStudent,
+                      payment_status: e.target.value,
+                    })
+                  }
+                  className="w-full border px-3 py-2 rounded-lg bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Unpaid">Unpaid</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Pending Verification">
+                    Pending Verification
+                  </option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  className="px-4 py-2 border rounded-lg text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingFee}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 font-medium disabled:opacity-50"
+                >
+                  <Save size={16} />
+                  {savingFee ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* RECEIPT PREVIEW MODAL */}
+      {receiptEnrollmentId !== null && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl p-5 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-lg">
+                Payment Receipt — Enrollment #{receiptEnrollmentId}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReceiptEnrollmentId(null)}
+                className="text-slate-500 hover:text-slate-800"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {receiptLoading ? (
+              <div className="h-[60vh] border rounded-lg flex items-center justify-center">
+                <p className="text-slate-500 font-medium">
+                  Loading payment receipt...
+                </p>
+              </div>
+            ) : receiptError ? (
+              <div className="h-[40vh] border border-red-200 bg-red-50 rounded-lg flex items-center justify-center p-6">
+                <p className="text-red-700 text-center">{receiptError}</p>
+              </div>
+            ) : receiptUrl ? (
+              <div className="space-y-3">
+                {receiptType.startsWith("image/") ? (
+                  <div className="w-full h-[60vh] border rounded-lg bg-slate-50 flex items-center justify-center overflow-auto">
+                    <img
+                      src={receiptUrl}
+                      alt="Student payment receipt"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <iframe
+                    title="Payment Receipt"
+                    src={receiptUrl}
+                    className="w-full h-[60vh] border rounded-lg"
+                  />
+                )}
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={receiptUrl}
+                  className="inline-block text-blue-600 hover:underline"
+                >
+                  Open receipt in new tab
+                </a>
+              </div>
+            ) : (
+              <p className="text-slate-500 text-center p-8">
+                Receipt unavailable.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default AdminPayments;

@@ -32,31 +32,6 @@ type Course = {
   assigned_instructors?: string;
 };
 
-type PendingEnrollment = {
-  id: number;
-  student_name: string;
-  student_email: string;
-  course_title: string;
-  timing_days: string;
-  start_time: string;
-  instructor_name: string;
-  payment_proof: string;
-  created_at: string;
-  payment_method?: string;
-  transaction_id?: string;
-};
-
-type PaymentSetting = {
-  id?: number;
-  payment_method: "Bank Transfer" | "JazzCash" | "Easypaisa";
-  account_title: string;
-  account_number: string;
-  bank_name: string;
-  iban: string;
-  instructions: string;
-  is_active: boolean;
-};
-
 type BatchForm = {
   instructor_ids: number[];
   timing_days: string;
@@ -104,23 +79,15 @@ const initialBatch: BatchForm = {
   start_date: "",
 };
 
-const paymentMethods: PaymentSetting["payment_method"][] = [
-  "Bank Transfer",
-  "JazzCash",
-  "Easypaisa",
-];
-
 function Courses() {
   const navigate = useNavigate();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [pendingCourses, setPendingCourses] = useState<Course[]>([]);
-  const [pendingEnrollments, setPendingEnrollments] =
-    useState<PendingEnrollment[]>([]);
 
-  const [activeTab, setActiveTab] = useState<
-    "catalog" | "proposals" | "payments" | "payment-settings"
-  >("catalog");
+  const [activeTab, setActiveTab] = useState<"catalog" | "proposals">(
+    "catalog"
+  );
 
   const [showStudentsModal, setShowStudentsModal] = useState(false);
   const [selectedStudentsCourse, setSelectedStudentsCourse] =
@@ -128,8 +95,7 @@ function Courses() {
   const [courseStudents, setCourseStudents] = useState<CourseStudent[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
 
-  const [approvalFees, setApprovalFees] =
-    useState<Record<number, number>>({});
+  const [approvalFees, setApprovalFees] = useState<Record<number, number>>({});
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newCourse, setNewCourse] = useState(initialCourse);
@@ -146,29 +112,14 @@ function Courses() {
   const [editLevel, setEditLevel] = useState("Beginner");
 
   const [showBatchModal, setShowBatchModal] = useState(false);
-  const [selectedCourseId, setSelectedCourseId] =
-    useState<number | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [creatingBatch, setCreatingBatch] = useState(false);
 
   const [instructors, setInstructors] = useState<Instructor[]>([]);
-  const [
-    existingAssignedInstructorIds,
-    setExistingAssignedInstructorIds,
-  ] = useState<number[]>([]);
+  const [existingAssignedInstructorIds, setExistingAssignedInstructorIds] =
+    useState<number[]>([]);
 
   const [batchForm, setBatchForm] = useState<BatchForm>(initialBatch);
-
-  const [paymentSettings, setPaymentSettings] =
-    useState<PaymentSetting[]>([]);
-  const [savingMethod, setSavingMethod] = useState<string | null>(null);
-
-  // JWT-PROTECTED PAYMENT RECEIPT PREVIEW
-  const [receiptEnrollmentId, setReceiptEnrollmentId] =
-    useState<number | null>(null);
-  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
-  const [receiptType, setReceiptType] = useState("");
-  const [receiptLoading, setReceiptLoading] = useState(false);
-  const [receiptError, setReceiptError] = useState("");
 
   const [pageError, setPageError] = useState("");
 
@@ -178,9 +129,7 @@ function Courses() {
 
   useEffect(() => {
     try {
-      const user = JSON.parse(
-        localStorage.getItem("user") || "{}"
-      );
+      const user = JSON.parse(localStorage.getItem("user") || "{}");
 
       if (
         user.role !== "admin" ||
@@ -198,131 +147,6 @@ function Courses() {
   }, [navigate]);
 
   // ==========================================
-  // PAYMENT SETTINGS
-  // ==========================================
-
-  const getPaymentSetting = (
-    method: PaymentSetting["payment_method"]
-  ): PaymentSetting =>
-    paymentSettings.find(
-      (setting) => setting.payment_method === method
-    ) || {
-      payment_method: method,
-      account_title: "",
-      account_number: "",
-      bank_name: "",
-      iban: "",
-      instructions: "",
-      is_active: true,
-    };
-
-  const updatePaymentSetting = (
-    method: PaymentSetting["payment_method"],
-    changes: Partial<PaymentSetting>
-  ) => {
-    setPaymentSettings((previous) => {
-      const existing = previous.find(
-        (setting) => setting.payment_method === method
-      );
-
-      if (existing) {
-        return previous.map((setting) =>
-          setting.payment_method === method
-            ? { ...setting, ...changes }
-            : setting
-        );
-      }
-
-      return [
-        ...previous,
-        {
-          payment_method: method,
-          account_title: "",
-          account_number: "",
-          bank_name: "",
-          iban: "",
-          instructions: "",
-          is_active: true,
-          ...changes,
-        },
-      ];
-    });
-  };
-
-  const fetchPaymentSettings = async () => {
-    try {
-      const response = await fetch(
-        "/api/admin/payment-settings"
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to load payment settings."
-        );
-      }
-
-      setPaymentSettings(
-        data.map((item: PaymentSetting) => ({
-          ...item,
-          bank_name: item.bank_name || "",
-          iban: item.iban || "",
-          instructions: item.instructions || "",
-          is_active: Boolean(item.is_active),
-        }))
-      );
-    } catch (error) {
-      console.error("Payment settings error:", error);
-    }
-  };
-
-  const handleSavePaymentSetting = async (
-    method: PaymentSetting["payment_method"]
-  ) => {
-    const setting = getPaymentSetting(method);
-
-    if (
-      !setting.account_title.trim() ||
-      !setting.account_number.trim()
-    ) {
-      alert("Account title and account number are required.");
-      return;
-    }
-
-    setSavingMethod(method);
-
-    try {
-      const response = await fetch(
-        "/api/admin/payment-settings",
-        {
-          method: "PUT",
-          body: JSON.stringify(setting),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Could not save payment settings."
-        );
-      }
-
-      alert(data.message || "Payment settings saved.");
-      await fetchPaymentSettings();
-    } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to save payment settings."
-      );
-    } finally {
-      setSavingMethod(null);
-    }
-  };
-
-  // ==========================================
   // FETCH ADMIN DATA WITH JWT
   // ==========================================
 
@@ -330,27 +154,15 @@ function Courses() {
     try {
       setPageError("");
 
-      const [
-        resCourses,
-        resPending,
-        resPayments,
-        resInst,
-      ] = await Promise.all([
+      const [resCourses, resPending, resInst] = await Promise.all([
         fetch("/api/admin/courses"),
         fetch("/api/admin/pending-courses"),
-        fetch("/api/admin/pending-enrollments"),
         fetch("/api/teachers"),
       ]);
 
-      const [
-        dataCourses,
-        dataPending,
-        dataPayments,
-        dataInst,
-      ] = await Promise.all([
+      const [dataCourses, dataPending, dataInst] = await Promise.all([
         resCourses.json(),
         resPending.json(),
-        resPayments.json(),
         resInst.json(),
       ]);
 
@@ -370,26 +182,15 @@ function Courses() {
         setApprovalFees(initialFees);
       }
 
-      if (resPayments.ok && Array.isArray(dataPayments)) {
-        setPendingEnrollments(dataPayments);
-      }
-
       if (resInst.ok && Array.isArray(dataInst)) {
         setInstructors(dataInst);
       }
 
-      if (
-        !resCourses.ok ||
-        !resPending.ok ||
-        !resPayments.ok ||
-        !resInst.ok
-      ) {
+      if (!resCourses.ok || !resPending.ok || !resInst.ok) {
         setPageError(
           "Some admin data could not be loaded. Check the Network tab for a failed Admin API (especially /api/teachers)."
         );
       }
-
-      await fetchPaymentSettings();
     } catch (error) {
       console.error("Error fetching admin courses data:", error);
       setPageError("Unable to load course management data.");
@@ -397,117 +198,12 @@ function Courses() {
   };
 
   // ==========================================
-  // JWT RECEIPT LOADING
-  // ==========================================
-
-  useEffect(() => {
-    if (receiptEnrollmentId === null) {
-      setReceiptUrl(null);
-      setReceiptType("");
-      setReceiptError("");
-      setReceiptLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    let objectUrl: string | null = null;
-
-    const loadReceipt = async () => {
-      setReceiptLoading(true);
-      setReceiptError("");
-      setReceiptUrl(null);
-      setReceiptType("");
-
-      try {
-        const response = await fetch(
-          `/api/admin/payment-receipt/${receiptEnrollmentId}`,
-          {
-            signal: controller.signal,
-          }
-        );
-
-        if (!response.ok) {
-          let errorMessage = "Failed to load payment receipt.";
-
-          try {
-            const errorData = await response.json();
-            errorMessage = errorData.message || errorMessage;
-          } catch {
-            // Keep fallback message.
-          }
-
-          throw new Error(errorMessage);
-        }
-
-        const blob = await response.blob();
-
-        if (controller.signal.aborted) return;
-
-        const mimeType = blob.type.split(";")[0].toLowerCase();
-
-        if (
-          ![
-            "image/jpeg",
-            "image/png",
-            "application/pdf",
-          ].includes(mimeType)
-        ) {
-          throw new Error(
-            "Unsupported receipt format. Only JPG, PNG and PDF are allowed."
-          );
-        }
-
-        objectUrl = URL.createObjectURL(blob);
-
-        setReceiptType(mimeType);
-        setReceiptUrl(objectUrl);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        console.error("Receipt loading error:", error);
-
-        setReceiptError(
-          error instanceof Error
-            ? error.message
-            : "Unable to display payment receipt."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setReceiptLoading(false);
-        }
-      }
-    };
-
-    void loadReceipt();
-
-    return () => {
-      controller.abort();
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
-    };
-  }, [receiptEnrollmentId]);
-
-  const handleViewReceipt = (enrollmentId: number) => {
-    setReceiptEnrollmentId(enrollmentId);
-  };
-
-  const closeReceipt = () => {
-    setReceiptEnrollmentId(null);
-  };
-
-  // ==========================================
   // EXISTING BATCH ASSIGNMENTS
   // ==========================================
 
-  const fetchExistingBatchAssignments = async (
-    courseId: number
-  ) => {
+  const fetchExistingBatchAssignments = async (courseId: number) => {
     try {
-      const response = await fetch(
-        `/api/admin/course-batches/${courseId}`
-      );
+      const response = await fetch(`/api/admin/course-batches/${courseId}`);
 
       const data = await response.json();
 
@@ -517,31 +213,26 @@ function Courses() {
 
       const assignedIds: number[] = [];
 
-      data.forEach((batch: {
-        assigned_instructor_ids?: string;
-        instructor_id?: number;
-      }) => {
-        if (batch.assigned_instructor_ids) {
-          batch.assigned_instructor_ids
-            .split(",")
-            .forEach((idStr) => {
+      data.forEach(
+        (batch: {
+          assigned_instructor_ids?: string;
+          instructor_id?: number;
+        }) => {
+          if (batch.assigned_instructor_ids) {
+            batch.assigned_instructor_ids.split(",").forEach((idStr) => {
               if (idStr) assignedIds.push(Number(idStr));
             });
-        }
+          }
 
-        if (batch.instructor_id) {
-          assignedIds.push(Number(batch.instructor_id));
+          if (batch.instructor_id) {
+            assignedIds.push(Number(batch.instructor_id));
+          }
         }
-      });
-
-      setExistingAssignedInstructorIds(
-        [...new Set(assignedIds)]
       );
+
+      setExistingAssignedInstructorIds([...new Set(assignedIds)]);
     } catch (error) {
-      console.error(
-        "Error fetching existing batch assignments:",
-        error
-      );
+      console.error("Error fetching existing batch assignments:", error);
     }
   };
 
@@ -549,9 +240,7 @@ function Courses() {
   // COURSE THUMBNAIL
   // ==========================================
 
-  const handleThumbnailChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
     if (!file) return;
@@ -572,21 +261,16 @@ function Courses() {
   // CREATE COURSE
   // ==========================================
 
-  const handleAdminCreateCourse = async (
-    e: React.FormEvent
-  ) => {
+  const handleAdminCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creatingCourse) return;
     setCreatingCourse(true);
 
     try {
-      const response = await fetch(
-        "/api/admin/courses",
-        {
-          method: "POST",
-          body: JSON.stringify(newCourse),
-        }
-      );
+      const response = await fetch("/api/admin/courses", {
+        method: "POST",
+        body: JSON.stringify(newCourse),
+      });
 
       const data = await response.json();
 
@@ -620,9 +304,7 @@ function Courses() {
     setShowEditModal(true);
   };
 
-  const handleUpdateCourse = async (
-    e: React.FormEvent
-  ) => {
+  const handleUpdateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!editingCourse) return;
@@ -660,23 +342,17 @@ function Courses() {
   // APPROVE / REJECT PROPOSED COURSE
   // ==========================================
 
-  const handleApproveCourse = async (
-    courseId: number,
-    status: string
-  ) => {
+  const handleApproveCourse = async (courseId: number, status: string) => {
     try {
       const feeToSet = approvalFees[courseId] || 0;
 
-      const response = await fetch(
-        `/api/admin/course-status/${courseId}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            status,
-            fee: feeToSet,
-          }),
-        }
-      );
+      const response = await fetch(`/api/admin/course-status/${courseId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          status,
+          fee: feeToSet,
+        }),
+      });
 
       const data = await response.json();
 
@@ -689,66 +365,6 @@ function Courses() {
     } catch (error) {
       console.error("Course approval error:", error);
       alert("Unable to update course proposal.");
-    }
-  };
-
-  // ==========================================
-  // VERIFY / REJECT STUDENT PAYMENT
-  // ==========================================
-
-  const handleVerifyEnrollment = async (
-    enrollmentId: number,
-    status: "Active" | "Rejected"
-  ) => {
-    let rejectionReason = "";
-
-    if (status === "Active") {
-      if (
-        !window.confirm(
-          "Have you checked the payment receipt and transaction details?"
-        )
-      ) {
-        return;
-      }
-    } else {
-      const reason = window.prompt(
-        "Enter the reason for rejecting this payment:"
-      );
-
-      if (reason === null) return;
-
-      rejectionReason = reason.trim();
-
-      if (!rejectionReason) {
-        alert("Rejection reason is required.");
-        return;
-      }
-    }
-
-    try {
-      const response = await fetch(
-        `/api/admin/verify-enrollment/${enrollmentId}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            status,
-            rejection_reason: rejectionReason,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        alert(data.message || "Enrollment updated.");
-        closeReceipt();
-        await fetchData();
-      } else {
-        alert(data.message || "Could not update enrollment.");
-      }
-    } catch (error) {
-      console.error("Enrollment verification error:", error);
-      alert("Server error while verifying enrollment.");
     }
   };
 
@@ -780,16 +396,13 @@ function Courses() {
     setCreatingBatch(true);
 
     try {
-      const response = await fetch(
-        "/api/admin/course-batches",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            course_id: selectedCourseId,
-            ...batchForm,
-          }),
-        }
-      );
+      const response = await fetch("/api/admin/course-batches", {
+        method: "POST",
+        body: JSON.stringify({
+          course_id: selectedCourseId,
+          ...batchForm,
+        }),
+      });
 
       const data = await response.json();
 
@@ -824,12 +437,9 @@ function Courses() {
     if (!confirmed) return;
 
     try {
-      const response = await fetch(
-        `/api/admin/courses/${courseId}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const response = await fetch(`/api/admin/courses/${courseId}`, {
+        method: "DELETE",
+      });
 
       const data = await response.json();
 
@@ -856,16 +466,12 @@ function Courses() {
     setCourseStudents([]);
 
     try {
-      const response = await fetch(
-        `/api/admin/course-students/${course.id}`
-      );
+      const response = await fetch(`/api/admin/course-students/${course.id}`);
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.message || "Failed to fetch students."
-        );
+        throw new Error(data.message || "Failed to fetch students.");
       }
 
       setCourseStudents(Array.isArray(data) ? data : []);
@@ -883,7 +489,6 @@ function Courses() {
 
   return (
     <div className="min-h-screen bg-slate-100 p-6">
-
       {/* HEADER */}
       <header className="flex justify-between items-center mb-6 bg-white p-5 rounded-xl shadow-sm">
         <div className="flex items-center gap-3">
@@ -939,28 +544,6 @@ function Courses() {
           }`}
         >
           Instructor Course Proposals ({pendingCourses.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab("payments")}
-          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
-            activeTab === "payments"
-              ? "bg-blue-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
-        >
-          Payment Verification Queue ({pendingEnrollments.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab("payment-settings")}
-          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
-            activeTab === "payment-settings"
-              ? "bg-blue-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
-        >
-          Payment Settings
         </button>
       </div>
 
@@ -1033,9 +616,7 @@ function Courses() {
                       </p>
                     </td>
 
-                    <td className="p-3">
-                      {course.category}
-                    </td>
+                    <td className="p-3">{course.category}</td>
 
                     <td className="p-3 font-bold text-green-600">
                       ${course.fee || 0}
@@ -1215,9 +796,7 @@ function Courses() {
                     </button>
 
                     <button
-                      onClick={() =>
-                        handleApproveCourse(course.id, "Rejected")
-                      }
+                      onClick={() => handleApproveCourse(course.id, "Rejected")}
                       className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1 shrink-0 mt-5"
                     >
                       <XCircle size={16} />
@@ -1228,337 +807,6 @@ function Courses() {
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {/* ==========================================
-          PAYMENT VERIFICATION QUEUE
-          ========================================== */}
-
-      {activeTab === "payments" && (
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden p-6">
-          <h3 className="text-lg font-bold text-slate-800 mb-4">
-            Student Batch Enrollments Awaiting Payment Verification
-          </h3>
-
-          {pendingEnrollments.length === 0 ? (
-            <p className="text-slate-500 py-6 text-center">
-              No pending payment verifications.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b bg-slate-50 text-xs text-slate-500 uppercase">
-                    <th className="p-3">Student</th>
-                    <th className="p-3">Course & Batch Timing</th>
-                    <th className="p-3">Assigned Instructor</th>
-                    <th className="p-3">Payment Details & Receipt</th>
-                    <th className="p-3">Actions</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {pendingEnrollments.map((enrollment) => (
-                    <tr
-                      key={enrollment.id}
-                      className="border-b text-sm"
-                    >
-                      <td className="p-3 font-medium">
-                        {enrollment.student_name}
-                        <p className="text-xs text-slate-400">
-                          {enrollment.student_email}
-                        </p>
-                      </td>
-
-                      <td className="p-3">
-                        {enrollment.course_title}
-                        <p className="text-xs text-purple-600">
-                          {enrollment.timing_days} (
-                          {enrollment.start_time})
-                        </p>
-                      </td>
-
-                      <td className="p-3">
-                        {enrollment.instructor_name}
-                      </td>
-
-                      <td className="p-3 text-xs space-y-1">
-                        <p>
-                          <strong>Method:</strong>{" "}
-                          {enrollment.payment_method || "Not recorded"}
-                        </p>
-
-                        <p>
-                          <strong>Transaction ID:</strong>{" "}
-                          {enrollment.transaction_id || "Not recorded"}
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleViewReceipt(enrollment.id)
-                          }
-                          className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold"
-                        >
-                          <Eye size={14} />
-                          View Receipt
-                        </button>
-                      </td>
-
-                      <td className="p-3">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() =>
-                              handleVerifyEnrollment(
-                                enrollment.id,
-                                "Active"
-                              )
-                            }
-                            className="bg-green-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-green-700"
-                          >
-                            Verify & Activate
-                          </button>
-
-                          <button
-                            onClick={() =>
-                              handleVerifyEnrollment(
-                                enrollment.id,
-                                "Rejected"
-                              )
-                            }
-                            className="bg-red-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-red-700"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ==========================================
-          PAYMENT SETTINGS
-          ========================================== */}
-
-      {activeTab === "payment-settings" && (
-        <div className="space-y-5">
-          <div className="bg-white rounded-xl p-5 shadow-sm">
-            <h3 className="font-bold text-lg text-slate-800">
-              Payment Account Settings
-            </h3>
-
-            <p className="text-sm text-slate-500 mt-1">
-              These active account details will appear in the Student
-              Enrollment payment form.
-            </p>
-          </div>
-
-          {paymentMethods.map((method) => {
-            const setting = getPaymentSetting(method);
-
-            return (
-              <div
-                key={method}
-                className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
-              >
-                <div className="flex justify-between items-center">
-                  <h4 className="font-bold text-lg text-blue-700">
-                    {method}
-                  </h4>
-
-                  <label className="flex items-center gap-2 text-sm text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={setting.is_active}
-                      onChange={(e) =>
-                        updatePaymentSetting(method, {
-                          is_active: e.target.checked,
-                        })
-                      }
-                    />
-                    Active
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="text-sm font-medium">
-                    Account Title
-
-                    <input
-                      value={setting.account_title}
-                      onChange={(e) =>
-                        updatePaymentSetting(method, {
-                          account_title: e.target.value,
-                        })
-                      }
-                      className="mt-1 block w-full border rounded-lg p-2.5"
-                      placeholder="Account holder name"
-                    />
-                  </label>
-
-                  <label className="text-sm font-medium">
-                    Account Number
-
-                    <input
-                      value={setting.account_number}
-                      onChange={(e) =>
-                        updatePaymentSetting(method, {
-                          account_number: e.target.value,
-                        })
-                      }
-                      className="mt-1 block w-full border rounded-lg p-2.5"
-                      placeholder="Account / wallet number"
-                    />
-                  </label>
-
-                  {method === "Bank Transfer" && (
-                    <>
-                      <label className="text-sm font-medium">
-                        Bank Name
-
-                        <input
-                          value={setting.bank_name}
-                          onChange={(e) =>
-                            updatePaymentSetting(method, {
-                              bank_name: e.target.value,
-                            })
-                          }
-                          className="mt-1 block w-full border rounded-lg p-2.5"
-                          placeholder="Bank name"
-                        />
-                      </label>
-
-                      <label className="text-sm font-medium">
-                        IBAN
-
-                        <input
-                          value={setting.iban}
-                          onChange={(e) =>
-                            updatePaymentSetting(method, {
-                              iban: e.target.value,
-                            })
-                          }
-                          className="mt-1 block w-full border rounded-lg p-2.5"
-                          placeholder="IBAN (optional)"
-                        />
-                      </label>
-                    </>
-                  )}
-                </div>
-
-                <label className="block text-sm font-medium">
-                  Payment Instructions
-
-                  <textarea
-                    value={setting.instructions}
-                    onChange={(e) =>
-                      updatePaymentSetting(method, {
-                        instructions: e.target.value,
-                      })
-                    }
-                    className="mt-1 block w-full border rounded-lg p-2.5"
-                    rows={2}
-                    placeholder="Optional instructions for students"
-                  />
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => handleSavePaymentSetting(method)}
-                  disabled={savingMethod !== null}
-                  className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {savingMethod === method
-                    ? "Saving..."
-                    : `Save ${method} Settings`}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ==========================================
-          SECURE PAYMENT RECEIPT MODAL
-          ========================================== */}
-
-      {receiptEnrollmentId !== null && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl p-5 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg">
-                Payment Receipt — Enrollment #{receiptEnrollmentId}
-              </h3>
-
-              <button
-                type="button"
-                onClick={closeReceipt}
-                className="text-slate-500 hover:text-slate-800"
-                aria-label="Close receipt preview"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <p className="text-sm text-slate-500 mb-3">
-              Secure receipt preview (images and PDFs).
-            </p>
-
-            {receiptLoading ? (
-              <div className="h-[60vh] border rounded-lg flex items-center justify-center">
-                <p className="text-slate-500 font-medium">
-                  Loading payment receipt...
-                </p>
-              </div>
-            ) : receiptError ? (
-              <div
-                role="alert"
-                className="h-[40vh] border border-red-200 bg-red-50 rounded-lg flex items-center justify-center p-6"
-              >
-                <p className="text-red-700 text-center">
-                  {receiptError}
-                </p>
-              </div>
-            ) : receiptUrl ? (
-              <div className="space-y-3">
-                {receiptType.startsWith("image/") ? (
-                  <div className="w-full h-[60vh] border rounded-lg bg-slate-50 flex items-center justify-center overflow-auto">
-                    <img
-                      src={receiptUrl}
-                      alt="Student payment receipt"
-                      className="max-w-full max-h-full object-contain"
-                    />
-                  </div>
-                ) : (
-                  <iframe
-                    title="Payment Receipt"
-                    src={receiptUrl}
-                    className="w-full h-[60vh] border rounded-lg"
-                  />
-                )}
-
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={receiptUrl}
-                  className="inline-block text-blue-600 hover:underline"
-                >
-                  Open receipt in new tab
-                </a>
-              </div>
-            ) : (
-              <p className="text-slate-500 text-center p-8">
-                Receipt unavailable.
-              </p>
-            )}
-          </div>
         </div>
       )}
 
@@ -1623,13 +871,9 @@ function Courses() {
                           {student.student_name}
                         </td>
 
-                        <td className="p-3">
-                          {student.student_email}
-                        </td>
+                        <td className="p-3">{student.student_email}</td>
 
-                        <td className="p-3">
-                          {student.instructor_name}
-                        </td>
+                        <td className="p-3">{student.instructor_name}</td>
 
                         <td className="p-3">
                           {student.timing_days}
@@ -1682,10 +926,7 @@ function Courses() {
               </button>
             </div>
 
-            <form
-              onSubmit={handleUpdateCourse}
-              className="space-y-4"
-            >
+            <form onSubmit={handleUpdateCourse} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
                   Course Fee ($)
@@ -1700,9 +941,7 @@ function Courses() {
                   <input
                     type="number"
                     value={editFee}
-                    onChange={(e) =>
-                      setEditFee(Number(e.target.value))
-                    }
+                    onChange={(e) => setEditFee(Number(e.target.value))}
                     className="w-full border pl-10 pr-4 py-2.5 rounded-lg"
                     min="0"
                     required
@@ -1824,8 +1063,7 @@ function Courses() {
                 </p>
 
                 <p>
-                  <strong>Status:</strong>{" "}
-                  {selectedCourseDetail.status}
+                  <strong>Status:</strong> {selectedCourseDetail.status}
                 </p>
 
                 <p>
@@ -1850,8 +1088,7 @@ function Courses() {
                 </h4>
 
                 <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg">
-                  {selectedCourseDetail.learning_objectives ||
-                    "Not specified."}
+                  {selectedCourseDetail.learning_objectives || "Not specified."}
                 </p>
               </div>
 
@@ -1888,10 +1125,7 @@ function Courses() {
               </button>
             </div>
 
-            <form
-              onSubmit={handleAdminCreateCourse}
-              className="space-y-4"
-            >
+            <form onSubmit={handleAdminCreateCourse} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
                   Course Title
@@ -2051,9 +1285,7 @@ function Courses() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="text-xs text-slate-400">
-                        No Image
-                      </span>
+                      <span className="text-xs text-slate-400">No Image</span>
                     )}
                   </div>
 
@@ -2104,10 +1336,7 @@ function Courses() {
               Create Course Batch & Assign Instructors
             </h3>
 
-            <form
-              onSubmit={handleCreateBatch}
-              className="space-y-4"
-            >
+            <form onSubmit={handleCreateBatch} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">
                   Assign Instructors (Select One or More)
@@ -2120,9 +1349,7 @@ function Courses() {
                     );
 
                     const alreadyAssigned =
-                      existingAssignedInstructorIds.includes(
-                        instructorId
-                      );
+                      existingAssignedInstructorIds.includes(instructorId);
 
                     return (
                       <label
@@ -2138,14 +1365,11 @@ function Courses() {
                             type="checkbox"
                             disabled={alreadyAssigned}
                             checked={
-                              batchForm.instructor_ids.includes(
-                                instructorId
-                              ) || alreadyAssigned
+                              batchForm.instructor_ids.includes(instructorId) ||
+                              alreadyAssigned
                             }
                             onChange={() =>
-                              handleInstructorCheckboxChange(
-                                instructorId
-                              )
+                              handleInstructorCheckboxChange(instructorId)
                             }
                             className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
                           />
@@ -2153,7 +1377,8 @@ function Courses() {
                           <span>
                             {instructor.name}
                             <span className="text-xs text-slate-400">
-                              {" "}({instructor.department})
+                              {" "}
+                              ({instructor.department})
                             </span>
                           </span>
                         </div>
@@ -2273,7 +1498,6 @@ function Courses() {
           </div>
         </div>
       )}
-
     </div>
   );
 }
