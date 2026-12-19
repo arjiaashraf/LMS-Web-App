@@ -10930,19 +10930,32 @@ app.post('/api/admin/invoices', async (req, res) => {
 });
 
 // ===== 2. GET ALL INVOICES (ADMIN) =====
+// ===== 2. GET ALL INVOICES (ADMIN) =====
 app.get('/api/admin/invoices', async (req, res) => {
   try {
-    await runAutoLockCheck();
+    try {
+      await runAutoLockCheck();
+    } catch (lockErr) {
+      console.error('Auto-lock check skipped:', lockErr.message);
+    }
+
     const rows = await authQuery(`
-      SELECT i.*, u.name AS student_name, COALESCE(u.student_id, CONCAT('STU-00', u.id)) AS student_code,
-             u.email AS student_email, u.country, u.lms_locked, u.lms_lock_reason
+      SELECT
+        i.*,
+        u.name AS student_name,
+        COALESCE(u.student_id, CONCAT('STU-00', u.id)) AS student_code,
+        u.email AS student_email,
+        u.country
       FROM invoices i
       JOIN users u ON u.id = i.student_id
       ORDER BY i.created_at DESC
     `);
     res.json(rows);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to load invoices.' });
+    console.error('Get invoices error:', err);
+    res.status(500).json({
+      message: err.sqlMessage || err.message || 'Failed to load invoices.'
+    });
   }
 });
 
