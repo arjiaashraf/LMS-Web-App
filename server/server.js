@@ -10922,8 +10922,10 @@ app.post('/api/admin/invoices', async (req, res) => {
     await authQuery('UPDATE invoices SET invoice_number = ? WHERE id = ?', [invNo, result.insertId]);
     res.status(201).json({ message: 'Invoice created!', invoice_number: invNo, id: result.insertId });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Failed to create invoice.' });
+    console.error("Create invoice error:", err);
+    res.status(500).json({
+      message: err.sqlMessage || err.message || 'Failed to create invoice.'
+    });
   }
 });
 
