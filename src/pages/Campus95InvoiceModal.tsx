@@ -122,7 +122,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-[680px] max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
-        {/* TOP ACTION BAR (Hidden when printing/downloading) */}
+        {/* TOP ACTION BAR */}
         <div className="flex items-center justify-between px-5 py-3 bg-slate-50 border-b border-slate-200 print:hidden">
           <span className="text-sm font-semibold text-slate-700">
             Invoice Preview — {invoice.invoice_number}
@@ -158,7 +158,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
         {/* SCROLLABLE INVOICE SHEET */}
         <div className="overflow-y-auto bg-white">
           <div ref={invoiceRef} className="px-8 sm:px-10 py-8 bg-white text-slate-900">
-            {/* TOP BRAND HEADER (Logo Left + FEE INVOICE Right) */}
+            {/* TOP BRAND HEADER */}
             <div className="flex items-center justify-between gap-4 pb-5 border-b-2 border-[#f97316]">
               <img
                 src="/campus95-logo.png"
@@ -198,7 +198,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
               </div>
             </div>
 
-            {/* STUDENT INFORMATION (Blue + Orange Bar) */}
+            {/* STUDENT INFORMATION */}
             <div className="mt-6">
               <div className="bg-[#002855] text-white border-l-4 border-[#f97316] px-4 py-2 font-bold text-[15px] tracking-wide">
                 Student Information
@@ -231,7 +231,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
               </div>
             </div>
 
-            {/* DESCRIPTION & AMOUNT TABLE (Multi-Course + Blue/Orange Bars) */}
+            {/* DESCRIPTION & AMOUNT TABLE */}
             <div className="mt-5">
               <table className="w-full border-collapse border border-slate-300 text-[15px]">
                 <thead>

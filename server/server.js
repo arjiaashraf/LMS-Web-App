@@ -10896,7 +10896,7 @@ async function runAutoLockCheck() {
 // Har 5 minute baad auto-check
 setInterval(() => { runAutoLockCheck().catch(console.error); }, 5 * 60 * 1000);
 
-// ===== 1. CREATE INVOICE (ADMIN) =====
+// POST: Create single- or multi-course invoice with previous_balance
 app.post('/api/admin/invoices', async (req, res) => {
   const {
     student_id,
@@ -10908,10 +10908,9 @@ app.post('/api/admin/invoices', async (req, res) => {
     discount = 0,
     due_date,
     due_time = '23:59:59',
-    items, // optional array: [{ course_title: 'Math', amount: 50 }, { course_title: 'English', amount: 70 }]
+    items, // [{ course_title: 'Math', amount: 50 }, { course_title: 'English', amount: 70 }]
   } = req.body;
 
-  // Normalize items array (works for both single-course and multi-course requests)
   const normalizedItems =
     Array.isArray(items) && items.length > 0
       ? items
@@ -10937,7 +10936,6 @@ app.post('/api/admin/invoices', async (req, res) => {
   }
 
   try {
-    // Ensure invoice_items table exists
     await authQuery(`
       CREATE TABLE IF NOT EXISTS invoice_items (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -10975,7 +10973,6 @@ app.post('/api/admin/invoices', async (req, res) => {
       result.insertId,
     ]);
 
-    // Insert individual course line items
     for (const item of normalizedItems) {
       await authQuery(
         'INSERT INTO invoice_items (invoice_id, course_title, amount) VALUES (?, ?, ?)',
@@ -10997,8 +10994,7 @@ app.post('/api/admin/invoices', async (req, res) => {
   }
 });
 
-// ===== 2. GET ALL INVOICES (ADMIN) =====
-// ===== 2. GET ALL INVOICES (ADMIN) =====
+// GET: Load all invoices with their line items
 app.get('/api/admin/invoices', async (req, res) => {
   try {
     try {
@@ -11019,7 +11015,6 @@ app.get('/api/admin/invoices', async (req, res) => {
       ORDER BY i.created_at DESC
     `);
 
-    // Attach line items from invoice_items table (safe fallback if table is empty/missing)
     let itemsByInvoice = {};
     try {
       const allItems = await authQuery('SELECT * FROM invoice_items ORDER BY id ASC');

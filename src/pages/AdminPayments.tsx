@@ -33,6 +33,12 @@ type Student = {
   country?: string;
 };
 
+type CourseOption = {
+  id: number;
+  title: string;
+  defaultFee: number;
+};
+
 type PendingEnrollment = {
   id: number;
   student_name: string;
@@ -66,6 +72,14 @@ const paymentMethods: PaymentSetting["payment_method"][] = [
 
 const currencies = ["USD", "GBP", "CAD", "AUD", "EUR", "PKR"] as const;
 
+const DEFAULT_COURSES: CourseOption[] = [
+  { id: 1, title: "Online Quran Classes", defaultFee: 50 },
+  { id: 2, title: "Math", defaultFee: 50 },
+  { id: 3, title: "English", defaultFee: 70 },
+  { id: 4, title: "Science", defaultFee: 60 },
+  { id: 5, title: "Urdu", defaultFee: 40 },
+];
+
 function AdminPayments() {
   const navigate = useNavigate();
 
@@ -82,12 +96,13 @@ function AdminPayments() {
   // Create Invoice modal
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const [availableCourses] = useState<CourseOption[]>(DEFAULT_COURSES);
+  const [selectedCourses, setSelectedCourses] = useState<Record<string, number>>({});
   const [invoiceForm, setInvoiceForm] = useState({
     student_id: "",
-    course_title: "",
     billing_type: "monthly",
     currency: "USD",
-    course_fee: "",
+    previous_balance: "0",
     discount: "0",
     due_date: "",
   });
@@ -176,11 +191,54 @@ function AdminPayments() {
   };
 
   // ==========================================
+  // MULTI-COURSE SELECTION HELPERS
+  // ==========================================
+  const toggleCourse = (title: string, defaultFee: number) => {
+    setSelectedCourses((prev) => {
+      const updated = { ...prev };
+      if (updated[title] !== undefined) {
+        delete updated[title];
+      } else {
+        updated[title] = defaultFee;
+      }
+      return updated;
+    });
+  };
+
+  const updateCourseFee = (title: string, amount: number) => {
+    setSelectedCourses((prev) => ({
+      ...prev,
+      [title]: Math.max(0, Number.isNaN(amount) ? 0 : amount),
+    }));
+  };
+
+  const selectedItems = Object.entries(selectedCourses).map(
+    ([course_title, amount]) => ({
+      course_title,
+      amount: Number(amount || 0),
+    })
+  );
+  const coursesTotal = selectedItems.reduce((sum, item) => sum + item.amount, 0);
+  const prevBalNum = Number(invoiceForm.previous_balance || 0);
+  const discountNum = Number(invoiceForm.discount || 0);
+  const calculatedTotalDue = Math.max(0, coursesTotal + prevBalNum - discountNum);
+
+  // ==========================================
   // INVOICE ACTIONS
   // ==========================================
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creatingInvoice) return;
+
+    if (selectedItems.length === 0) {
+      alert("Please select at least one course.");
+      return;
+    }
+    if (coursesTotal <= 0) {
+      alert("Total course fee must be greater than 0.");
+      return;
+    }
+
     setCreatingInvoice(true);
     try {
       const response = await fetch("/api/admin/invoices", {
@@ -188,11 +246,13 @@ function AdminPayments() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           student_id: Number(invoiceForm.student_id),
-          course_title: invoiceForm.course_title,
           billing_type: invoiceForm.billing_type,
           currency: invoiceForm.currency,
-          course_fee: Number(invoiceForm.course_fee),
-          discount: Number(invoiceForm.discount || 0),
+          items: selectedItems,
+          course_title: selectedItems.map((i) => i.course_title).join(", "),
+          course_fee: coursesTotal,
+          previous_balance: prevBalNum,
+          discount: discountNum,
           due_date: invoiceForm.due_date,
         }),
       });
@@ -200,12 +260,12 @@ function AdminPayments() {
       if (response.ok) {
         alert(data.message || "Invoice created!");
         setShowCreateInvoice(false);
+        setSelectedCourses({});
         setInvoiceForm({
           student_id: "",
-          course_title: "",
           billing_type: "monthly",
           currency: "USD",
-          course_fee: "",
+          previous_balance: "0",
           discount: "0",
           due_date: "",
         });
@@ -262,7 +322,8 @@ function AdminPayments() {
   const handleExtendDueDate = async (invoiceId: number) => {
     const newDate = window.prompt("Enter new due date (YYYY-MM-DD):");
     if (!newDate) return;
-    const reason = window.prompt("Reason for extending due date (optional):") || "";
+    const reason =
+      window.prompt("Reason for extending due date (optional):") || "";
     try {
       const response = await fetch(
         `/api/admin/invoices/${invoiceId}/extend-due`,
@@ -1107,23 +1168,24 @@ function AdminPayments() {
         </div>
       )}
 
-      {/* CREATE INVOICE MODAL */}
+      {/* CREATE INVOICE MODAL (Multi-Course Checkboxes + Previous Balance) */}
       {showCreateInvoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-lg font-bold text-slate-800">
-                Create New Invoice
-              </h3>
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 bg-[#002855] text-white border-b-2 border-[#f97316]">
+              <h3 className="text-lg font-bold">Create New Invoice</h3>
               <button
                 onClick={() => setShowCreateInvoice(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-white/80 hover:text-white"
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateInvoice} className="space-y-4 text-sm">
+            <form
+              onSubmit={handleCreateInvoice}
+              className="overflow-y-auto px-6 py-5 space-y-4 text-sm"
+            >
               <div>
                 <label className="block font-medium text-slate-700 mb-1">
                   Student
@@ -1148,23 +1210,60 @@ function AdminPayments() {
                 </select>
               </div>
 
+              {/* MULTIPLE COURSES CHECKBOXES */}
               <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Course / Description
+                <label className="block font-medium text-slate-700 mb-1.5">
+                  Select Courses (More than 1 allowed)
                 </label>
-                <input
-                  required
-                  type="text"
-                  placeholder="e.g. Online Quran Classes"
-                  value={invoiceForm.course_title}
-                  onChange={(e) =>
-                    setInvoiceForm({
-                      ...invoiceForm,
-                      course_title: e.target.value,
-                    })
-                  }
-                  className="w-full border px-3 py-2 rounded-lg"
-                />
+                <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-52 overflow-y-auto">
+                  {availableCourses.map((course) => {
+                    const isChecked =
+                      selectedCourses[course.title] !== undefined;
+                    return (
+                      <div
+                        key={course.id}
+                        className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
+                          isChecked ? "bg-blue-50/70" : "bg-white"
+                        }`}
+                      >
+                        <label className="flex items-center gap-2.5 cursor-pointer flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() =>
+                              toggleCourse(course.title, course.defaultFee)
+                            }
+                            className="h-4 w-4 accent-[#002855] rounded"
+                          />
+                          <span className="font-medium text-slate-800">
+                            {course.title}
+                          </span>
+                        </label>
+
+                        {isChecked && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-semibold text-slate-500">
+                              {invoiceForm.currency}
+                            </span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={selectedCourses[course.title]}
+                              onChange={(e) =>
+                                updateCourseFee(
+                                  course.title,
+                                  parseFloat(e.target.value)
+                                )
+                              }
+                              className="w-24 px-2 py-1 border border-slate-300 rounded-md text-right"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1213,18 +1312,17 @@ function AdminPayments() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
-                    Course Fee
+                    Previous Balance
                   </label>
                   <input
-                    required
                     type="number"
                     min="0"
                     step="0.01"
-                    value={invoiceForm.course_fee}
+                    value={invoiceForm.previous_balance}
                     onChange={(e) =>
                       setInvoiceForm({
                         ...invoiceForm,
-                        course_fee: e.target.value,
+                        previous_balance: e.target.value,
                       })
                     }
                     className="w-full border px-3 py-2 rounded-lg"
@@ -1269,6 +1367,48 @@ function AdminPayments() {
                 />
               </div>
 
+              {/* LIVE SUMMARY */}
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+                <p className="text-xs font-bold uppercase text-[#002855] mb-1">
+                  Invoice Summary
+                </p>
+                {selectedItems.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">
+                    No courses selected yet.
+                  </p>
+                ) : (
+                  selectedItems.map((item) => (
+                    <div
+                      key={item.course_title}
+                      className="flex justify-between text-slate-700"
+                    >
+                      <span>{item.course_title}</span>
+                      <span>
+                        {invoiceForm.currency} {item.amount.toFixed(2)}
+                      </span>
+                    </div>
+                  ))
+                )}
+                <div className="flex justify-between text-slate-700">
+                  <span>Previous Balance</span>
+                  <span>
+                    {invoiceForm.currency} {prevBalNum.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-700">
+                  <span>Discount</span>
+                  <span>
+                    - {invoiceForm.currency} {discountNum.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between font-bold text-[#002855] pt-1.5 border-t border-slate-300">
+                  <span>Total Due</span>
+                  <span>
+                    {invoiceForm.currency} {calculatedTotalDue.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
@@ -1280,7 +1420,7 @@ function AdminPayments() {
                 <button
                   type="submit"
                   disabled={creatingInvoice}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
+                  className="px-4 py-2 bg-[#002855] text-white rounded-lg font-medium hover:bg-[#001d3d] disabled:opacity-50"
                 >
                   {creatingInvoice ? "Creating..." : "Generate Invoice"}
                 </button>
