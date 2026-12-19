@@ -10843,6 +10843,265 @@ app.put('/api/admin/complaints/:id/respond', (req, res) => {
     }
   );
 });
+
+// ===== HELPER: Unique Invoice / Receipt Numbers =====
+function generateInvoiceNumber(insertId) {
+  const year = new Date().getFullYear();
+  return `INV-${year}-${String(insertId).padStart(4, '0')}`;
+}
+function generateReceiptNumber(insertId) {
+  const year = new Date().getFullYear();
+  return `RCP-${year}-${String(insertId).padStart(4, '0')}`;
+}
+
+// ===== AUTO-LOCK JOB (NO GRACE PERIOD) =====
+async function runAutoLockCheck() {
+  const settingsRows = await authQuery('SELECT * FROM finance_settings WHERE id = 1');
+  const settings = settingsRows[0];
+  if (!settings || !settings.auto_lock_enabled) return;
+
+  // Mark expired Unpaid/Rejected invoices as Overdue
+  await authQuery(`
+    UPDATE invoices
+    SET status = 'Overdue'
+    WHERE status IN ('Unpaid', 'Rejected')
+      AND CONCAT(due_date, ' ', due_time) < NOW()
+  `);
+
+  // Lock students with Overdue invoices ONLY if they have NO Pending Verification submission
+  const toLock = await authQuery(`
+    SELECT DISTINCT i.student_id, i.id AS invoice_id
+    FROM invoices i
+    WHERE i.status = 'Overdue'
+      AND NOT EXISTS (
+        SELECT 1 FROM invoices p
+        WHERE p.student_id = i.student_id AND p.status = 'Pending Verification'
+      )
+  `);
+
+  for (const row of toLock) {
+    const u = await authQuery('SELECT lms_locked FROM users WHERE id = ?', [row.student_id]);
+    if (u.length && !u[0].lms_locked) {
+      await authQuery(
+        `UPDATE users SET lms_locked = 1, lms_lock_reason = 'Auto-locked: Overdue invoice (No grace period)', lms_locked_at = NOW() WHERE id = ?`,
+        [row.student_id]
+      );
+      await authQuery(
+        `INSERT INTO finance_audit_logs (student_id, invoice_id, action, reason) VALUES (?, ?, 'AUTO_LOCK', 'Invoice due date expired without verified payment')`,
+        [row.student_id, row.invoice_id]
+      );
+    }
+  }
+}
+// Har 5 minute baad auto-check
+setInterval(() => { runAutoLockCheck().catch(console.error); }, 5 * 60 * 1000);
+
+// ===== 1. CREATE INVOICE (ADMIN) =====
+app.post('/api/admin/invoices', async (req, res) => {
+  const {
+    student_id, course_title, billing_type = 'monthly',
+    currency = 'USD', course_fee, discount = 0, due_date, due_time = '23:59:59'
+  } = req.body;
+
+  const feeNum = Number(course_fee || 0);
+  const discNum = Number(discount || 0);
+  const totalDue = Math.max(0, feeNum - discNum);
+
+  if (!student_id || !course_title || !due_date || feeNum <= 0) {
+    return res.status(400).json({ message: 'Student, course title, fee, and due date are required.' });
+  }
+
+  try {
+    const tempNo = `INV-TMP-${Date.now()}`;
+    const result = await authQuery(
+      `INSERT INTO invoices (invoice_number, student_id, course_title, billing_type, currency, course_fee, discount, total_due, invoice_date, due_date, due_time, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?, 'Unpaid')`,
+      [tempNo, student_id, course_title, billing_type, currency, feeNum, discNum, totalDue, due_date, due_time]
+    );
+    const invNo = generateInvoiceNumber(result.insertId);
+    await authQuery('UPDATE invoices SET invoice_number = ? WHERE id = ?', [invNo, result.insertId]);
+    res.status(201).json({ message: 'Invoice created!', invoice_number: invNo, id: result.insertId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to create invoice.' });
+  }
+});
+
+// ===== 2. GET ALL INVOICES (ADMIN) =====
+app.get('/api/admin/invoices', async (req, res) => {
+  try {
+    await runAutoLockCheck();
+    const rows = await authQuery(`
+      SELECT i.*, u.name AS student_name, COALESCE(u.student_id, CONCAT('STU-00', u.id)) AS student_code,
+             u.email AS student_email, u.country, u.lms_locked, u.lms_lock_reason
+      FROM invoices i
+      JOIN users u ON u.id = i.student_id
+      ORDER BY i.created_at DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load invoices.' });
+  }
+});
+
+// ===== 3. VERIFY / REJECT INVOICE PAYMENT (ADMIN) =====
+app.put('/api/admin/invoices/:id/verify', async (req, res) => {
+  const { status, rejection_reason = '' } = req.body; // 'Paid' | 'Rejected'
+  const invoiceId = req.params.id;
+  const adminId = req.user?.id || null;
+
+  if (!['Paid', 'Rejected'].includes(status)) {
+    return res.status(400).json({ message: 'Invalid status.' });
+  }
+
+  try {
+    const rows = await authQuery('SELECT * FROM invoices WHERE id = ?', [invoiceId]);
+    if (!rows.length) return res.status(404).json({ message: 'Invoice not found.' });
+    const inv = rows[0];
+
+    // Prevent duplicate approvals
+    if (inv.status === 'Paid') {
+      return res.status(409).json({ message: 'This invoice is already verified and Paid.' });
+    }
+
+    if (status === 'Paid') {
+      const receiptNo = generateReceiptNumber(inv.id);
+      await authQuery(
+        `UPDATE invoices SET status='Paid', receipt_number=?, verified_by=?, verified_at=NOW(), rejection_reason=NULL WHERE id=?`,
+        [receiptNo, adminId, invoiceId]
+      );
+      // Automatically unlock student if no other overdue unpaid invoices remain
+      const remaining = await authQuery(
+        `SELECT id FROM invoices WHERE student_id = ? AND status = 'Overdue'`,
+        [inv.student_id]
+      );
+      if (!remaining.length) {
+        await authQuery(
+          `UPDATE users SET lms_locked = 0, lms_lock_reason = NULL, lms_locked_at = NULL WHERE id = ?`,
+          [inv.student_id]
+        );
+      }
+      await authQuery(
+        `INSERT INTO finance_audit_logs (student_id, invoice_id, actor_id, action, reason) VALUES (?, ?, ?, 'PAYMENT_APPROVED', ?)`,
+        [inv.student_id, inv.id, adminId, `Receipt ${receiptNo} generated; LMS unlocked`]
+      );
+      return res.json({ message: 'Payment verified, receipt generated, and LMS access restored!', receipt_number: receiptNo });
+    } else {
+      await authQuery(
+        `UPDATE invoices SET status='Rejected', rejection_reason=?, verified_by=?, verified_at=NOW() WHERE id=?`,
+        [rejection_reason, adminId, invoiceId]
+      );
+      await authQuery(
+        `INSERT INTO finance_audit_logs (student_id, invoice_id, actor_id, action, reason) VALUES (?, ?, ?, 'PAYMENT_REJECTED', ?)`,
+        [inv.student_id, inv.id, adminId, rejection_reason]
+      );
+      return res.json({ message: 'Payment rejected.' });
+    }
+  } catch (err) {
+    res.status(500).json({ message: 'Verification failed.' });
+  }
+});
+
+// ===== 4. MANUAL LOCK / UNLOCK & EXTEND DUE DATE =====
+app.put('/api/admin/students/:id/lock', async (req, res) => {
+  const { locked, reason = '' } = req.body;
+  const adminId = req.user?.id || null;
+  try {
+    await authQuery(
+      `UPDATE users SET lms_locked = ?, lms_lock_reason = ?, lms_locked_at = IF(?, NOW(), NULL) WHERE id = ?`,
+      [locked ? 1 : 0, locked ? reason : null, locked ? 1 : 0, req.params.id]
+    );
+    await authQuery(
+      `INSERT INTO finance_audit_logs (student_id, actor_id, action, reason) VALUES (?, ?, ?, ?)`,
+      [req.params.id, adminId, locked ? 'MANUAL_LOCK' : 'MANUAL_UNLOCK', reason]
+    );
+    res.json({ message: locked ? 'Student LMS locked.' : 'Student LMS unlocked.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update lock state.' });
+  }
+});
+
+app.put('/api/admin/invoices/:id/extend-due', async (req, res) => {
+  const { due_date, reason = '' } = req.body;
+  const adminId = req.user?.id || null;
+  try {
+    await authQuery(
+      `UPDATE invoices SET due_date = ?, status = IF(status='Overdue', 'Unpaid', status) WHERE id = ?`,
+      [due_date, req.params.id]
+    );
+    await authQuery(
+      `INSERT INTO finance_audit_logs (invoice_id, actor_id, action, reason) VALUES (?, ?, 'EXTEND_DUE_DATE', ?)`,
+      [req.params.id, adminId, `Extended to ${due_date}. ${reason}`]
+    );
+    res.json({ message: 'Due date extended.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to extend due date.' });
+  }
+});
+
+// ===== 5. FINANCE SETTINGS (AUTO-LOCK & REMINDERS) =====
+app.get('/api/admin/finance-settings', async (req, res) => {
+  const rows = await authQuery('SELECT * FROM finance_settings WHERE id = 1');
+  res.json(rows[0] || {});
+});
+app.put('/api/admin/finance-settings', async (req, res) => {
+  const { auto_lock_enabled, institute_timezone, default_due_time, reminder_days_before } = req.body;
+  await authQuery(
+    `UPDATE finance_settings SET auto_lock_enabled=?, institute_timezone=?, default_due_time=?, reminder_days_before=? WHERE id=1`,
+    [auto_lock_enabled ? 1 : 0, institute_timezone || 'Asia/Karachi', default_due_time || '23:59:59', reminder_days_before || '7,3,1']
+  );
+  res.json({ message: 'Finance settings saved.' });
+});
+
+// ===== 6. STAFF PAYROLL =====
+app.get('/api/admin/payroll', async (req, res) => {
+  const rows = await authQuery('SELECT * FROM staff_payroll ORDER BY salary_month DESC, id DESC');
+  res.json(rows);
+});
+app.post('/api/admin/payroll', async (req, res) => {
+  const { employee_id, staff_name, role_title, salary_month, currency = 'PKR', base_salary, bonus = 0, deductions = 0, payment_date, status = 'Pending' } = req.body;
+  const net = Number(base_salary || 0) + Number(bonus || 0) - Number(deductions || 0);
+  await authQuery(
+    `INSERT INTO staff_payroll (employee_id, staff_name, role_title, salary_month, currency, base_salary, bonus, deductions, net_salary, payment_date, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [employee_id, staff_name, role_title || '', salary_month, currency, base_salary, bonus, deductions, net, payment_date || null, status]
+  );
+  res.status(201).json({ message: 'Payroll record saved.' });
+});
+
+// ===== 7. EXPENSES =====
+app.get('/api/admin/expenses', async (req, res) => {
+  const rows = await authQuery('SELECT * FROM expenses ORDER BY payment_date DESC, id DESC');
+  res.json(rows);
+});
+app.post('/api/admin/expenses', async (req, res) => {
+  const { category, description, amount, currency = 'PKR', payment_date, payment_method } = req.body;
+  await authQuery(
+    `INSERT INTO expenses (category, description, amount, currency, payment_date, payment_method, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [category, description || '', amount, currency, payment_date, payment_method, req.user?.id || null]
+  );
+  res.status(201).json({ message: 'Expense recorded.' });
+});
+
+// ===== 8. FINANCIAL REPORT (SEPARATED BY CURRENCY) =====
+app.get('/api/admin/financial-report', async (req, res) => {
+  const income = await authQuery(`
+    SELECT currency,
+           SUM(CASE WHEN status = 'Paid' THEN total_due ELSE 0 END) AS collected,
+           SUM(CASE WHEN status IN ('Unpaid','Overdue','Pending Verification','Rejected') THEN total_due ELSE 0 END) AS outstanding
+    FROM invoices GROUP BY currency
+  `);
+  const payroll = await authQuery(`
+    SELECT currency, SUM(CASE WHEN status = 'Paid' THEN net_salary ELSE 0 END) AS total_payroll
+    FROM staff_payroll GROUP BY currency
+  `);
+  const expenses = await authQuery(`
+    SELECT currency, SUM(amount) AS total_expenses
+    FROM expenses GROUP BY currency
+  `);
+  res.json({ income, payroll, expenses });
+});
 // START SERVER
 const PORT = process.env.PORT || 5000;
 

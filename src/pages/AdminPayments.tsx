@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import Campus95InvoiceModal, {
+  type InvoiceRecord,
+} from "./Campus95InvoiceModal";
 import {
   ArrowLeft,
   Eye,
@@ -12,6 +15,9 @@ import {
   CheckCircle,
   Clock,
   AlertCircle,
+  FileText,
+  Plus,
+  Calendar,
 } from "lucide-react";
 import { apiFetch as fetch } from "../services/api";
 
@@ -24,6 +30,7 @@ type Student = {
   fee: string;
   payment_status: string;
   account_status: string;
+  country?: string;
 };
 
 type PendingEnrollment = {
@@ -57,14 +64,34 @@ const paymentMethods: PaymentSetting["payment_method"][] = [
   "Easypaisa",
 ];
 
+const currencies = ["USD", "GBP", "CAD", "AUD", "EUR", "PKR"] as const;
+
 function AdminPayments() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<
-    "student-fees" | "verification" | "settings"
-  >("student-fees");
+    "invoices" | "student-fees" | "verification" | "settings"
+  >("invoices");
 
   const [students, setStudents] = useState<Student[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(
+    null
+  );
+
+  // Create Invoice modal
+  const [showCreateInvoice, setShowCreateInvoice] = useState(false);
+  const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const [invoiceForm, setInvoiceForm] = useState({
+    student_id: "",
+    course_title: "",
+    billing_type: "monthly",
+    currency: "USD",
+    course_fee: "",
+    discount: "0",
+    due_date: "",
+  });
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
@@ -106,20 +133,27 @@ function AdminPayments() {
   const fetchAll = async () => {
     try {
       setPageError("");
-      const [resStudents, resPayments, resSettings] = await Promise.all([
-        fetch("/api/students"),
-        fetch("/api/admin/pending-enrollments"),
-        fetch("/api/admin/payment-settings"),
-      ]);
+      const [resStudents, resInvoices, resPayments, resSettings] =
+        await Promise.all([
+          fetch("/api/students"),
+          fetch("/api/admin/invoices"),
+          fetch("/api/admin/pending-enrollments"),
+          fetch("/api/admin/payment-settings"),
+        ]);
 
-      const [dataStudents, dataPayments, dataSettings] = await Promise.all([
-        resStudents.json(),
-        resPayments.json(),
-        resSettings.json(),
-      ]);
+      const [dataStudents, dataInvoices, dataPayments, dataSettings] =
+        await Promise.all([
+          resStudents.json(),
+          resInvoices.json().catch(() => []),
+          resPayments.json(),
+          resSettings.json(),
+        ]);
 
       if (resStudents.ok && Array.isArray(dataStudents)) {
         setStudents(dataStudents);
+      }
+      if (resInvoices.ok && Array.isArray(dataInvoices)) {
+        setInvoices(dataInvoices);
       }
       if (resPayments.ok && Array.isArray(dataPayments)) {
         setPendingEnrollments(dataPayments);
@@ -138,6 +172,116 @@ function AdminPayments() {
     } catch (error) {
       console.error("Error loading payments data:", error);
       setPageError("Unable to load payment data.");
+    }
+  };
+
+  // ==========================================
+  // INVOICE ACTIONS
+  // ==========================================
+  const handleCreateInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creatingInvoice) return;
+    setCreatingInvoice(true);
+    try {
+      const response = await fetch("/api/admin/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: Number(invoiceForm.student_id),
+          course_title: invoiceForm.course_title,
+          billing_type: invoiceForm.billing_type,
+          currency: invoiceForm.currency,
+          course_fee: Number(invoiceForm.course_fee),
+          discount: Number(invoiceForm.discount || 0),
+          due_date: invoiceForm.due_date,
+        }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        alert(data.message || "Invoice created!");
+        setShowCreateInvoice(false);
+        setInvoiceForm({
+          student_id: "",
+          course_title: "",
+          billing_type: "monthly",
+          currency: "USD",
+          course_fee: "",
+          discount: "0",
+          due_date: "",
+        });
+        await fetchAll();
+      } else {
+        alert(data.message || "Failed to create invoice.");
+      }
+    } catch (error) {
+      console.error("Create invoice error:", error);
+      alert("Unable to create invoice.");
+    } finally {
+      setCreatingInvoice(false);
+    }
+  };
+
+  const handleVerifyInvoice = async (
+    invoiceId: number,
+    status: "Paid" | "Rejected"
+  ) => {
+    let rejection_reason = "";
+    if (status === "Paid") {
+      if (!window.confirm("Approve this payment and mark invoice Paid?")) {
+        return;
+      }
+    } else {
+      const reason = window.prompt("Enter rejection reason:");
+      if (reason === null) return;
+      rejection_reason = reason.trim();
+      if (!rejection_reason) {
+        alert("Rejection reason is required.");
+        return;
+      }
+    }
+
+    try {
+      const response = await fetch(`/api/admin/invoices/${invoiceId}/verify`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, rejection_reason }),
+      });
+      const data = await response.json();
+      if (response.ok) {
+        alert(data.message || "Invoice updated.");
+        await fetchAll();
+      } else {
+        alert(data.message || "Failed to verify invoice.");
+      }
+    } catch (error) {
+      console.error("Invoice verify error:", error);
+      alert("Server error while verifying invoice.");
+    }
+  };
+
+  const handleExtendDueDate = async (invoiceId: number) => {
+    const newDate = window.prompt("Enter new due date (YYYY-MM-DD):");
+    if (!newDate) return;
+    const reason = window.prompt("Reason for extending due date (optional):") || "";
+    try {
+      const response = await fetch(
+        `/api/admin/invoices/${invoiceId}/extend-due`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ due_date: newDate.trim(), reason }),
+        }
+      );
+      const data = await response.json();
+      if (response.ok) {
+        alert(data.message || "Due date extended.");
+        await fetchAll();
+      } else {
+        alert(data.message || "Could not extend due date.");
+      }
+    } catch (error) {
+      console.error("Extend due error:", error);
+      alert("Server error.");
     }
   };
 
@@ -421,13 +565,21 @@ function AdminPayments() {
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-slate-800">
-              Payments & Fees Management
+              Payments &amp; Fees Management
             </h1>
             <p className="text-sm text-slate-500">
-              Manage student fees, verify receipts, and update payment accounts
+              Manage Campus 95 invoices, student fees, receipts, and payment
+              accounts
             </p>
           </div>
         </div>
+
+        <button
+          onClick={() => setShowCreateInvoice(true)}
+          className="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-blue-700 shadow-sm text-sm"
+        >
+          <Plus size={18} /> Create Invoice
+        </button>
       </header>
 
       {pageError && (
@@ -441,6 +593,17 @@ function AdminPayments() {
 
       {/* TABS */}
       <div className="flex flex-wrap gap-3 mb-6">
+        <button
+          onClick={() => setActiveTab("invoices")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "invoices"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Invoices ({invoices.length})
+        </button>
+
         <button
           onClick={() => setActiveTab("student-fees")}
           className={`px-5 py-2.5 rounded-xl font-semibold transition ${
@@ -474,6 +637,113 @@ function AdminPayments() {
           Payment Settings
         </button>
       </div>
+
+      {/* TAB 0: INVOICES */}
+      {activeTab === "invoices" && (
+        <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+          <div className="p-4 border-b flex items-center justify-between">
+            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <FileText size={20} className="text-blue-600" />
+              All Invoices
+            </h3>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="p-3.5">Invoice #</th>
+                  <th className="p-3.5">Student</th>
+                  <th className="p-3.5">Course</th>
+                  <th className="p-3.5">Amount</th>
+                  <th className="p-3.5">Due Date</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {invoices.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">
+                      No invoices yet. Click "Create Invoice" to generate one.
+                    </td>
+                  </tr>
+                ) : (
+                  invoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-slate-50">
+                      <td className="p-3.5 font-semibold text-blue-600">
+                        {inv.invoice_number}
+                      </td>
+                      <td className="p-3.5">
+                        <p className="font-medium text-slate-800">
+                          {inv.student_name}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {inv.student_code}
+                        </p>
+                      </td>
+                      <td className="p-3.5 text-slate-700">
+                        {inv.course_title}
+                      </td>
+                      <td className="p-3.5 font-bold text-slate-800">
+                        {Number(inv.total_due).toFixed(2)} {inv.currency}
+                      </td>
+                      <td className="p-3.5 text-slate-600">
+                        {inv.due_date?.slice(0, 10)}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                            inv.status === "Paid"
+                              ? "bg-green-100 text-green-700"
+                              : inv.status === "Pending Verification"
+                              ? "bg-amber-100 text-amber-700"
+                              : inv.status === "Overdue" ||
+                                inv.status === "Rejected"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-orange-100 text-orange-700"
+                          }`}
+                        >
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => setSelectedInvoice(inv)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold"
+                          >
+                            <Eye size={13} /> View / PDF
+                          </button>
+                          {inv.status !== "Paid" && (
+                            <>
+                              <button
+                                onClick={() =>
+                                  handleVerifyInvoice(inv.id, "Paid")
+                                }
+                                className="px-2.5 py-1 rounded bg-green-600 text-white hover:bg-green-700 text-xs font-semibold"
+                              >
+                                Mark Paid
+                              </button>
+                              <button
+                                onClick={() => handleExtendDueDate(inv.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs"
+                                title="Extend Due Date"
+                              >
+                                <Calendar size={13} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: STUDENT FEES */}
       {activeTab === "student-fees" && (
@@ -643,9 +913,9 @@ function AdminPayments() {
                 <thead>
                   <tr className="border-b bg-slate-50 text-xs text-slate-500 uppercase">
                     <th className="p-3">Student</th>
-                    <th className="p-3">Course & Batch Timing</th>
+                    <th className="p-3">Course &amp; Batch Timing</th>
                     <th className="p-3">Assigned Instructor</th>
-                    <th className="p-3">Payment Details & Receipt</th>
+                    <th className="p-3">Payment Details &amp; Receipt</th>
                     <th className="p-3">Actions</th>
                   </tr>
                 </thead>
@@ -690,7 +960,7 @@ function AdminPayments() {
                             }
                             className="bg-green-600 text-white px-3 py-1 rounded text-xs font-medium hover:bg-green-700"
                           >
-                            Verify & Activate
+                            Verify &amp; Activate
                           </button>
                           <button
                             onClick={() =>
@@ -837,6 +1107,189 @@ function AdminPayments() {
         </div>
       )}
 
+      {/* CREATE INVOICE MODAL */}
+      {showCreateInvoice && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-3 mb-4">
+              <h3 className="text-lg font-bold text-slate-800">
+                Create New Invoice
+              </h3>
+              <button
+                onClick={() => setShowCreateInvoice(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateInvoice} className="space-y-4 text-sm">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Student
+                </label>
+                <select
+                  required
+                  value={invoiceForm.student_id}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      student_id: e.target.value,
+                    })
+                  }
+                  className="w-full border px-3 py-2 rounded-lg bg-white"
+                >
+                  <option value="">Select Student</option>
+                  {students.map((s) => (
+                    <option key={s.databaseId} value={s.databaseId}>
+                      {s.name} ({s.id})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Course / Description
+                </label>
+                <input
+                  required
+                  type="text"
+                  placeholder="e.g. Online Quran Classes"
+                  value={invoiceForm.course_title}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      course_title: e.target.value,
+                    })
+                  }
+                  className="w-full border px-3 py-2 rounded-lg"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Billing Type
+                  </label>
+                  <select
+                    value={invoiceForm.billing_type}
+                    onChange={(e) =>
+                      setInvoiceForm({
+                        ...invoiceForm,
+                        billing_type: e.target.value,
+                      })
+                    }
+                    className="w-full border px-3 py-2 rounded-lg bg-white"
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="per_course">Per Course</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Currency
+                  </label>
+                  <select
+                    value={invoiceForm.currency}
+                    onChange={(e) =>
+                      setInvoiceForm({
+                        ...invoiceForm,
+                        currency: e.target.value,
+                      })
+                    }
+                    className="w-full border px-3 py-2 rounded-lg bg-white"
+                  >
+                    {currencies.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Course Fee
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={invoiceForm.course_fee}
+                    onChange={(e) =>
+                      setInvoiceForm({
+                        ...invoiceForm,
+                        course_fee: e.target.value,
+                      })
+                    }
+                    className="w-full border px-3 py-2 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Discount
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={invoiceForm.discount}
+                    onChange={(e) =>
+                      setInvoiceForm({
+                        ...invoiceForm,
+                        discount: e.target.value,
+                      })
+                    }
+                    className="w-full border px-3 py-2 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Due Date
+                </label>
+                <input
+                  required
+                  type="date"
+                  value={invoiceForm.due_date}
+                  onChange={(e) =>
+                    setInvoiceForm({
+                      ...invoiceForm,
+                      due_date: e.target.value,
+                    })
+                  }
+                  className="w-full border px-3 py-2 rounded-lg"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateInvoice(false)}
+                  className="px-4 py-2 border rounded-lg text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingInvoice}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {creatingInvoice ? "Creating..." : "Generate Invoice"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* UPDATE STUDENT FEE MODAL */}
       {editingStudent && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -926,6 +1379,14 @@ function AdminPayments() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* INVOICE PDF / PRINT MODAL */}
+      {selectedInvoice && (
+        <Campus95InvoiceModal
+          invoice={selectedInvoice}
+          onClose={() => setSelectedInvoice(null)}
+        />
       )}
 
       {/* RECEIPT PREVIEW MODAL */}
