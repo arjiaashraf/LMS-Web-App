@@ -10899,32 +10899,100 @@ setInterval(() => { runAutoLockCheck().catch(console.error); }, 5 * 60 * 1000);
 // ===== 1. CREATE INVOICE (ADMIN) =====
 app.post('/api/admin/invoices', async (req, res) => {
   const {
-    student_id, course_title, billing_type = 'monthly',
-    currency = 'USD', course_fee, discount = 0, due_date, due_time = '23:59:59'
+    student_id,
+    course_title,
+    billing_type = 'monthly',
+    currency = 'USD',
+    course_fee,
+    previous_balance = 0,
+    discount = 0,
+    due_date,
+    due_time = '23:59:59',
+    items, // optional array: [{ course_title: 'Math', amount: 50 }, { course_title: 'English', amount: 70 }]
   } = req.body;
 
-  const feeNum = Number(course_fee || 0);
-  const discNum = Number(discount || 0);
-  const totalDue = Math.max(0, feeNum - discNum);
+  // Normalize items array (works for both single-course and multi-course requests)
+  const normalizedItems =
+    Array.isArray(items) && items.length > 0
+      ? items
+          .map((item) => ({
+            course_title: String(item.course_title || '').trim(),
+            amount: Number(item.amount ?? item.course_fee ?? 0),
+          }))
+          .filter((item) => item.course_title && item.amount >= 0)
+      : course_title
+      ? [{ course_title: String(course_title).trim(), amount: Number(course_fee || 0) }]
+      : [];
 
-  if (!student_id || !course_title || !due_date || feeNum <= 0) {
-    return res.status(400).json({ message: 'Student, course title, fee, and due date are required.' });
+  const feeNum = normalizedItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const prevBalNum = Number(previous_balance || 0);
+  const discNum = Number(discount || 0);
+  const totalDue = Math.max(0, feeNum + prevBalNum - discNum);
+  const summaryTitle = normalizedItems.map((i) => i.course_title).join(', ');
+
+  if (!student_id || normalizedItems.length === 0 || !due_date || feeNum <= 0) {
+    return res.status(400).json({
+      message: 'Student, at least one course with fee, and due date are required.',
+    });
   }
 
   try {
+    // Ensure invoice_items table exists
+    await authQuery(`
+      CREATE TABLE IF NOT EXISTS invoice_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        invoice_id INT NOT NULL,
+        course_title VARCHAR(255) NOT NULL,
+        amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+      )
+    `);
+
     const tempNo = `INV-TMP-${Date.now()}`;
     const result = await authQuery(
-      `INSERT INTO invoices (invoice_number, student_id, course_title, billing_type, currency, course_fee, discount, total_due, invoice_date, due_date, due_time, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?, 'Unpaid')`,
-      [tempNo, student_id, course_title, billing_type, currency, feeNum, discNum, totalDue, due_date, due_time]
+      `INSERT INTO invoices
+        (invoice_number, student_id, course_title, billing_type, currency, course_fee, previous_balance, discount, total_due, invoice_date, due_date, due_time, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?, ?, 'Unpaid')`,
+      [
+        tempNo,
+        student_id,
+        summaryTitle,
+        billing_type,
+        currency,
+        feeNum,
+        prevBalNum,
+        discNum,
+        totalDue,
+        due_date,
+        due_time,
+      ]
     );
+
     const invNo = generateInvoiceNumber(result.insertId);
-    await authQuery('UPDATE invoices SET invoice_number = ? WHERE id = ?', [invNo, result.insertId]);
-    res.status(201).json({ message: 'Invoice created!', invoice_number: invNo, id: result.insertId });
+    await authQuery('UPDATE invoices SET invoice_number = ? WHERE id = ?', [
+      invNo,
+      result.insertId,
+    ]);
+
+    // Insert individual course line items
+    for (const item of normalizedItems) {
+      await authQuery(
+        'INSERT INTO invoice_items (invoice_id, course_title, amount) VALUES (?, ?, ?)',
+        [result.insertId, item.course_title, item.amount]
+      );
+    }
+
+    res.status(201).json({
+      message: 'Invoice created!',
+      invoice_number: invNo,
+      id: result.insertId,
+      items: normalizedItems,
+    });
   } catch (err) {
-    console.error("Create invoice error:", err);
+    console.error('Create invoice error:', err);
     res.status(500).json({
-      message: err.sqlMessage || err.message || 'Failed to create invoice.'
+      message: err.sqlMessage || err.message || 'Failed to create invoice.',
     });
   }
 });
@@ -10950,15 +11018,37 @@ app.get('/api/admin/invoices', async (req, res) => {
       JOIN users u ON u.id = i.student_id
       ORDER BY i.created_at DESC
     `);
-    res.json(rows);
+
+    // Attach line items from invoice_items table (safe fallback if table is empty/missing)
+    let itemsByInvoice = {};
+    try {
+      const allItems = await authQuery('SELECT * FROM invoice_items ORDER BY id ASC');
+      for (const item of allItems) {
+        if (!itemsByInvoice[item.invoice_id]) {
+          itemsByInvoice[item.invoice_id] = [];
+        }
+        itemsByInvoice[item.invoice_id].push(item);
+      }
+    } catch (itemsErr) {
+      console.error('invoice_items fetch skipped:', itemsErr.message);
+    }
+
+    const result = rows.map((inv) => ({
+      ...inv,
+      items:
+        itemsByInvoice[inv.id] && itemsByInvoice[inv.id].length > 0
+          ? itemsByInvoice[inv.id]
+          : [{ course_title: inv.course_title, amount: inv.course_fee }],
+    }));
+
+    res.json(result);
   } catch (err) {
     console.error('Get invoices error:', err);
     res.status(500).json({
-      message: err.sqlMessage || err.message || 'Failed to load invoices.'
+      message: err.sqlMessage || err.message || 'Failed to load invoices.',
     });
   }
 });
-
 // ===== 3. VERIFY / REJECT INVOICE PAYMENT (ADMIN) =====
 app.put('/api/admin/invoices/:id/verify', async (req, res) => {
   const { status, rejection_reason = '' } = req.body; // 'Paid' | 'Rejected'

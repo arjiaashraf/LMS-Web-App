@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
 import { X, Printer, Download } from "lucide-react";
 
+export type InvoiceItem = {
+  id?: number;
+  course_title: string;
+  amount: number | string;
+};
+
 export type InvoiceRecord = {
   id: number;
   invoice_number: string;
@@ -22,6 +28,7 @@ export type InvoiceRecord = {
   status: string;
   receipt_number?: string | null;
   rejection_reason?: string | null;
+  items?: InvoiceItem[];
 };
 
 type Props = {
@@ -54,15 +61,22 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
   const [downloading, setDownloading] = useState(false);
 
   const symbol = currencySymbols[invoice.currency] || `${invoice.currency} `;
-  const feeNum = Number(invoice.course_fee || 0);
+  const lineItems: InvoiceItem[] =
+    invoice.items && invoice.items.length > 0
+      ? invoice.items
+      : [{ course_title: invoice.course_title, amount: invoice.course_fee }];
+
+  const feeSum = lineItems.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0
+  );
   const prevBalanceNum = Number(invoice.previous_balance || 0);
   const discountNum = Number(invoice.discount || 0);
   const totalNum =
     invoice.total_due !== undefined && invoice.total_due !== null
       ? Number(invoice.total_due)
-      : Math.max(0, feeNum + prevBalanceNum - discountNum);
+      : Math.max(0, feeSum + prevBalanceNum - discountNum);
 
-  const fee = feeNum.toFixed(2);
   const prevBalance = prevBalanceNum.toFixed(2);
   const discount = discountNum.toFixed(2);
   const total = totalNum.toFixed(2);
@@ -217,7 +231,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
               </div>
             </div>
 
-            {/* DESCRIPTION & AMOUNT TABLE (Blue + Orange Header & Total Row) */}
+            {/* DESCRIPTION & AMOUNT TABLE (Multi-Course + Blue/Orange Bars) */}
             <div className="mt-5">
               <table className="w-full border-collapse border border-slate-300 text-[15px]">
                 <thead>
@@ -231,15 +245,17 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td className="border border-slate-300 px-4 py-2.5 text-slate-900">
-                      {invoice.course_title}
-                    </td>
-                    <td className="border border-slate-300 px-4 py-2.5 text-right text-slate-900">
-                      {symbol}
-                      {fee}
-                    </td>
-                  </tr>
+                  {lineItems.map((item, idx) => (
+                    <tr key={item.id ?? idx}>
+                      <td className="border border-slate-300 px-4 py-2.5 text-slate-900">
+                        {item.course_title}
+                      </td>
+                      <td className="border border-slate-300 px-4 py-2.5 text-right text-slate-900">
+                        {symbol}
+                        {Number(item.amount || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
                   <tr>
                     <td className="border border-slate-300 px-4 py-2.5 text-slate-900">
                       Previous Balance
