@@ -1763,6 +1763,8 @@ app.post('/api/register', async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = req.body?.password;
   const role = req.body?.role;
+  const rawStudentId =
+    typeof req.body?.student_id === 'string' ? req.body.student_id.trim() : '';
 
   if (
     name.length < 2 ||
@@ -1790,13 +1792,25 @@ app.post('/api/register', async (req, res) => {
       });
     }
 
+    let finalStudentId = null;
+    if (role === 'student') {
+      if (rawStudentId) {
+        finalStudentId = rawStudentId;
+      } else {
+        const rows = await authQuery(
+          `SELECT COALESCE(MAX(id), 0) + 1 AS next_num FROM users WHERE role = 'student'`
+        );
+        finalStudentId = `STD-${String(rows[0].next_num).padStart(4, '0')}`;
+      }
+    }
+
     const passwordHash = await bcrypt.hash(password, 12);
 
     const result = await authQuery(
       `INSERT INTO users
-       (name, email, password, role, status, email_verified)
-       VALUES (?, ?, ?, ?, 'pending', 0)`,
-      [name, email, passwordHash, role]
+       (name, email, password, role, status, email_verified, student_id)
+       VALUES (?, ?, ?, ?, 'pending', 0, ?)`,
+      [name, email, passwordHash, role, finalStudentId]
     );
 
     let emailSent = true;
@@ -1816,6 +1830,7 @@ app.post('/api/register', async (req, res) => {
         ? 'Account created. Check your email for the verification code.'
         : 'Account created, but verification email could not be sent. Try Resend Code.',
       email,
+      student_id: finalStudentId,
       verification_required: true,
       email_sent: emailSent
     });
@@ -1824,7 +1839,7 @@ app.post('/api/register', async (req, res) => {
 
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
-        message: 'Email is already registered.'
+        message: 'Email or Student ID is already registered.'
       });
     }
 
@@ -2666,7 +2681,7 @@ app.delete(
 app.get('/api/students', (req, res) => {
   const query = `
     SELECT 
-      u.id, u.name, u.email, u.phone, u.family_name, u.age, u.grade,
+      u.id, u.student_id, u.name, u.email, u.phone, u.family_name, u.age, u.grade,
       COALESCE(NULLIF(enr.enrolled_courses, ''), u.course_class) AS course_class,
       u.whatsapp, u.country, u.state, u.source, u.teams_id,
       COALESCE(NULLIF(enr.total_fee, ''), u.fee) AS fee,
@@ -2701,7 +2716,7 @@ app.get('/api/students', (req, res) => {
     if (err) return res.status(500).json({ message: "Database error", error: err });
 
     const formattedStudents = results.map(student => ({
-      id: "STU-00" + student.id,
+      id: student.student_id || ("STU-00" + student.id),
       databaseId: student.id,
       name: student.name,
       email: student.email,
@@ -2725,7 +2740,6 @@ app.get('/api/students', (req, res) => {
     res.json(formattedStudents);
   });
 });
-
 // STUDENT - Get All Published Courses Catalog
 // STUDENT - Get All Published Courses Catalog
 app.get('/api/student/courses', (req, res) => {
@@ -2951,16 +2965,22 @@ app.put('/api/student/update-profile/:id', (req, res) => {
 });
 
 app.put('/api/admin/update-student/:id', (req, res) => {
-  const studentId = req.params.id;
+  const dbId = req.params.id;
   const {
-    name, family_name, age, grade, course_class, whatsapp,
+    student_id, name, family_name, age, grade, course_class, whatsapp,
     country, state, source, teams_id, fee, payment_status,
     account_status, trial_date, joining_date
   } = req.body;
 
+  const cleanStudentId =
+    typeof student_id === 'string' && student_id.trim()
+      ? student_id.trim()
+      : null;
+
   const query = `
     UPDATE users
-    SET name = COALESCE(NULLIF(?, ''), name),
+    SET student_id = COALESCE(?, student_id),
+        name = COALESCE(NULLIF(?, ''), name),
         family_name = ?,
         age = ?,
         grade = ?,
@@ -2978,15 +2998,21 @@ app.put('/api/admin/update-student/:id', (req, res) => {
         joining_date = ?
     WHERE id = ? AND role = 'student'
   `;
+
   db.query(
     query,
     [
-      name, family_name, age, grade, course_class, whatsapp, whatsapp,
+      cleanStudentId, name, family_name, age, grade, course_class, whatsapp, whatsapp,
       country, state, source, teams_id, fee, payment_status,
-      account_status, trial_date, joining_date, studentId
+      account_status, trial_date, joining_date, dbId
     ],
     (err) => {
-      if (err) return res.status(500).json({ message: "Database error", error: err });
+      if (err) {
+        if (err.code === 'ER_DUP_ENTRY') {
+          return res.status(409).json({ message: "This Student ID is already assigned to another student." });
+        }
+        return res.status(500).json({ message: "Database error", error: err });
+      }
       res.json({ message: "Student updated successfully by Admin!" });
     }
   );
