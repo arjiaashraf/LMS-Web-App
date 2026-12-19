@@ -13,6 +13,7 @@ export type InvoiceRecord = {
   billing_type: string;
   currency: string;
   course_fee: number | string;
+  previous_balance?: number | string;
   discount: number | string;
   total_due: number | string;
   invoice_date?: string;
@@ -37,17 +38,34 @@ const currencySymbols: Record<string, string> = {
   PKR: "Rs. ",
 };
 
+function formatDate(dateStr?: string) {
+  if (!dateStr) return "-";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr.slice(0, 10);
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
 
   const symbol = currencySymbols[invoice.currency] || `${invoice.currency} `;
-  const fee = Number(invoice.course_fee || 0).toFixed(2);
-  const discount = Number(invoice.discount || 0).toFixed(2);
-  const total = Number(invoice.total_due || 0).toFixed(2);
+  const feeNum = Number(invoice.course_fee || 0);
+  const prevBalanceNum = Number(invoice.previous_balance || 0);
+  const discountNum = Number(invoice.discount || 0);
+  const totalNum =
+    invoice.total_due !== undefined && invoice.total_due !== null
+      ? Number(invoice.total_due)
+      : Math.max(0, feeNum + prevBalanceNum - discountNum);
 
-  const invoiceDate = invoice.invoice_date?.slice(0, 10) || "-";
-  const dueDate = invoice.due_date?.slice(0, 10) || "-";
+  const fee = feeNum.toFixed(2);
+  const prevBalance = prevBalanceNum.toFixed(2);
+  const discount = discountNum.toFixed(2);
+  const total = totalNum.toFixed(2);
 
   const statusColor =
     invoice.status === "Paid"
@@ -56,7 +74,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
       ? "bg-amber-500 text-white"
       : invoice.status === "Overdue" || invoice.status === "Rejected"
       ? "bg-red-600 text-white"
-      : "bg-orange-500 text-white";
+      : "bg-[#f97316] text-white";
 
   const handlePrint = () => {
     window.print();
@@ -68,17 +86,20 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
     try {
       const html2pdf = (await import("html2pdf.js")).default;
       const opt = {
-        margin: 10,
+        margin: 8,
         filename: `${invoice.invoice_number}.pdf`,
         image: { type: "jpeg" as const, quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: "mm" as const, format: "a4" as const, orientation: "portrait" as const },
+        jsPDF: {
+          unit: "mm" as const,
+          format: "a4" as const,
+          orientation: "portrait" as const,
+        },
       };
-      await html2pdf().set(opt).from(invoiceRef.current).save();
       await html2pdf().set(opt).from(invoiceRef.current).save();
     } catch (err) {
       console.error("PDF download failed:", err);
-      window.print(); // Fallback to browser Save as PDF
+      window.print();
     } finally {
       setDownloading(false);
     }
@@ -86,9 +107,9 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
-        {/* TOP ACTION BAR (Hidden when printing) */}
-        <div className="flex items-center justify-between px-6 py-3.5 bg-slate-50 border-b border-slate-200 print:hidden">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-[680px] max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+        {/* TOP ACTION BAR (Hidden when printing/downloading) */}
+        <div className="flex items-center justify-between px-5 py-3 bg-slate-50 border-b border-slate-200 print:hidden">
           <span className="text-sm font-semibold text-slate-700">
             Invoice Preview — {invoice.invoice_number}
           </span>
@@ -99,7 +120,8 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
               disabled={downloading}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60 transition"
             >
-              <Download size={14} /> {downloading ? "Downloading..." : "Download PDF"}
+              <Download size={14} />{" "}
+              {downloading ? "Downloading..." : "Download PDF"}
             </button>
             <button
               type="button"
@@ -119,102 +141,128 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
           </div>
         </div>
 
-        {/* SCROLLABLE INVOICE BODY */}
+        {/* SCROLLABLE INVOICE SHEET */}
         <div className="overflow-y-auto bg-white">
-          <div ref={invoiceRef} className="px-8 sm:px-10 py-8 bg-white">
-            {/* HEADER WITH LOGO */}
-            <div className="text-center pb-5 border-b-2 border-[#002855]">
+          <div ref={invoiceRef} className="px-8 sm:px-10 py-8 bg-white text-slate-900">
+            {/* TOP BRAND HEADER (Logo Left + Title Right) */}
+            <div className="flex items-center justify-between gap-4 pb-5">
               <img
                 src="/campus95-logo.png"
                 alt="Campus 95 Logo"
-                className="h-14 w-auto mx-auto mb-3 object-contain"
+                className="h-20 sm:h-24 w-auto object-contain"
               />
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[0.2em] text-[#002855]">
-                INVOICE
-              </h1>
-              <p className="text-xs text-slate-500 mt-1 tracking-wide">
-                Campus 95 Learning Management System
-              </p>
+              <div className="text-right">
+                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#002855] leading-none">
+                  CAMPUS 95
+                </h2>
+                <p className="text-sm sm:text-base text-[#002855] font-medium mt-1.5">
+                  Online Education &amp; Learning
+                </p>
+              </div>
             </div>
 
-            {/* TWO-COLUMN INFO GRID */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6">
-              <div className="space-y-2 text-sm">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#002855] bg-slate-50 px-3 py-1.5 rounded-md border border-slate-100 mb-3">
-                  Invoice Details
-                </p>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Invoice #</span>
-                  <span className="font-medium text-slate-900">
-                    {invoice.invoice_number}
-                  </span>
-                </div>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Invoice Date</span>
-                  <span className="text-slate-800">{invoiceDate}</span>
-                </div>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Due Date</span>
-                  <span className="text-slate-800">{dueDate}</span>
-                </div>
-              </div>
+            {/* INVOICE TITLE */}
+            <h1 className="text-center text-3xl sm:text-4xl font-extrabold tracking-wide text-[#002855] my-4">
+              INVOICE
+            </h1>
 
-              <div className="space-y-2 text-sm">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#002855] bg-slate-50 px-3 py-1.5 rounded-md border border-slate-100 mb-3">
-                  Student Information
-                </p>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Student</span>
-                  <span className="font-medium text-slate-900">
+            {/* INVOICE META */}
+            <div className="mt-6 space-y-1.5 text-[15px]">
+              <div className="flex">
+                <span className="w-44 font-bold text-slate-900">
+                  Invoice Number:
+                </span>
+                <span className="text-slate-900">{invoice.invoice_number}</span>
+              </div>
+              <div className="flex">
+                <span className="w-44 font-bold text-slate-900">
+                  Invoice Date:
+                </span>
+                <span className="text-slate-900">
+                  {formatDate(invoice.invoice_date)}
+                </span>
+              </div>
+              <div className="flex">
+                <span className="w-44 font-bold text-slate-900">Due Date:</span>
+                <span className="text-slate-900">
+                  {formatDate(invoice.due_date)}
+                </span>
+              </div>
+            </div>
+
+            {/* STUDENT INFORMATION */}
+            <div className="mt-6">
+              <div className="bg-[#e8edf5] px-4 py-2 font-bold text-[#002855] text-[15px]">
+                Student Information
+              </div>
+              <div className="px-4 py-3 space-y-1.5 text-[15px]">
+                <div className="flex">
+                  <span className="w-40 text-slate-900">Student:</span>
+                  <span className="text-slate-900">
                     {invoice.student_name || "N/A"}
                   </span>
                 </div>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Student ID</span>
-                  <span className="text-slate-800">
+                <div className="flex">
+                  <span className="w-40 text-slate-900">Student ID:</span>
+                  <span className="text-slate-900">
                     {invoice.student_code || `STU-${invoice.student_id}`}
                   </span>
                 </div>
-                <div className="flex justify-between px-1">
-                  <span className="font-semibold text-slate-600">Country</span>
-                  <span className="text-slate-800">
+                <div className="flex">
+                  <span className="w-40 text-slate-900">Country:</span>
+                  <span className="text-slate-900">
                     {invoice.country || "Not Provided"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* AMOUNT TABLE */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden mt-2">
-              <table className="w-full text-sm">
+            {/* DESCRIPTION & AMOUNT TABLE */}
+            <div className="mt-5">
+              <table className="w-full border-collapse border border-slate-500 text-[15px]">
                 <thead>
-                  <tr className="bg-slate-50 text-[#002855] border-b border-slate-200">
-                    <th className="text-left px-5 py-3 font-bold">Description</th>
-                    <th className="text-right px-5 py-3 font-bold">Amount</th>
+                  <tr className="bg-[#e8edf5]">
+                    <th className="border border-slate-500 text-left px-4 py-2.5 font-bold text-slate-900">
+                      Description
+                    </th>
+                    <th className="border border-slate-500 text-right px-4 py-2.5 font-bold text-slate-900 w-44">
+                      Amount
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   <tr>
-                    <td className="px-5 py-3.5 text-slate-800">
+                    <td className="border border-slate-500 px-4 py-2.5 text-slate-900">
                       {invoice.course_title}
                     </td>
-                    <td className="px-5 py-3.5 text-right text-slate-800 font-medium">
+                    <td className="border border-slate-500 px-4 py-2.5 text-right text-slate-900">
                       {symbol}
                       {fee}
                     </td>
                   </tr>
                   <tr>
-                    <td className="px-5 py-3.5 text-slate-600">Discount</td>
-                    <td className="px-5 py-3.5 text-right text-slate-600">
+                    <td className="border border-slate-500 px-4 py-2.5 text-slate-900">
+                      Previous Balance
+                    </td>
+                    <td className="border border-slate-500 px-4 py-2.5 text-right text-slate-900">
+                      {symbol}
+                      {prevBalance}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-500 px-4 py-2.5 text-slate-900">
+                      Discount
+                    </td>
+                    <td className="border border-slate-500 px-4 py-2.5 text-right text-slate-900">
                       {symbol}
                       {discount}
                     </td>
                   </tr>
-                  <tr className="bg-slate-50/80">
-                    <td className="px-5 py-4 font-bold text-[#002855]">
+                  <tr className="bg-[#e8edf5]">
+                    <td className="border border-slate-500 px-4 py-2.5 font-bold text-slate-900">
                       Total Due
                     </td>
-                    <td className="px-5 py-4 text-right font-extrabold text-[#002855] text-base">
+                    <td className="border border-slate-500 px-4 py-2.5 text-right font-bold text-slate-900">
                       {symbol}
                       {total} {invoice.currency}
                     </td>
@@ -223,13 +271,13 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
               </table>
             </div>
 
-            {/* PAYMENT STATUS BAR */}
-            <div className="mt-6 border border-slate-200 rounded-xl py-4 px-5 flex items-center justify-center gap-4 bg-slate-50/40">
-              <span className="text-sm font-bold text-[#002855]">
+            {/* PAYMENT STATUS BOX */}
+            <div className="mt-6 border border-slate-500 py-3 px-4 flex items-center justify-center gap-4">
+              <span className="text-base font-bold text-[#002855]">
                 Payment Status:
               </span>
               <span
-                className={`px-5 py-1.5 rounded-lg text-xs font-extrabold uppercase tracking-wider shadow-sm ${statusColor}`}
+                className={`px-7 py-1.5 rounded text-sm font-bold uppercase tracking-wider ${statusColor}`}
               >
                 {invoice.status}
               </span>
@@ -237,10 +285,22 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
 
             {/* RECEIPT NUMBER IF PAID */}
             {invoice.receipt_number && (
-              <p className="text-center text-xs text-green-700 font-semibold mt-4">
+              <p className="text-center text-xs text-green-700 font-semibold mt-3">
                 Receipt #: {invoice.receipt_number}
               </p>
             )}
+
+            {/* PAYMENT METHODS */}
+            <p className="text-center text-[15px] text-slate-900 mt-5">
+              <span className="font-bold">Payment Methods:</span> Remitly /
+              TapTap Send / Bank Transfer
+            </p>
+
+            {/* FOOTER */}
+            <div className="mt-5 pt-4 border-t-2 border-[#002855] text-center text-[15px] text-slate-900 space-y-1">
+              <p>Thank you for choosing Campus 95.</p>
+              <p>Please submit your payment proof through your student portal.</p>
+            </div>
           </div>
         </div>
       </div>
