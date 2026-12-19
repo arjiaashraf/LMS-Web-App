@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen,
   ClipboardList, CalendarCheck, FileText,
-  LogOut, Menu, Video, BarChart3, X, CheckCircle, Headphones
+  LogOut, Menu, Video, BarChart3, X, CheckCircle, Headphones, DollarSign
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
@@ -28,6 +28,7 @@ const navigation = [
   { name: "Students", path: "/students", icon: Users },
   { name: "Teachers", path: "/teachers", icon: GraduationCap },
   { name: "Courses", path: "/courses", icon: BookOpen },
+  { name: "Payments", path: "/admin-payments", icon: DollarSign },
   { name: "Assignments", path: "/assignments", icon: ClipboardList },
   { name: "Attendance", path: "/attendance", icon: CalendarCheck },
   { name: "Tests & Results", path: "/exams", icon: FileText },

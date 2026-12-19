@@ -203,13 +203,17 @@ function App() {
           element={<StudentExamAttempt />}
         />
 
+        <Route
+          path="/admin-payments"
+          element={<AdminPayments />}
+        />
+
         {/* ========== FALLBACK ROUTE ========== */}
 
         <Route
           path="*"
           element={<Navigate to="/login" replace />}
         />
-        <Route path="/admin-payments" element={<AdminPayments />} />
 
       </Routes>
     </BrowserRouter>
