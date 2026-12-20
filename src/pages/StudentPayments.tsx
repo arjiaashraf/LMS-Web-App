@@ -9,7 +9,11 @@ import {
   XCircle,
   FileText,
   Calendar,
+  Eye,
 } from "lucide-react";
+import Campus95InvoiceModal, {
+  type InvoiceRecord,
+} from "./Campus95InvoiceModal";
 import { apiFetch as fetch } from "../services/api";
 
 type InvoiceItem = {
@@ -78,6 +82,9 @@ function getDisplayStatus(status: string): {
 function StudentPayments() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState<StudentInvoice[]>([]);
+  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -220,18 +227,19 @@ function StudentPayments() {
                 <th className="p-4">Due Date</th>
                 <th className="p-4">Status</th>
                 <th className="p-4">Notes</th>
+                <th className="p-4 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">
+                  <td colSpan={7} className="p-8 text-center text-slate-400">
                     Loading payment records...
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">
+                  <td colSpan={7} className="p-8 text-center text-slate-400">
                     No invoices or payment records found yet.
                   </td>
                 </tr>
@@ -291,6 +299,16 @@ function StudentPayments() {
                           "Payment required before due date"
                         )}
                       </td>
+                      <td className="p-4 text-center">
+                        <button
+                          onClick={() =>
+                            setSelectedInvoice(inv as unknown as InvoiceRecord)
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold"
+                        >
+                          <Eye size={14} /> View / PDF
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -299,6 +317,14 @@ function StudentPayments() {
           </table>
         </div>
       </div>
+
+      {/* INVOICE PDF / PRINT MODAL */}
+      {selectedInvoice && (
+        <Campus95InvoiceModal
+          invoice={selectedInvoice}
+          onClose={() => setSelectedInvoice(null)}
+        />
+      )}
     </div>
   );
 }
