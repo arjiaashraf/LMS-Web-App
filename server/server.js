@@ -11489,7 +11489,9 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
     }
 
     const base64Proof = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    const cleanTxnId = String(transaction_id).trim();
 
+    // 1. Invoice update karein
     await authQuery(
       `UPDATE invoices
        SET status = 'Pending Verification',
@@ -11498,8 +11500,33 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
            payment_proof = ?,
            rejection_reason = NULL
        WHERE id = ?`,
-      [payment_method, String(transaction_id).trim(), base64Proof, invoiceId]
+      [payment_method, cleanTxnId, base64Proof, invoiceId]
     );
+
+    // 2. Invoice se student_id aur course_title nikal kar course_enrollments bhi update karein
+    const invRows = await authQuery(
+      `SELECT student_id, course_title FROM invoices WHERE id = ? LIMIT 1`,
+      [invoiceId]
+    );
+
+    if (invRows.length > 0) {
+      const { student_id, course_title } = invRows[0];
+
+      await authQuery(
+        `UPDATE course_enrollments ce
+         JOIN course_batches cb ON cb.id = ce.course_batch_id
+         JOIN courses c ON c.id = cb.course_id
+         SET ce.status = 'Pending Payment Verification',
+             ce.payment_method = ?,
+             ce.transaction_id = ?,
+             ce.payment_proof = ?,
+             ce.rejection_reason = NULL
+         WHERE ce.student_id = ?
+           AND ce.status IN ('Pending Payment', 'Rejected')
+           AND (c.title = ? OR ? LIKE CONCAT('%', c.title, '%'))`,
+        [payment_method, cleanTxnId, base64Proof, student_id, course_title, course_title]
+      );
+    }
 
     res.json({
       message: 'Payment receipt submitted successfully! Waiting for admin verification.',
