@@ -11477,7 +11477,7 @@ app.post('/api/student/register-batch', async (req, res) => {
 });
 
 // 2. STUDENT — Specific Invoice ke against Payment Receipt Upload karein
-app.post('/api/student/invoices/:invoiceId/pay', upload.single('receipt'), async (req, res) => {
+app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt'), async (req, res) => {
   try {
     const invoiceId = Number(req.params.invoiceId);
     const { payment_method, transaction_id } = req.body;
