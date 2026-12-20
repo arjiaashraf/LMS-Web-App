@@ -1,468 +1,211 @@
-import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { X, Printer } from "lucide-react";
 
-export type StudentOption = {
-  id: string; // e.g. STD-180017 / STU-001
-  databaseId: number;
-  name: string;
-  email?: string;
-  course_class?: string; // comma-separated enrolled course titles
-};
-
-export type CourseOption = {
-  id: number;
-  title: string;
-  fee: number | string;
-  status?: string;
-};
-
-type SelectedCourseItem = {
+export type InvoiceItem = {
+  id?: number;
   course_title: string;
-  amount: string;
+  amount: number | string;
+};
+
+export type InvoiceRecord = {
+  id: number;
+  invoice_number: string;
+  student_id?: number;
+  student_name?: string;
+  student_code?: string;
+  student_email?: string;
+  country?: string;
+  course_title: string;
+  billing_type?: string;
+  currency: string;
+  course_fee?: number | string;
+  previous_balance?: number | string;
+  discount?: number | string;
+  total_due: number | string;
+  due_date?: string;
+  due_time?: string;
+  invoice_date?: string;
+  status: string;
+  rejection_reason?: string;
+  items?: InvoiceItem[];
 };
 
 type Props = {
-  apiUrl: string;
+  invoice: InvoiceRecord;
   onClose: () => void;
-  onCreated: () => void;
 };
 
-export default function CreateInvoiceModal({
-  apiUrl,
-  onClose,
-  onCreated,
-}: Props) {
-  const [students, setStudents] = useState<StudentOption[]>([]);
-  const [courses, setCourses] = useState<CourseOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
+export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
+  const prevBalNum = Number(invoice.previous_balance || 0);
+  const discountNum = Number(invoice.discount || 0);
+  const items: InvoiceItem[] =
+    Array.isArray(invoice.items) && invoice.items.length > 0
+      ? invoice.items
+      : [
+          {
+            course_title: invoice.course_title || "Course Fee",
+            amount: Number(invoice.course_fee ?? invoice.total_due ?? 0),
+          },
+        ];
 
-  const [selectedStudentId, setSelectedStudentId] = useState("");
-  const [selectedCourses, setSelectedCourses] = useState<SelectedCourseItem[]>(
-    []
-  );
-  const [billingType, setBillingType] = useState("monthly");
-  const [currency, setCurrency] = useState("USD");
-  const [previousBalance, setPreviousBalance] = useState("0");
-  const [discount, setDiscount] = useState("0");
-  const [dueDate, setDueDate] = useState("");
-
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    const headers: HeadersInit = token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
-
-    Promise.all([
-      fetch(`${apiUrl}/api/students`, { headers }).then((r) => r.json()),
-      fetch(`${apiUrl}/api/admin/courses`, { headers }).then((r) => r.json()),
-    ])
-      .then(([studentsData, coursesData]) => {
-        if (Array.isArray(studentsData)) setStudents(studentsData);
-        if (Array.isArray(coursesData)) setCourses(coursesData);
-      })
-      .catch((err) => {
-        console.error("Load error:", err);
-        setError("Failed to load students or courses.");
-      })
-      .finally(() => setLoading(false));
-  }, [apiUrl]);
-
-  const selectedStudent = useMemo(
-    () =>
-      students.find(
-        (s) => String(s.databaseId ?? s.id) === String(selectedStudentId)
-      ) || null,
-    [students, selectedStudentId]
+  const itemsTotal = items.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0
   );
 
-  const enrolledCourseNames = useMemo(() => {
-    if (!selectedStudent?.course_class) return [];
-    return selectedStudent.course_class
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
-  }, [selectedStudent]);
+  const totalNum =
+    invoice.total_due !== undefined && invoice.total_due !== null
+      ? Number(invoice.total_due)
+      : Math.max(0, itemsTotal + prevBalNum - discountNum);
 
-  const handleStudentChange = (studentDbId: string) => {
-    setSelectedStudentId(studentDbId);
-    setError("");
-
-    const student = students.find(
-      (s) => String(s.databaseId ?? s.id) === String(studentDbId)
-    );
-
-    if (!student?.course_class) {
-      setSelectedCourses([]);
-      return;
-    }
-
-    const enrolledList = student.course_class
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
-
-    const matched: SelectedCourseItem[] = enrolledList
-      .map((title) => {
-        const found = courses.find(
-          (c) => c.title.toLowerCase() === title.toLowerCase()
-        );
-        if (!found) return null;
-        return {
-          course_title: found.title,
-          amount: Number(found.fee || 0) > 0 ? String(found.fee) : "",
-        };
-      })
-      .filter((item): item is SelectedCourseItem => item !== null);
-
-    setSelectedCourses(matched);
-  };
-
-  const toggleCourse = (course: CourseOption) => {
-    setSelectedCourses((prev) => {
-      const exists = prev.some((c) => c.course_title === course.title);
-      if (exists) {
-        return prev.filter((c) => c.course_title !== course.title);
-      }
-      return [
-        ...prev,
-        {
-          course_title: course.title,
-          amount: Number(course.fee || 0) > 0 ? String(course.fee) : "",
-        },
-      ];
-    });
-  };
-
-  const updateCourseAmount = (courseTitle: string, amount: string) => {
-    setSelectedCourses((prev) =>
-      prev.map((c) =>
-        c.course_title === courseTitle ? { ...c, amount } : c
-      )
-    );
-  };
-
-  const coursesTotal = useMemo(
-    () =>
-      selectedCourses.reduce(
-        (sum, item) => sum + Number(item.amount || 0),
-        0
-      ),
-    [selectedCourses]
-  );
-
-  const totalDue = useMemo(
-    () =>
-      Math.max(
-        0,
-        coursesTotal + Number(previousBalance || 0) - Number(discount || 0)
-      ),
-    [coursesTotal, previousBalance, discount]
-  );
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    if (!selectedStudentId) {
-      setError("Please select a student.");
-      return;
-    }
-    if (selectedCourses.length === 0) {
-      setError("Please select at least one course.");
-      return;
-    }
-    if (coursesTotal <= 0) {
-      setError("Please enter a valid fee amount for selected course(s).");
-      return;
-    }
-    if (!dueDate) {
-      setError("Please select a due date.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const token = localStorage.getItem("token");
-      const res = await fetch(`${apiUrl}/api/admin/invoices`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          student_id: Number(selectedStudentId),
-          billing_type: billingType,
-          currency,
-          previous_balance: Number(previousBalance || 0),
-          discount: Number(discount || 0),
-          due_date: dueDate,
-          items: selectedCourses.map((c) => ({
-            course_title: c.course_title,
-            amount: Number(c.amount || 0),
-          })),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.message || "Failed to create invoice.");
-        return;
-      }
-
-      onCreated();
-      onClose();
-    } catch (err) {
-      console.error("Create invoice failed:", err);
-      setError("Network error while creating invoice.");
-    } finally {
-      setSubmitting(false);
-    }
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-slate-200">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#002855] text-white border-b-2 border-[#f97316]">
-          <h2 className="text-lg font-bold">Create New Invoice</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded hover:bg-white/10 transition"
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
+        <div className="flex items-center justify-between px-6 py-4 bg-[#002855] text-white border-b-2 border-[#f97316] print:hidden">
+          <h2 className="text-lg font-bold">
+            Invoice Preview — {invoice.invoice_number}
+          </h2>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f97316] hover:bg-orange-600 text-white text-xs font-semibold"
+            >
+              <Printer size={14} /> Print / PDF
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded hover:bg-white/10"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-4">
-          {error && (
-            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-medium">
-              {error}
+        {/* Printable Body */}
+        <div className="p-6 space-y-5 text-sm text-slate-800">
+          <div className="flex flex-wrap justify-between gap-4 border-b pb-4">
+            <div>
+              <h3 className="text-xl font-extrabold text-[#002855]">
+                Campus 95
+              </h3>
+              <p className="text-xs text-slate-500">
+                Official Student Fee Invoice
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-bold text-[#002855]">
+                {invoice.invoice_number}
+              </p>
+              <p className="text-xs text-slate-500">
+                Status:{" "}
+                <span
+                  className={`font-semibold ${
+                    invoice.status === "Paid"
+                      ? "text-green-600"
+                      : invoice.status === "Rejected" ||
+                        invoice.status === "Overdue"
+                      ? "text-red-600"
+                      : "text-orange-600"
+                  }`}
+                >
+                  {invoice.status}
+                </span>
+              </p>
+              {invoice.due_date && (
+                <p className="text-xs text-slate-500">
+                  Due: {invoice.due_date.slice(0, 10)}
+                  {invoice.due_time ? ` ${invoice.due_time}` : ""}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Student Info */}
+          <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border text-xs">
+            <div>
+              <p className="text-slate-500">Student Name</p>
+              <p className="font-semibold text-slate-800">
+                {invoice.student_name || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Student ID</p>
+              <p className="font-semibold text-slate-800">
+                {invoice.student_code || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Email</p>
+              <p className="font-semibold text-slate-800">
+                {invoice.student_email || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Country</p>
+              <p className="font-semibold text-slate-800">
+                {invoice.country || "-"}
+              </p>
+            </div>
+          </div>
+
+          {/* Items Table */}
+          <div className="border rounded-lg overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 text-slate-600 uppercase">
+                <tr>
+                  <th className="p-3">Course / Description</th>
+                  <th className="p-3 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {items.map((item, idx) => (
+                  <tr key={item.id ?? idx}>
+                    <td className="p-3 font-medium">{item.course_title}</td>
+                    <td className="p-3 text-right">
+                      {invoice.currency} {Number(item.amount || 0).toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Totals */}
+          <div className="ml-auto max-w-xs space-y-1.5 text-xs">
+            <div className="flex justify-between text-slate-600">
+              <span>Previous Balance</span>
+              <span>
+                {invoice.currency} {prevBalNum.toFixed(2)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Discount</span>
+              <span>
+                - {invoice.currency} {discountNum.toFixed(2)}
+              </span>
+            </div>
+            <div className="flex justify-between text-base font-extrabold text-[#002855] border-t pt-2">
+              <span>Total Due</span>
+              <span>
+                {invoice.currency} {totalNum.toFixed(2)}
+              </span>
+            </div>
+          </div>
+
+          {/* Rejection Reason */}
+          {invoice.rejection_reason && (
+            <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+              <strong>Rejection Reason:</strong> {invoice.rejection_reason}
             </div>
           )}
-
-          {loading ? (
-            <p className="text-sm text-slate-500 text-center py-6">
-              Loading students and created courses...
-            </p>
-          ) : (
-            <>
-              {/* Student Dropdown */}
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Student
-                </label>
-                <select
-                  value={selectedStudentId}
-                  onChange={(e) => handleStudentChange(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#002855]"
-                >
-                  <option value="">Select Student</option>
-                  {students.map((s) => (
-                    <option
-                      key={s.databaseId ?? s.id}
-                      value={String(s.databaseId ?? s.id)}
-                    >
-                      {s.name} ({s.id})
-                    </option>
-                  ))}
-                </select>
-
-                {/* Enrolled Courses of Selected Student */}
-                {selectedStudent && (
-                  <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
-                    <span className="font-semibold text-[#002855]">
-                      Enrolled Courses:
-                    </span>
-                    {enrolledCourseNames.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">
-                        {enrolledCourseNames.map((name) => (
-                          <span
-                            key={name}
-                            className="px-2.5 py-0.5 rounded-full bg-orange-100 text-[#c2410c] font-medium"
-                          >
-                            {name}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="ml-1.5 text-slate-400">
-                        No enrolled courses
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Created Courses Checkboxes */}
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Select Courses (More than 1 allowed)
-                </label>
-                <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-52 overflow-y-auto">
-                  {courses.length === 0 ? (
-                    <p className="p-3 text-xs text-slate-400">
-                      No created courses found.
-                    </p>
-                  ) : (
-                    courses.map((course) => {
-                      const selectedItem = selectedCourses.find(
-                        (c) => c.course_title === course.title
-                      );
-                      const isChecked = Boolean(selectedItem);
-
-                      return (
-                        <div
-                          key={course.id}
-                          className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-slate-50"
-                        >
-                          <label className="flex items-center gap-2 cursor-pointer flex-1">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleCourse(course)}
-                              className="rounded border-slate-300 text-[#002855]"
-                            />
-                            <span className="text-slate-800">
-                              {course.title}
-                            </span>
-                          </label>
-
-                          {isChecked ? (
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              placeholder="Fee"
-                              value={selectedItem?.amount ?? ""}
-                              onChange={(e) =>
-                                updateCourseAmount(course.title, e.target.value)
-                              }
-                              className="w-24 rounded border border-slate-300 px-2 py-1 text-xs text-right"
-                            />
-                          ) : (
-                            <span className="text-xs text-slate-400">
-                              {Number(course.fee || 0) > 0
-                                ? `${currency} ${course.fee}`
-                                : "-"}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Billing Type & Currency */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">
-                    Billing Type
-                  </label>
-                  <select
-                    value={billingType}
-                    onChange={(e) => setBillingType(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="monthly">Monthly</option>
-                    <option value="one-time">One-Time</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">
-                    Currency
-                  </label>
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="GBP">GBP</option>
-                    <option value="CAD">CAD</option>
-                    <option value="AUD">AUD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="PKR">PKR</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Previous Balance & Discount */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">
-                    Previous Balance
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={previousBalance}
-                    onChange={(e) => setPreviousBalance(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1">
-                    Discount
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={discount}
-                    onChange={(e) => setDiscount(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Due Date */}
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">
-                  Due Date
-                </label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              {/* Total Preview */}
-              <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 flex items-center justify-between text-sm">
-                <span className="font-semibold text-[#002855]">Total Due</span>
-                <span className="font-bold text-slate-900">
-                  {currency} {totalDue.toFixed(2)}
-                </span>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-lg bg-[#002855] text-white text-sm font-semibold hover:bg-[#001d3d] disabled:opacity-60"
-                >
-                  {submitting ? "Creating..." : "Create Invoice"}
-                </button>
-              </div>
-            </>
-          )}
-        </form>
+        </div>
       </div>
     </div>
   );

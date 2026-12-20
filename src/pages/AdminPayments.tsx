@@ -127,14 +127,6 @@ const paymentMethods: PaymentSetting["payment_method"][] = [
 
 const currencies = ["USD", "GBP", "CAD", "AUD", "EUR", "PKR"] as const;
 
-const DEFAULT_COURSES: CourseOption[] = [
-  { id: 1, title: "Online Quran Classes", defaultFee: 50 },
-  { id: 2, title: "Math", defaultFee: 50 },
-  { id: 3, title: "English", defaultFee: 70 },
-  { id: 4, title: "Science", defaultFee: 60 },
-  { id: 5, title: "Urdu", defaultFee: 40 },
-];
-
 function AdminPayments() {
   const navigate = useNavigate();
 
@@ -156,7 +148,7 @@ function AdminPayments() {
   // Create Invoice modal
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
-  const [availableCourses] = useState<CourseOption[]>(DEFAULT_COURSES);
+  const [availableCourses, setAvailableCourses] = useState<CourseOption[]>([]);
   const [selectedCourses, setSelectedCourses] = useState<Record<string, number>>(
     {}
   );
@@ -254,6 +246,7 @@ function AdminPayments() {
         resSettings,
         resTeachers,
         resPayroll,
+        resCourses,
       ] = await Promise.all([
         fetch("/api/students"),
         fetch("/api/admin/invoices"),
@@ -261,6 +254,7 @@ function AdminPayments() {
         fetch("/api/admin/payment-settings"),
         fetch("/api/teachers"),
         fetch("/api/admin/payroll"),
+        fetch("/api/admin/courses"),
       ]);
 
       const [
@@ -270,6 +264,7 @@ function AdminPayments() {
         dataSettings,
         dataTeachers,
         dataPayroll,
+        dataCourses,
       ] = await Promise.all([
         resStudents.json(),
         resInvoices.json().catch(() => []),
@@ -277,6 +272,7 @@ function AdminPayments() {
         resSettings.json(),
         resTeachers.json().catch(() => []),
         resPayroll.json().catch(() => []),
+        resCourses.json().catch(() => []),
       ]);
 
       if (resStudents.ok && Array.isArray(dataStudents)) {
@@ -304,6 +300,15 @@ function AdminPayments() {
       }
       if (resPayroll.ok && Array.isArray(dataPayroll)) {
         setPayroll(dataPayroll);
+      }
+      if (resCourses.ok && Array.isArray(dataCourses)) {
+        setAvailableCourses(
+          dataCourses.map((c: { id: number; title: string; fee?: number | string }) => ({
+            id: c.id,
+            title: c.title,
+            defaultFee: Number(c.fee || 0),
+          }))
+        );
       }
 
       await fetchMonthlySummary(summaryMonth);
@@ -386,8 +391,46 @@ function AdminPayments() {
   };
 
   // ==========================================
-  // MULTI-COURSE SELECTION HELPERS
+  // STUDENT ENROLLED COURSES & MULTI-COURSE HELPERS
   // ==========================================
+  const selectedStudentObj = students.find(
+    (s) => String(s.databaseId) === String(invoiceForm.student_id)
+  );
+
+  const enrolledCourseNames = selectedStudentObj?.course_class
+    ? selectedStudentObj.course_class
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : [];
+
+  const handleStudentSelectChange = (studentId: string) => {
+    setInvoiceForm((prev) => ({ ...prev, student_id: studentId }));
+
+    const student = students.find((s) => String(s.databaseId) === studentId);
+    if (!student?.course_class) {
+      setSelectedCourses({});
+      return;
+    }
+
+    const enrolledList = student.course_class
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    const preselected: Record<string, number> = {};
+    enrolledList.forEach((title) => {
+      const match = availableCourses.find(
+        (c) => c.title.toLowerCase() === title.toLowerCase()
+      );
+      if (match) {
+        preselected[match.title] = Number(match.defaultFee || 0);
+      }
+    });
+
+    setSelectedCourses(preselected);
+  };
+
   const toggleCourse = (title: string, defaultFee: number) => {
     setSelectedCourses((prev) => {
       const updated = { ...prev };
@@ -1262,7 +1305,6 @@ function AdminPayments() {
       {/* TAB: TEACHER SALARIES (EXPENSES) */}
       {activeTab === "salaries" && (
         <div className="space-y-6">
-          {/* Add Salary Form */}
           <form
             onSubmit={handleAddSalary}
             className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
@@ -1412,7 +1454,6 @@ function AdminPayments() {
             </button>
           </form>
 
-          {/* Salaries Table */}
           <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
             <div className="p-4 border-b">
               <h4 className="font-bold text-slate-800">All Salary Records</h4>
@@ -1505,7 +1546,6 @@ function AdminPayments() {
             />
           </div>
 
-          {/* Summary Cards by Currency */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-white rounded-xl p-5 shadow-sm border">
               <div className="flex items-center gap-2 text-green-600 font-bold mb-2">
@@ -1688,7 +1728,7 @@ function AdminPayments() {
         </div>
       )}
 
-      {/* CREATE INVOICE MODAL (Multi-Course Checkboxes + Previous Balance) */}
+      {/* CREATE INVOICE MODAL */}
       {showCreateInvoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
@@ -1713,12 +1753,7 @@ function AdminPayments() {
                 <select
                   required
                   value={invoiceForm.student_id}
-                  onChange={(e) =>
-                    setInvoiceForm({
-                      ...invoiceForm,
-                      student_id: e.target.value,
-                    })
-                  }
+                  onChange={(e) => handleStudentSelectChange(e.target.value)}
                   className="w-full border px-3 py-2 rounded-lg bg-white"
                 >
                   <option value="">Select Student</option>
@@ -1728,61 +1763,95 @@ function AdminPayments() {
                     </option>
                   ))}
                 </select>
+
+                {/* Enrolled Courses of Selected Student */}
+                {selectedStudentObj && (
+                  <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
+                    <span className="font-semibold text-[#002855]">
+                      Enrolled Courses:{" "}
+                    </span>
+                    {enrolledCourseNames.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 mt-1">
+                        {enrolledCourseNames.map((name) => (
+                          <span
+                            key={name}
+                            className="px-2.5 py-0.5 rounded-full bg-orange-100 text-[#c2410c] font-medium"
+                          >
+                            {name}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-400">
+                        No enrolled courses
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* MULTIPLE COURSES CHECKBOXES */}
+              {/* CREATED COURSES CHECKBOXES */}
               <div>
                 <label className="block font-medium text-slate-700 mb-1.5">
                   Select Courses (More than 1 allowed)
                 </label>
                 <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-52 overflow-y-auto">
-                  {availableCourses.map((course) => {
-                    const isChecked =
-                      selectedCourses[course.title] !== undefined;
-                    return (
-                      <div
-                        key={course.id}
-                        className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
-                          isChecked ? "bg-blue-50/70" : "bg-white"
-                        }`}
-                      >
-                        <label className="flex items-center gap-2.5 cursor-pointer flex-1">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() =>
-                              toggleCourse(course.title, course.defaultFee)
-                            }
-                            className="h-4 w-4 accent-[#002855] rounded"
-                          />
-                          <span className="font-medium text-slate-800">
-                            {course.title}
-                          </span>
-                        </label>
-
-                        {isChecked && (
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-semibold text-slate-500">
-                              {invoiceForm.currency}
-                            </span>
+                  {availableCourses.length === 0 ? (
+                    <p className="p-3 text-xs text-slate-400">
+                      No created courses found.
+                    </p>
+                  ) : (
+                    availableCourses.map((course) => {
+                      const isChecked =
+                        selectedCourses[course.title] !== undefined;
+                      return (
+                        <div
+                          key={course.id}
+                          className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
+                            isChecked ? "bg-blue-50/70" : "bg-white"
+                          }`}
+                        >
+                          <label className="flex items-center gap-2.5 cursor-pointer flex-1">
                             <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={selectedCourses[course.title]}
-                              onChange={(e) =>
-                                updateCourseFee(
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() =>
+                                toggleCourse(
                                   course.title,
-                                  parseFloat(e.target.value)
+                                  Number(course.defaultFee || 0)
                                 )
                               }
-                              className="w-24 px-2 py-1 border border-slate-300 rounded-md text-right"
+                              className="h-4 w-4 accent-[#002855] rounded"
                             />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                            <span className="font-medium text-slate-800">
+                              {course.title}
+                            </span>
+                          </label>
+
+                          {isChecked && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-slate-500">
+                                {invoiceForm.currency}
+                              </span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={selectedCourses[course.title]}
+                                onChange={(e) =>
+                                  updateCourseFee(
+                                    course.title,
+                                    parseFloat(e.target.value)
+                                  )
+                                }
+                                className="w-24 px-2 py-1 border border-slate-300 rounded-md text-right"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
