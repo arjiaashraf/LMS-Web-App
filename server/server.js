@@ -11307,6 +11307,7 @@ app.get('/api/admin/financial-report', async (req, res) => {
 // =========================================================
 
 // 1. STUDENT — Apne saare invoices aur payment history dekhne ke liye
+// 1. STUDENT — Apne saare invoices aur payment history dekhne ke liye (with Student Info & Items)
 app.get('/api/student/invoices/:studentId', async (req, res) => {
   const studentId = Number(req.params.studentId);
   if (!Number.isSafeInteger(studentId) || studentId <= 0) {
@@ -11315,15 +11316,33 @@ app.get('/api/student/invoices/:studentId', async (req, res) => {
 
   try {
     const rows = await authQuery(
-      `SELECT * FROM invoices WHERE student_id = ? ORDER BY created_at DESC`,
+      `SELECT
+         i.*,
+         u.name AS student_name,
+         COALESCE(NULLIF(u.student_id, ''), CONCAT('STU-00', u.id)) AS student_code,
+         u.email AS student_email,
+         u.country
+       FROM invoices i
+       JOIN users u ON u.id = i.student_id
+       WHERE i.student_id = ?
+       ORDER BY i.created_at DESC`,
       [studentId]
     );
 
     let itemsByInvoice = {};
     try {
-      const allItems = await authQuery('SELECT * FROM invoice_items ORDER BY id ASC');
+      const allItems = await authQuery(
+        `SELECT ii.*
+         FROM invoice_items ii
+         JOIN invoices i ON i.id = ii.invoice_id
+         WHERE i.student_id = ?
+         ORDER BY ii.id ASC`,
+        [studentId]
+      );
       for (const item of allItems) {
-        if (!itemsByInvoice[item.invoice_id]) itemsByInvoice[item.invoice_id] = [];
+        if (!itemsByInvoice[item.invoice_id]) {
+          itemsByInvoice[item.invoice_id] = [];
+        }
         itemsByInvoice[item.invoice_id].push(item);
       }
     } catch {

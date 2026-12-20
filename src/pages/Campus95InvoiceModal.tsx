@@ -72,9 +72,13 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
   );
   const prevBalanceNum = Number(invoice.previous_balance || 0);
   const discountNum = Number(invoice.discount || 0);
+  const parsedTotal = Number(invoice.total_due);
   const totalNum =
-    invoice.total_due !== undefined && invoice.total_due !== null
-      ? Number(invoice.total_due)
+    invoice.total_due !== undefined &&
+    invoice.total_due !== null &&
+    invoice.total_due !== "" &&
+    Number.isFinite(parsedTotal)
+      ? parsedTotal
       : Math.max(0, feeSum + prevBalanceNum - discountNum);
 
   const prevBalance = prevBalanceNum.toFixed(2);
@@ -157,7 +161,10 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
 
         {/* SCROLLABLE INVOICE SHEET */}
         <div className="overflow-y-auto bg-white">
-          <div ref={invoiceRef} className="px-8 sm:px-10 py-8 bg-white text-slate-900">
+          <div
+            ref={invoiceRef}
+            className="px-8 sm:px-10 py-8 bg-white text-slate-900"
+          >
             {/* TOP BRAND HEADER */}
             <div className="flex items-center justify-between gap-4 pb-5 border-b-2 border-[#f97316]">
               <img
@@ -194,6 +201,7 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
                 <span className="w-44 font-bold text-[#002855]">Due Date:</span>
                 <span className="text-slate-900">
                   {formatDate(invoice.due_date)}
+                  {invoice.due_time ? ` (${invoice.due_time.slice(0, 5)})` : ""}
                 </span>
               </div>
             </div>
@@ -303,6 +311,13 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
             {invoice.receipt_number && (
               <p className="text-center text-xs text-green-700 font-semibold mt-3">
                 Receipt #: {invoice.receipt_number}
+              </p>
+            )}
+
+            {/* REJECTION REASON IF REJECTED */}
+            {invoice.status === "Rejected" && invoice.rejection_reason && (
+              <p className="text-center text-xs text-red-600 font-semibold mt-3">
+                Reason: {invoice.rejection_reason}
               </p>
             )}
 
