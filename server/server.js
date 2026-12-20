@@ -3729,6 +3729,7 @@ app.get('/api/admin/pending-enrollments', (req, res) => {
 app.put('/api/admin/verify-enrollment/:id', (req, res) => {
   const enrollmentId = req.params.id;
   const { status, rejection_reason } = req.body;
+  const adminId = req.user?.id || null;
   const query = `UPDATE course_enrollments SET status = ?, rejection_reason = ? WHERE id = ?`;
 
   db.query(query, [status, rejection_reason || '', enrollmentId], (err, result) => {
@@ -3758,6 +3759,58 @@ app.put('/api/admin/verify-enrollment/:id', (req, res) => {
       `;
       db.query(syncUserSql, [enrollmentId], (syncErr) => {
         if (syncErr) console.error("User profile sync error:", syncErr);
+      });
+
+      // Matching invoice ko bhi 'Paid' + receipt_number ke sath update karein
+      const findInvoiceSql = `
+        SELECT i.id, i.student_id
+        FROM course_enrollments ce
+        JOIN course_batches cb ON cb.id = ce.course_batch_id
+        JOIN courses c ON c.id = cb.course_id
+        JOIN invoices i
+          ON i.student_id = ce.student_id
+         AND i.status IN ('Pending Verification', 'Unpaid', 'Overdue', 'Rejected')
+         AND (i.course_title = c.title OR i.course_title LIKE CONCAT('%', c.title, '%'))
+        WHERE ce.id = ?
+        ORDER BY i.id DESC
+        LIMIT 1
+      `;
+      db.query(findInvoiceSql, [enrollmentId], (invErr, invRows) => {
+        if (!invErr && invRows && invRows.length > 0) {
+          const inv = invRows[0];
+          const receiptNo = generateReceiptNumber(inv.id);
+          db.query(
+            `UPDATE invoices
+             SET status = 'Paid',
+                 receipt_number = ?,
+                 verified_by = ?,
+                 verified_at = NOW(),
+                 rejection_reason = NULL
+             WHERE id = ?`,
+            [receiptNo, adminId, inv.id],
+            (updErr) => {
+              if (updErr) console.error("Invoice sync error:", updErr);
+            }
+          );
+        }
+      });
+    } else if (status === 'Rejected') {
+      // Agar admin reject kare to invoice ko bhi 'Rejected' mark karein
+      const rejectInvoiceSql = `
+        UPDATE invoices i
+        JOIN course_enrollments ce ON ce.student_id = i.student_id
+        JOIN course_batches cb ON cb.id = ce.course_batch_id
+        JOIN courses c ON c.id = cb.course_id
+        SET i.status = 'Rejected',
+            i.rejection_reason = ?,
+            i.verified_by = ?,
+            i.verified_at = NOW()
+        WHERE ce.id = ?
+          AND i.status = 'Pending Verification'
+          AND (i.course_title = c.title OR i.course_title LIKE CONCAT('%', c.title, '%'))
+      `;
+      db.query(rejectInvoiceSql, [rejection_reason || '', adminId, enrollmentId], (rejErr) => {
+        if (rejErr) console.error("Invoice reject sync error:", rejErr);
       });
     }
 
