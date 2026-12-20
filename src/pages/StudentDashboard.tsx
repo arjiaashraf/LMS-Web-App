@@ -1,7 +1,7 @@
 import {
   BookOpen, ClipboardList, CalendarCheck, Award,
   Clock3, User, LogOut, GraduationCap,
-  ChevronRight, Video, Bell, Menu, X, Headphones
+  ChevronRight, Video, Bell, Menu, X, Headphones, CreditCard
 } from "lucide-react";
 
 import {
@@ -77,6 +77,11 @@ const studentNavigation = [
     name: "Attendance",
     path: "/student-attendance",
     icon: CalendarCheck
+  },
+  {
+    name: "Payments",
+    path: "/student-payments",
+    icon: CreditCard
   },
   {
     name: "Results",

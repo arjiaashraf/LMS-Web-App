@@ -454,6 +454,7 @@ app.use("/api/student", async (req, res, next) => {
     /^\/exams\/(\d+)$/,
     /^\/exam-attempt-statuses\/(\d+)$/,
     /^\/complaints\/(\d+)$/,
+    /^\/invoices\/(\d+)$/,
   ];
 
   for (const pattern of studentIdPatterns) {
@@ -11201,6 +11202,139 @@ app.get('/api/admin/financial-report', async (req, res) => {
     FROM expenses GROUP BY currency
   `);
   res.json({ income, payroll, expenses });
+});
+// =========================================================
+// STEP 1 UPDATE: STUDENT PAYMENTS & MONTHLY SUMMARY (REVENUE vs EXPENSES)
+// =========================================================
+
+// 1. STUDENT — Apne saare invoices aur payment history dekhne ke liye
+app.get('/api/student/invoices/:studentId', async (req, res) => {
+  const studentId = Number(req.params.studentId);
+  if (!Number.isSafeInteger(studentId) || studentId <= 0) {
+    return res.status(400).json({ message: 'Invalid student ID.' });
+  }
+
+  try {
+    const rows = await authQuery(
+      `SELECT * FROM invoices WHERE student_id = ? ORDER BY created_at DESC`,
+      [studentId]
+    );
+
+    let itemsByInvoice = {};
+    try {
+      const allItems = await authQuery('SELECT * FROM invoice_items ORDER BY id ASC');
+      for (const item of allItems) {
+        if (!itemsByInvoice[item.invoice_id]) itemsByInvoice[item.invoice_id] = [];
+        itemsByInvoice[item.invoice_id].push(item);
+      }
+    } catch {
+      // Ignore if invoice_items table is empty/missing
+    }
+
+    const result = rows.map((inv) => ({
+      ...inv,
+      items:
+        itemsByInvoice[inv.id] && itemsByInvoice[inv.id].length > 0
+          ? itemsByInvoice[inv.id]
+          : [{ course_title: inv.course_title, amount: inv.course_fee }],
+    }));
+
+    res.json(result);
+  } catch (err) {
+    console.error('Student invoices error:', err);
+    res.status(500).json({ message: 'Failed to load payment records.' });
+  }
+});
+
+// 2. ADMIN — Monthly Summary (Student Revenue vs Teacher Salaries & Expenses)
+app.get('/api/admin/monthly-summary', async (req, res) => {
+  try {
+    const month = String(req.query.month || new Date().toISOString().slice(0, 7));
+
+    // Student Revenue (Approved / Paid invoices of that month)
+    const paidInvoices = await authQuery(
+      `SELECT i.id, i.invoice_number, i.student_id, u.name AS student_name,
+              i.course_title, i.currency, i.total_due, i.invoice_date, i.due_date, i.status
+       FROM invoices i
+       JOIN users u ON u.id = i.student_id
+       WHERE i.status = 'Paid'
+         AND DATE_FORMAT(COALESCE(i.invoice_date, i.due_date, i.created_at), '%Y-%m') = ?
+       ORDER BY i.created_at DESC`,
+      [month]
+    );
+
+    // Teacher Salaries (from existing staff_payroll table)
+    const salaries = await authQuery(
+      `SELECT * FROM staff_payroll
+       WHERE salary_month = ?
+       ORDER BY id DESC`,
+      [month]
+    );
+
+    // Other Expenses (from existing expenses table)
+    const otherExpenses = await authQuery(
+      `SELECT * FROM expenses
+       WHERE DATE_FORMAT(payment_date, '%Y-%m') = ?
+       ORDER BY payment_date DESC, id DESC`,
+      [month]
+    );
+
+    // Group totals by currency (so USD & PKR don't mix)
+    const revenueByCurrency = {};
+    for (const inv of paidInvoices) {
+      const cur = inv.currency || 'USD';
+      revenueByCurrency[cur] = (revenueByCurrency[cur] || 0) + Number(inv.total_due || 0);
+    }
+
+    const expensesByCurrency = {};
+    for (const sal of salaries) {
+      if (sal.status === 'Paid') {
+        const cur = sal.currency || 'PKR';
+        expensesByCurrency[cur] = (expensesByCurrency[cur] || 0) + Number(sal.net_salary || 0);
+      }
+    }
+    for (const exp of otherExpenses) {
+      const cur = exp.currency || 'PKR';
+      expensesByCurrency[cur] = (expensesByCurrency[cur] || 0) + Number(exp.amount || 0);
+    }
+
+    res.json({
+      month,
+      paidInvoices,
+      salaries,
+      otherExpenses,
+      revenueByCurrency,
+      expensesByCurrency,
+      counts: {
+        paidInvoicesCount: paidInvoices.length,
+        totalSalariesCount: salaries.length,
+        paidSalariesCount: salaries.filter((s) => s.status === 'Paid').length,
+        otherExpensesCount: otherExpenses.length,
+      },
+    });
+  } catch (err) {
+    console.error('Monthly summary error:', err);
+    res.status(500).json({ message: 'Failed to load monthly summary.' });
+  }
+});
+
+// 3. ADMIN — Mark a Staff Payroll / Teacher Salary as Paid or Pending
+app.put('/api/admin/payroll/:id/status', async (req, res) => {
+  const { status } = req.body;
+  if (!['Paid', 'Pending'].includes(status)) {
+    return res.status(400).json({ message: 'Invalid status.' });
+  }
+  try {
+    const payDate = status === 'Paid' ? new Date().toISOString().slice(0, 10) : null;
+    await authQuery(
+      `UPDATE staff_payroll SET status = ?, payment_date = ? WHERE id = ?`,
+      [status, payDate, req.params.id]
+    );
+    res.json({ message: `Salary marked as ${status}.` });
+  } catch (err) {
+    console.error('Update payroll status error:', err);
+    res.status(500).json({ message: 'Failed to update salary status.' });
+  }
 });
 // START SERVER
 const PORT = process.env.PORT || 5000;

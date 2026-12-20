@@ -18,6 +18,9 @@ import {
   FileText,
   Plus,
   Calendar,
+  Wallet,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import { apiFetch as fetch } from "../services/api";
 
@@ -64,6 +67,58 @@ type PaymentSetting = {
   is_active: boolean;
 };
 
+type TeacherOption = {
+  id: string;
+  databaseId: number;
+  name: string;
+  email: string;
+};
+
+type PayrollRecord = {
+  id: number;
+  employee_id?: number | null;
+  staff_name: string;
+  role_title?: string;
+  salary_month: string;
+  currency: string;
+  base_salary: number | string;
+  bonus: number | string;
+  deductions: number | string;
+  net_salary: number | string;
+  payment_date?: string | null;
+  status: "Pending" | "Paid";
+};
+
+type MonthlySummaryData = {
+  month: string;
+  paidInvoices: {
+    id: number;
+    invoice_number: string;
+    student_name: string;
+    course_title: string;
+    currency: string;
+    total_due: number | string;
+    invoice_date?: string;
+  }[];
+  salaries: PayrollRecord[];
+  otherExpenses: {
+    id: number;
+    category: string;
+    description: string;
+    amount: number | string;
+    currency: string;
+    payment_date: string;
+  }[];
+  revenueByCurrency: Record<string, number>;
+  expensesByCurrency: Record<string, number>;
+  counts: {
+    paidInvoicesCount: number;
+    totalSalariesCount: number;
+    paidSalariesCount: number;
+    otherExpensesCount: number;
+  };
+};
+
 const paymentMethods: PaymentSetting["payment_method"][] = [
   "Bank Transfer",
   "JazzCash",
@@ -84,7 +139,12 @@ function AdminPayments() {
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<
-    "invoices" | "student-fees" | "verification" | "settings"
+    | "invoices"
+    | "student-fees"
+    | "verification"
+    | "salaries"
+    | "summary"
+    | "settings"
   >("invoices");
 
   const [students, setStudents] = useState<Student[]>([]);
@@ -97,7 +157,9 @@ function AdminPayments() {
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const [availableCourses] = useState<CourseOption[]>(DEFAULT_COURSES);
-  const [selectedCourses, setSelectedCourses] = useState<Record<string, number>>({});
+  const [selectedCourses, setSelectedCourses] = useState<Record<string, number>>(
+    {}
+  );
   const [invoiceForm, setInvoiceForm] = useState({
     student_id: "",
     billing_type: "monthly",
@@ -117,6 +179,27 @@ function AdminPayments() {
   >([]);
   const [paymentSettings, setPaymentSettings] = useState<PaymentSetting[]>([]);
   const [savingMethod, setSavingMethod] = useState<string | null>(null);
+
+  // Teacher Salaries & Monthly Summary state
+  const [teachers, setTeachers] = useState<TeacherOption[]>([]);
+  const [payroll, setPayroll] = useState<PayrollRecord[]>([]);
+  const [summaryMonth, setSummaryMonth] = useState<string>(
+    new Date().toISOString().slice(0, 7)
+  );
+  const [monthlySummary, setMonthlySummary] =
+    useState<MonthlySummaryData | null>(null);
+  const [savingSalary, setSavingSalary] = useState(false);
+  const [salaryForm, setSalaryForm] = useState({
+    employee_id: "",
+    staff_name: "",
+    role_title: "Instructor",
+    salary_month: new Date().toISOString().slice(0, 7),
+    currency: "PKR",
+    base_salary: "",
+    bonus: "0",
+    deductions: "0",
+    status: "Paid" as "Paid" | "Pending",
+  });
 
   const [receiptEnrollmentId, setReceiptEnrollmentId] = useState<number | null>(
     null
@@ -145,24 +228,56 @@ function AdminPayments() {
     }
   }, [navigate]);
 
+  const fetchMonthlySummary = async (month: string) => {
+    try {
+      const res = await fetch(`/api/admin/monthly-summary?month=${month}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMonthlySummary(data);
+      }
+    } catch (err) {
+      console.error("Monthly summary fetch error:", err);
+    }
+  };
+
+  useEffect(() => {
+    void fetchMonthlySummary(summaryMonth);
+  }, [summaryMonth]);
+
   const fetchAll = async () => {
     try {
       setPageError("");
-      const [resStudents, resInvoices, resPayments, resSettings] =
-        await Promise.all([
-          fetch("/api/students"),
-          fetch("/api/admin/invoices"),
-          fetch("/api/admin/pending-enrollments"),
-          fetch("/api/admin/payment-settings"),
-        ]);
+      const [
+        resStudents,
+        resInvoices,
+        resPayments,
+        resSettings,
+        resTeachers,
+        resPayroll,
+      ] = await Promise.all([
+        fetch("/api/students"),
+        fetch("/api/admin/invoices"),
+        fetch("/api/admin/pending-enrollments"),
+        fetch("/api/admin/payment-settings"),
+        fetch("/api/teachers"),
+        fetch("/api/admin/payroll"),
+      ]);
 
-      const [dataStudents, dataInvoices, dataPayments, dataSettings] =
-        await Promise.all([
-          resStudents.json(),
-          resInvoices.json().catch(() => []),
-          resPayments.json(),
-          resSettings.json(),
-        ]);
+      const [
+        dataStudents,
+        dataInvoices,
+        dataPayments,
+        dataSettings,
+        dataTeachers,
+        dataPayroll,
+      ] = await Promise.all([
+        resStudents.json(),
+        resInvoices.json().catch(() => []),
+        resPayments.json(),
+        resSettings.json(),
+        resTeachers.json().catch(() => []),
+        resPayroll.json().catch(() => []),
+      ]);
 
       if (resStudents.ok && Array.isArray(dataStudents)) {
         setStudents(dataStudents);
@@ -184,9 +299,89 @@ function AdminPayments() {
           }))
         );
       }
+      if (resTeachers.ok && Array.isArray(dataTeachers)) {
+        setTeachers(dataTeachers);
+      }
+      if (resPayroll.ok && Array.isArray(dataPayroll)) {
+        setPayroll(dataPayroll);
+      }
+
+      await fetchMonthlySummary(summaryMonth);
     } catch (error) {
       console.error("Error loading payments data:", error);
       setPageError("Unable to load payment data.");
+    }
+  };
+
+  // ==========================================
+  // TEACHER SALARY ACTIONS
+  // ==========================================
+  const handleAddSalary = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!salaryForm.staff_name.trim() || !salaryForm.base_salary) {
+      alert("Teacher name and base salary are required.");
+      return;
+    }
+    setSavingSalary(true);
+    try {
+      const res = await fetch("/api/admin/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: salaryForm.employee_id
+            ? Number(salaryForm.employee_id)
+            : null,
+          staff_name: salaryForm.staff_name.trim(),
+          role_title: salaryForm.role_title,
+          salary_month: salaryForm.salary_month,
+          currency: salaryForm.currency,
+          base_salary: Number(salaryForm.base_salary),
+          bonus: Number(salaryForm.bonus || 0),
+          deductions: Number(salaryForm.deductions || 0),
+          payment_date:
+            salaryForm.status === "Paid"
+              ? new Date().toISOString().slice(0, 10)
+              : null,
+          status: salaryForm.status,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(data.message || "Salary recorded!");
+        setSalaryForm({
+          ...salaryForm,
+          employee_id: "",
+          staff_name: "",
+          base_salary: "",
+          bonus: "0",
+          deductions: "0",
+        });
+        await fetchAll();
+      } else {
+        alert(data.message || "Failed to save salary.");
+      }
+    } catch {
+      alert("Server error while saving salary.");
+    } finally {
+      setSavingSalary(false);
+    }
+  };
+
+  const handleToggleSalaryStatus = async (
+    id: number,
+    newStatus: "Paid" | "Pending"
+  ) => {
+    try {
+      const res = await fetch(`/api/admin/payroll/${id}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        await fetchAll();
+      }
+    } catch {
+      alert("Failed to update salary status.");
     }
   };
 
@@ -629,8 +824,8 @@ function AdminPayments() {
               Payments &amp; Fees Management
             </h1>
             <p className="text-sm text-slate-500">
-              Manage Campus 95 invoices, student fees, receipts, and payment
-              accounts
+              Manage Campus 95 invoices, student fees, teacher salaries,
+              receipts, and payment accounts
             </p>
           </div>
         </div>
@@ -685,6 +880,28 @@ function AdminPayments() {
           }`}
         >
           Payment Verification Queue ({pendingEnrollments.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("salaries")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "salaries"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Teacher Salaries ({payroll.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("summary")}
+          className={`px-5 py-2.5 rounded-xl font-semibold transition ${
+            activeTab === "summary"
+              ? "bg-blue-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          Monthly Summary
         </button>
 
         <button
@@ -1039,6 +1256,309 @@ function AdminPayments() {
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB: TEACHER SALARIES (EXPENSES) */}
+      {activeTab === "salaries" && (
+        <div className="space-y-6">
+          {/* Add Salary Form */}
+          <form
+            onSubmit={handleAddSalary}
+            className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
+          >
+            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <Wallet size={20} className="text-blue-600" />
+              Record Teacher Salary (Expense)
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Select Teacher
+                </label>
+                <select
+                  value={salaryForm.employee_id}
+                  onChange={(e) => {
+                    const selected = teachers.find(
+                      (t) => String(t.databaseId) === e.target.value
+                    );
+                    setSalaryForm({
+                      ...salaryForm,
+                      employee_id: e.target.value,
+                      staff_name: selected ? selected.name : "",
+                    });
+                  }}
+                  className="w-full border rounded-lg p-2.5 bg-white"
+                >
+                  <option value="">-- Choose Teacher --</option>
+                  {teachers.map((t) => (
+                    <option key={t.databaseId} value={t.databaseId}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Salary Month
+                </label>
+                <input
+                  type="month"
+                  required
+                  value={salaryForm.salary_month}
+                  onChange={(e) =>
+                    setSalaryForm({ ...salaryForm, salary_month: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Currency
+                </label>
+                <select
+                  value={salaryForm.currency}
+                  onChange={(e) =>
+                    setSalaryForm({ ...salaryForm, currency: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5 bg-white"
+                >
+                  {currencies.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Base Salary
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  value={salaryForm.base_salary}
+                  onChange={(e) =>
+                    setSalaryForm({ ...salaryForm, base_salary: e.target.value })
+                  }
+                  placeholder="e.g. 40000"
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Bonus / Deductions
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Bonus"
+                    value={salaryForm.bonus}
+                    onChange={(e) =>
+                      setSalaryForm({ ...salaryForm, bonus: e.target.value })
+                    }
+                    className="w-1/2 border rounded-lg p-2.5"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Deduct"
+                    value={salaryForm.deductions}
+                    onChange={(e) =>
+                      setSalaryForm({
+                        ...salaryForm,
+                        deductions: e.target.value,
+                      })
+                    }
+                    className="w-1/2 border rounded-lg p-2.5"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Status
+                </label>
+                <select
+                  value={salaryForm.status}
+                  onChange={(e) =>
+                    setSalaryForm({
+                      ...salaryForm,
+                      status: e.target.value as "Paid" | "Pending",
+                    })
+                  }
+                  className="w-full border rounded-lg p-2.5 bg-white"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingSalary}
+              className="bg-blue-600 text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 text-sm"
+            >
+              {savingSalary ? "Saving..." : "Save Salary Record"}
+            </button>
+          </form>
+
+          {/* Salaries Table */}
+          <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div className="p-4 border-b">
+              <h4 className="font-bold text-slate-800">All Salary Records</h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="p-3.5">Teacher</th>
+                    <th className="p-3.5">Month</th>
+                    <th className="p-3.5">Net Salary</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {payroll.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-6 text-center text-slate-400">
+                        No teacher salary records yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    payroll.map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50">
+                        <td className="p-3.5 font-medium text-slate-800">
+                          {p.staff_name}
+                        </td>
+                        <td className="p-3.5 text-slate-600">
+                          {p.salary_month}
+                        </td>
+                        <td className="p-3.5 font-bold text-slate-800">
+                          {Number(p.net_salary).toFixed(2)} {p.currency}
+                        </td>
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                              p.status === "Paid"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-amber-100 text-amber-700"
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-center">
+                          {p.status === "Pending" ? (
+                            <button
+                              onClick={() =>
+                                handleToggleSalaryStatus(p.id, "Paid")
+                              }
+                              className="px-3 py-1 rounded bg-green-600 text-white text-xs font-semibold hover:bg-green-700"
+                            >
+                              Mark Paid
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">
+                              Paid {p.payment_date?.slice(0, 10) || ""}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: MONTHLY SUMMARY (REVENUE vs EXPENSES) */}
+      {activeTab === "summary" && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl p-5 shadow-sm border flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800">
+                Monthly Revenue vs Expenses Summary
+              </h3>
+              <p className="text-sm text-slate-500">
+                Student fee revenue compared against teacher salaries &amp;
+                expenses
+              </p>
+            </div>
+            <input
+              type="month"
+              value={summaryMonth}
+              onChange={(e) => setSummaryMonth(e.target.value)}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium"
+            />
+          </div>
+
+          {/* Summary Cards by Currency */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-xl p-5 shadow-sm border">
+              <div className="flex items-center gap-2 text-green-600 font-bold mb-2">
+                <TrendingUp size={20} />
+                Total Revenue (Student Payments)
+              </div>
+              {monthlySummary &&
+              Object.keys(monthlySummary.revenueByCurrency).length > 0 ? (
+                <div className="space-y-1">
+                  {Object.entries(monthlySummary.revenueByCurrency).map(
+                    ([cur, total]) => (
+                      <p
+                        key={cur}
+                        className="text-2xl font-extrabold text-slate-800"
+                      >
+                        {cur} {Number(total).toFixed(2)}
+                      </p>
+                    )
+                  )}
+                </div>
+              ) : (
+                <p className="text-slate-400 text-sm">
+                  No approved student payments for {summaryMonth}.
+                </p>
+              )}
+            </div>
+
+            <div className="bg-white rounded-xl p-5 shadow-sm border">
+              <div className="flex items-center gap-2 text-red-600 font-bold mb-2">
+                <TrendingDown size={20} />
+                Total Expenses (Teacher Salaries)
+              </div>
+              {monthlySummary &&
+              Object.keys(monthlySummary.expensesByCurrency).length > 0 ? (
+                <div className="space-y-1">
+                  {Object.entries(monthlySummary.expensesByCurrency).map(
+                    ([cur, total]) => (
+                      <p
+                        key={cur}
+                        className="text-2xl font-extrabold text-slate-800"
+                      >
+                        {cur} {Number(total).toFixed(2)}
+                      </p>
+                    )
+                  )}
+                </div>
+              ) : (
+                <p className="text-slate-400 text-sm">
+                  No paid teacher salaries for {summaryMonth}.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

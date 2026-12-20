@@ -14,6 +14,7 @@ import Reports from "./pages/Reports";
 import AdminComplaints from "./pages/AdminComplaints";
 import VerifyEmail from "./pages/VerifyEmail";
 import AdminPayments from "./pages/AdminPayments";
+import StudentPayments from "./pages/StudentPayments";
 
 // ================= AUTH PAGES =================
 
@@ -213,6 +214,11 @@ function App() {
         <Route
           path="*"
           element={<Navigate to="/login" replace />}
+        />
+
+        <Route
+          path="/student-payments"
+          element={<StudentPayments />}
         />
 
       </Routes>
