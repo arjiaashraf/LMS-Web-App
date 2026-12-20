@@ -4,7 +4,8 @@ import {
   ArrowLeft,
   CheckCircle,
   PlusCircle,
-  Eye
+  Eye,
+  CreditCard,
 } from "lucide-react";
 import { apiFetch as fetch } from "../services/api";
 
@@ -39,16 +40,6 @@ type Batch = {
   start_date: string;
 };
 
-type PaymentSetting = {
-  id: number;
-  payment_method: string;
-  account_title: string;
-  account_number: string;
-  bank_name: string | null;
-  iban: string | null;
-  instructions: string | null;
-};
-
 function StudentCourses() {
   const navigate = useNavigate();
 
@@ -56,10 +47,6 @@ function StudentCourses() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [enrolledBatches, setEnrolledBatches] = useState<any[]>([]);
   const [studentId, setStudentId] = useState<number | null>(null);
-  const [paymentSettings, setPaymentSettings] = useState<PaymentSetting[]>([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
-  const [transactionId, setTransactionId] = useState("");
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Batch Modal
@@ -68,7 +55,8 @@ function StudentCourses() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [selectedCourseDetail, setSelectedCourseDetail] = useState<Course | null>(null);
+  const [selectedCourseDetail, setSelectedCourseDetail] =
+    useState<Course | null>(null);
 
   useEffect(() => {
     const userStr = localStorage.getItem("user");
@@ -79,7 +67,11 @@ function StudentCourses() {
 
     try {
       const user = JSON.parse(userStr);
-      if (user.role !== "student" || typeof user.token !== "string" || !user.token) {
+      if (
+        user.role !== "student" ||
+        typeof user.token !== "string" ||
+        !user.token
+      ) {
         navigate("/login", { replace: true });
         return;
       }
@@ -130,11 +122,7 @@ function StudentCourses() {
 
   const handleOpenBatchModal = async (course: Course) => {
     setSelectedBatchId(null);
-    setSelectedPaymentMethod("");
-    setTransactionId("");
-    setReceiptFile(null);
     setBatches([]);
-    fetchPaymentSettings();
     setSelectedCourse(course);
     setShowBatchModal(true);
     try {
@@ -146,7 +134,8 @@ function StudentCourses() {
     }
   };
 
-  const handleEnrollSubmit = async (e: React.FormEvent) => {
+  // Register batch & auto-generate unpaid invoice (No immediate payment)
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!studentId || !selectedBatchId) {
@@ -154,98 +143,72 @@ function StudentCourses() {
       return;
     }
 
-    if (!selectedPaymentMethod || !transactionId.trim() || !receiptFile) {
-      alert("Please complete all payment details.");
-      return;
-    }
-
-    if (receiptFile.size > 5 * 1024 * 1024) {
-      alert("Receipt must be smaller than 5 MB.");
-      return;
-    }
-
-    const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
-
-    if (!allowedTypes.includes(receiptFile.type)) {
-      alert("Only JPG, PNG and PDF files are allowed.");
-      return;
-    }
-
-    const formData = new FormData();
-
-    formData.append("student_id", String(studentId));
-    formData.append("course_batch_id", String(selectedBatchId));
-    formData.append("payment_method", selectedPaymentMethod);
-    formData.append("transaction_id", transactionId.trim());
-    formData.append("receipt", receiptFile);
-
     setSubmitting(true);
 
     try {
-      const res = await fetch(
-        "/api/student/enroll-batch",
-        {
-          method: "POST",
-          body: formData
-        }
-      );
+      const res = await fetch("/api/student/register-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: studentId,
+          course_batch_id: selectedBatchId,
+        }),
+      });
 
       const data = await res.json();
 
       if (!res.ok) {
-        alert(data.message || "Payment submission failed.");
+        alert(data.message || "Registration failed.");
         return;
       }
 
-      alert(data.message || "Payment submitted successfully!");
+      alert(
+        data.message ||
+          "Registered successfully! Your invoice has been generated in My Payments."
+      );
 
       setShowBatchModal(false);
       setSelectedBatchId(null);
-      setSelectedPaymentMethod("");
-      setTransactionId("");
-      setReceiptFile(null);
-
       await fetchEnrolledBatches(studentId);
+      navigate("/student-payments");
     } catch (err) {
-      console.error("Payment submission error:", err);
+      console.error("Registration error:", err);
       alert("Unable to connect to the backend server.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const fetchPaymentSettings = async () => {
-    try {
-      const res = await fetch("/api/payment-settings");
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.message || "Failed to load payment settings");
-      }
-
-      setPaymentSettings(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error("Payment settings error:", err);
-      setPaymentSettings([]);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-slate-100 p-6">
-      <header className="flex justify-between items-center mb-6 bg-white p-5 rounded-xl shadow-sm">
+      <header className="flex flex-wrap justify-between items-center gap-4 mb-6 bg-white p-5 rounded-xl shadow-sm">
         <div className="flex items-center gap-3">
-          <Link to="/student-dashboard" className="p-2 rounded-lg hover:bg-slate-100">
+          <Link
+            to="/student-dashboard"
+            className="p-2 rounded-lg hover:bg-slate-100"
+          >
             <ArrowLeft size={20} />
           </Link>
-          <h1 className="text-2xl font-bold text-slate-800">Student Course Catalog & Batches</h1>
+          <h1 className="text-2xl font-bold text-slate-800">
+            Student Course Catalog &amp; Batches
+          </h1>
         </div>
+
+        <Link
+          to="/student-payments"
+          className="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg font-semibold hover:bg-blue-700 text-sm"
+        >
+          <CreditCard size={16} /> My Payments &amp; Invoices
+        </Link>
       </header>
 
       <div className="flex gap-4 mb-6">
         <button
           onClick={() => setActiveTab("browse")}
           className={`px-5 py-2.5 rounded-xl font-semibold transition ${
-            activeTab === "browse" ? "bg-blue-600 text-white" : "bg-white border"
+            activeTab === "browse"
+              ? "bg-blue-600 text-white"
+              : "bg-white border"
           }`}
         >
           Browse Courses
@@ -253,7 +216,9 @@ function StudentCourses() {
         <button
           onClick={() => setActiveTab("enrolled")}
           className={`px-5 py-2.5 rounded-xl font-semibold transition ${
-            activeTab === "enrolled" ? "bg-blue-600 text-white" : "bg-white border"
+            activeTab === "enrolled"
+              ? "bg-blue-600 text-white"
+              : "bg-white border"
           }`}
         >
           My Enrolled Batches ({enrolledBatches.length})
@@ -286,8 +251,12 @@ function StudentCourses() {
                   <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded font-semibold">
                     {c.category}
                   </span>
-                  <h3 className="text-lg font-bold text-slate-800 mt-2">{c.title}</h3>
-                  <p className="text-sm text-slate-500 mt-2 line-clamp-2">{c.description}</p>
+                  <h3 className="text-lg font-bold text-slate-800 mt-2">
+                    {c.title}
+                  </h3>
+                  <p className="text-sm text-slate-500 mt-2 line-clamp-2">
+                    {c.description}
+                  </p>
                   <p className="text-green-600 font-bold mt-4">Fee: ${c.fee}</p>
                 </div>
               </div>
@@ -319,25 +288,20 @@ function StudentCourses() {
                     );
                   }
 
-                  if (enrollment?.status === "Pending Payment Verification") {
+                  if (
+                    enrollment?.status === "Pending Payment" ||
+                    enrollment?.status === "Pending Payment Verification"
+                  ) {
                     return (
-                      <button
-                        disabled
-                        className="w-full bg-amber-100 text-amber-700 py-2.5 rounded-lg font-semibold"
+                      <Link
+                        to="/student-payments"
+                        className="w-full bg-amber-100 text-amber-800 py-2.5 rounded-lg font-semibold flex items-center justify-center gap-2 hover:bg-amber-200"
                       >
-                        Payment Pending
-                      </button>
-                    );
-                  }
-
-                  if (enrollment?.status === "Rejected") {
-                    return (
-                      <button
-                        disabled
-                        className="w-full bg-red-100 text-red-700 py-2.5 rounded-lg font-semibold"
-                      >
-                        Payment Rejected
-                      </button>
+                        <CreditCard size={18} />{" "}
+                        {enrollment.status === "Pending Payment"
+                          ? "Invoice Ready — Pay Now"
+                          : "Payment Under Review"}
+                      </Link>
                     );
                   }
 
@@ -346,7 +310,7 @@ function StudentCourses() {
                       onClick={() => handleOpenBatchModal(c)}
                       className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 flex items-center justify-center gap-2"
                     >
-                      <PlusCircle size={18} /> View Batches & Enroll
+                      <PlusCircle size={18} /> Register &amp; Get Invoice
                     </button>
                   );
                 })()}
@@ -364,14 +328,18 @@ function StudentCourses() {
             enrolledBatches.map((eb) => (
               <div
                 key={eb.id}
-                className="bg-white p-5 rounded-xl shadow-sm border flex justify-between items-center"
+                className="bg-white p-5 rounded-xl shadow-sm border flex flex-wrap gap-3 justify-between items-center"
               >
                 <div>
-                  <h3 className="text-lg font-bold text-slate-800">{eb.course_title}</h3>
+                  <h3 className="text-lg font-bold text-slate-800">
+                    {eb.course_title}
+                  </h3>
                   <p className="text-xs text-slate-500 mt-1">
                     Instructor:{" "}
-                    <span className="font-semibold text-purple-600">{eb.instructor_name}</span> |
-                    Timing: {eb.timing_days} ({eb.start_time} - {eb.end_time})
+                    <span className="font-semibold text-purple-600">
+                      {eb.instructor_name}
+                    </span>{" "}
+                    | Timing: {eb.timing_days} ({eb.start_time} - {eb.end_time})
                   </p>
                   <span
                     className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${
@@ -383,10 +351,18 @@ function StudentCourses() {
                     Enrollment Status: {eb.status}
                   </span>
                 </div>
-                {eb.status === "Active" && (
+
+                {eb.status === "Active" ? (
                   <span className="text-green-600 font-bold text-sm flex items-center gap-1">
                     <CheckCircle size={16} /> Access Unlocked
                   </span>
+                ) : (
+                  <Link
+                    to="/student-payments"
+                    className="inline-flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-blue-700"
+                  >
+                    <CreditCard size={14} /> Go to My Payments
+                  </Link>
                 )}
               </div>
             ))
@@ -394,27 +370,33 @@ function StudentCourses() {
         </div>
       )}
 
-      {/* BATCH SELECTION & PAYMENT MODAL */}
+      {/* BATCH SELECTION & REGISTRATION MODAL */}
       {showBatchModal && selectedCourse && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg max-h-[85vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-slate-800 mb-2">
-              Select Batch for: {selectedCourse.title}
+              Register for: {selectedCourse.title}
             </h3>
             <p className="text-xs text-slate-500 mb-4">
-              Choose your preferred instructor and timing slot, then follow the payment instructions.
+              Select your preferred instructor and timing slot. An invoice will
+              be automatically generated in <strong>My Payments</strong> where
+              you can pay and upload your receipt.
             </p>
 
-            <form onSubmit={handleEnrollSubmit} className="space-y-4">
+            <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div className="space-y-3">
                 {batches.length === 0 && (
-                  <p className="text-sm text-slate-500">No batches available for this course.</p>
+                  <p className="text-sm text-slate-500">
+                    No batches available for this course.
+                  </p>
                 )}
                 {batches.map((b) => (
                   <label
                     key={b.id}
                     className={`block border p-4 rounded-xl cursor-pointer transition ${
-                      selectedBatchId === b.id ? "border-blue-600 bg-blue-50/50" : "hover:bg-slate-50"
+                      selectedBatchId === b.id
+                        ? "border-blue-600 bg-blue-50/50"
+                        : "hover:bg-slate-50"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -442,110 +424,26 @@ function StudentCourses() {
                         </p>
                       </div>
                       <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
-                        Seats Left: {Math.max(0, b.capacity - b.current_enrolled)}
+                        Seats Left:{" "}
+                        {Math.max(0, b.capacity - b.current_enrolled)}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-2 ml-5">
-                      📅 {b.timing_days} | ⏰ {b.start_time} - {b.end_time} | Start:{" "}
-                      {new Date(b.start_date).toLocaleDateString()}
+                      📅 {b.timing_days} | ⏰ {b.start_time} - {b.end_time} |
+                      Start: {new Date(b.start_date).toLocaleDateString()}
                     </p>
                   </label>
                 ))}
               </div>
 
-              {/* COURSE FEE */}
+              {/* COURSE FEE SUMMARY */}
               <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl">
-                <p className="text-sm text-slate-600">Course Fee</p>
+                <p className="text-sm text-slate-600">
+                  Invoice Amount (Due in 7 days)
+                </p>
                 <p className="text-2xl font-bold text-blue-700">
                   ${Number(selectedCourse.fee || 0).toFixed(2)}
                 </p>
-              </div>
-
-              {/* PAYMENT METHOD */}
-              <div>
-                <label className="block text-sm font-semibold mb-2">Select Payment Method</label>
-                <select
-                  value={selectedPaymentMethod}
-                  onChange={(e) => setSelectedPaymentMethod(e.target.value)}
-                  className="w-full border p-3 rounded-lg"
-                  required
-                >
-                  <option value="">Choose Payment Method</option>
-                  {paymentSettings.map((p) => (
-                    <option key={p.id} value={p.payment_method}>
-                      {p.payment_method}
-                    </option>
-                  ))}
-                </select>
-                {paymentSettings.length === 0 && (
-                  <p className="text-red-600 text-xs mt-2">
-                    No payment accounts configured. Please contact Admin.
-                  </p>
-                )}
-              </div>
-
-              {/* PAYMENT ACCOUNT DETAILS */}
-              {paymentSettings
-                .filter((p) => p.payment_method === selectedPaymentMethod)
-                .map((p) => (
-                  <div key={p.id} className="bg-slate-50 border p-4 rounded-xl space-y-2">
-                    <h4 className="font-bold text-blue-700">
-                      {p.payment_method} Payment Instructions
-                    </h4>
-                    {p.bank_name && (
-                      <p>
-                        <strong>Bank:</strong> {p.bank_name}
-                      </p>
-                    )}
-                    <p>
-                      <strong>Account Title:</strong> {p.account_title}
-                    </p>
-                    <p>
-                      <strong>Account Number:</strong> {p.account_number}
-                    </p>
-                    {p.iban && (
-                      <p>
-                        <strong>IBAN:</strong> {p.iban}
-                      </p>
-                    )}
-                    {p.instructions && <p className="text-sm text-slate-600">{p.instructions}</p>}
-                    <p className="text-xs text-amber-700">
-                      Transfer the course fee to this account, then submit your transaction ID and
-                      receipt.
-                    </p>
-                  </div>
-                ))}
-
-              {/* TRANSACTION ID */}
-              <div>
-                <label className="block text-sm font-semibold mb-2">
-                  Transaction ID / Reference Number
-                </label>
-                <input
-                  type="text"
-                  value={transactionId}
-                  onChange={(e) => setTransactionId(e.target.value)}
-                  placeholder="Enter transaction reference"
-                  className="w-full border p-3 rounded-lg"
-                  required
-                />
-              </div>
-
-              {/* RECEIPT UPLOAD */}
-              <div>
-                <label className="block text-sm font-semibold mb-2">
-                  Upload Payment Receipt
-                </label>
-                <input
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.pdf"
-                  onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
-                  className="w-full border p-3 rounded-lg"
-                  required
-                />
-                {receiptFile && (
-                  <p className="text-green-600 text-xs mt-2">Selected: {receiptFile.name}</p>
-                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-4">
@@ -558,10 +456,12 @@ function StudentCourses() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
+                  disabled={submitting || batches.length === 0}
+                  className="px-5 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {submitting ? "Submitting..." : "Submit Enrollment & Payment"}
+                  {submitting
+                    ? "Registering..."
+                    : "Register & Generate Invoice"}
                 </button>
               </div>
             </form>
@@ -574,7 +474,9 @@ function StudentCourses() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl max-w-xl w-full p-6 shadow-lg max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4 border-b pb-3">
-              <h3 className="text-lg font-bold text-slate-800">Course Details</h3>
+              <h3 className="text-lg font-bold text-slate-800">
+                Course Details
+              </h3>
 
               <button
                 onClick={() => setShowDetailModal(false)}
@@ -585,7 +487,6 @@ function StudentCourses() {
             </div>
 
             <div className="space-y-4">
-              {/* COURSE IMAGE */}
               <div className="h-40 bg-slate-200 rounded-lg overflow-hidden">
                 {selectedCourseDetail.thumbnail ? (
                   <img
@@ -600,7 +501,6 @@ function StudentCourses() {
                 )}
               </div>
 
-              {/* COURSE TITLE */}
               <div>
                 <h2 className="text-xl font-bold text-slate-800">
                   {selectedCourseDetail.title}
@@ -613,7 +513,6 @@ function StudentCourses() {
                 </p>
               </div>
 
-              {/* COURSE INFORMATION */}
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-lg text-sm">
                 <p>
                   <strong>Fee:</strong>{" "}
@@ -623,7 +522,8 @@ function StudentCourses() {
                 </p>
 
                 <p>
-                  <strong>Duration:</strong> {selectedCourseDetail.duration || "4 Weeks"}
+                  <strong>Duration:</strong>{" "}
+                  {selectedCourseDetail.duration || "4 Weeks"}
                 </p>
 
                 <p>
@@ -631,31 +531,29 @@ function StudentCourses() {
                 </p>
 
                 <p>
-                  <strong>Schedule:</strong> {selectedCourseDetail.schedule || "Flexible"}
+                  <strong>Schedule:</strong>{" "}
+                  {selectedCourseDetail.schedule || "Flexible"}
                 </p>
               </div>
 
-              {/* DESCRIPTION */}
               <div>
-                <h4 className="font-semibold text-slate-700 text-sm mb-1">Description</h4>
-
+                <h4 className="font-semibold text-slate-700 text-sm mb-1">
+                  Description
+                </h4>
                 <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg whitespace-pre-line">
                   {selectedCourseDetail.description}
                 </p>
               </div>
 
-              {/* LEARNING OBJECTIVES */}
               <div>
                 <h4 className="font-semibold text-slate-700 text-sm mb-1">
                   Learning Objectives
                 </h4>
-
                 <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-lg whitespace-pre-line">
                   {selectedCourseDetail.learning_objectives || "Not specified."}
                 </p>
               </div>
 
-              {/* BUTTONS */}
               <div className="flex justify-end gap-3 pt-3 border-t">
                 <button
                   onClick={() => setShowDetailModal(false)}
@@ -672,7 +570,7 @@ function StudentCourses() {
                   }}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
                 >
-                  View Batches & Enroll
+                  Register &amp; Get Invoice
                 </button>
               </div>
             </div>

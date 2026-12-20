@@ -11382,6 +11382,133 @@ app.put('/api/admin/payroll/:id/status', async (req, res) => {
     res.status(500).json({ message: 'Failed to update salary status.' });
   }
 });
+
+// =========================================================
+// COURSE REGISTRATION -> AUTO INVOICE -> UPLOAD RECEIPT FLOW
+// =========================================================
+
+// 1. STUDENT — Course Register karein (Without immediate payment) + Auto Invoice Generate
+app.post('/api/student/register-batch', async (req, res) => {
+  try {
+    const { student_id, course_batch_id } = req.body;
+    const studentId = Number(student_id);
+    const batchId = Number(course_batch_id);
+
+    if (!studentId || !batchId) {
+      return res.status(400).json({ message: 'Student ID and batch ID are required.' });
+    }
+
+    // Batch aur course ki details nikalen
+    const batches = await authQuery(
+      `SELECT cb.id, cb.course_id, c.title AS course_title, c.fee AS course_fee
+       FROM course_batches cb
+       JOIN courses c ON c.id = cb.course_id
+       WHERE cb.id = ?`,
+      [batchId]
+    );
+    if (!batches.length) {
+      return res.status(404).json({ message: 'Selected batch not found.' });
+    }
+    const batch = batches[0];
+
+    // Check karein ke pehle se enrolled to nahi hai
+    const existing = await authQuery(
+      `SELECT id, status FROM course_enrollments WHERE student_id = ? AND course_batch_id = ?`,
+      [studentId, batchId]
+    );
+    if (existing.length > 0 && existing[0].status !== 'Rejected') {
+      return res.status(400).json({
+        message: 'You have already registered for this batch. Please check My Payments.',
+      });
+    }
+
+    // 1. Enrollment save karein status = 'Pending Payment'
+    let enrollmentId;
+    if (existing.length > 0) {
+      await authQuery(
+        `UPDATE course_enrollments SET status = 'Pending Payment' WHERE id = ?`,
+        [existing[0].id]
+      );
+      enrollmentId = existing[0].id;
+    } else {
+      const enrResult = await authQuery(
+        `INSERT INTO course_enrollments (student_id, course_batch_id, status)
+         VALUES (?, ?, 'Pending Payment')`,
+        [studentId, batchId]
+      );
+      enrollmentId = enrResult.insertId;
+    }
+
+    // 2. Auto-generate Unpaid Invoice (Due date = +7 days)
+    const fee = Number(batch.course_fee || 0);
+    const invoiceNumber = `INV-${Date.now().toString().slice(-6)}-${studentId}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const dueDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const invResult = await authQuery(
+      `INSERT INTO invoices
+        (invoice_number, student_id, course_title, currency, course_fee, previous_balance, discount, total_due, invoice_date, due_date, status)
+       VALUES (?, ?, ?, 'USD', ?, 0, 0, ?, ?, ?, 'Unpaid')`,
+      [invoiceNumber, studentId, batch.course_title, fee, fee, today, dueDate]
+    );
+
+    // invoice_items table mein entry (agar mojood hai)
+    try {
+      await authQuery(
+        `INSERT INTO invoice_items (invoice_id, course_title, amount) VALUES (?, ?, ?)`,
+        [invResult.insertId, batch.course_title, fee]
+      );
+    } catch {
+      // Ignore if invoice_items table doesn't exist
+    }
+
+    res.status(201).json({
+      message: `Registered for ${batch.course_title}! Invoice ${invoiceNumber} has been generated. Please upload your payment receipt in My Payments.`,
+      enrollment_id: enrollmentId,
+      invoice_id: invResult.insertId,
+      invoice_number: invoiceNumber,
+    });
+  } catch (err) {
+    console.error('Register batch error:', err);
+    res.status(500).json({ message: err.sqlMessage || 'Failed to register for batch.' });
+  }
+});
+
+// 2. STUDENT — Specific Invoice ke against Payment Receipt Upload karein
+app.post('/api/student/invoices/:invoiceId/pay', upload.single('receipt'), async (req, res) => {
+  try {
+    const invoiceId = Number(req.params.invoiceId);
+    const { payment_method, transaction_id } = req.body;
+
+    if (!invoiceId || !payment_method || !transaction_id || !req.file) {
+      return res.status(400).json({
+        message: 'Payment method, transaction ID, and receipt file are required.',
+      });
+    }
+
+    const base64Proof = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+
+    await authQuery(
+      `UPDATE invoices
+       SET status = 'Pending Verification',
+           payment_method = ?,
+           transaction_id = ?,
+           payment_proof = ?,
+           rejection_reason = NULL
+       WHERE id = ?`,
+      [payment_method, String(transaction_id).trim(), base64Proof, invoiceId]
+    );
+
+    res.json({
+      message: 'Payment receipt submitted successfully! Waiting for admin verification.',
+    });
+  } catch (err) {
+    console.error('Invoice payment upload error:', err);
+    res.status(500).json({ message: err.sqlMessage || 'Failed to upload payment receipt.' });
+  }
+});
 // START SERVER
 const PORT = process.env.PORT || 5000;
 
