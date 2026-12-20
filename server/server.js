@@ -11155,19 +11155,65 @@ app.put('/api/admin/finance-settings', async (req, res) => {
 });
 
 // ===== 6. STAFF PAYROLL =====
+// GET — All Staff Payroll Records
 app.get('/api/admin/payroll', async (req, res) => {
-  const rows = await authQuery('SELECT * FROM staff_payroll ORDER BY salary_month DESC, id DESC');
-  res.json(rows);
+  try {
+    const rows = await authQuery(
+      `SELECT * FROM staff_payroll ORDER BY salary_month DESC, id DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('Get payroll error:', err);
+    res.status(500).json({ message: err.sqlMessage || err.message || 'Failed to load payroll records.' });
+  }
 });
+
+// POST — Record Teacher Salary (without inserting into generated net_salary column)
 app.post('/api/admin/payroll', async (req, res) => {
-  const { employee_id, staff_name, role_title, salary_month, currency = 'PKR', base_salary, bonus = 0, deductions = 0, payment_date, status = 'Pending' } = req.body;
-  const net = Number(base_salary || 0) + Number(bonus || 0) - Number(deductions || 0);
-  await authQuery(
-    `INSERT INTO staff_payroll (employee_id, staff_name, role_title, salary_month, currency, base_salary, bonus, deductions, net_salary, payment_date, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [employee_id, staff_name, role_title || '', salary_month, currency, base_salary, bonus, deductions, net, payment_date || null, status]
-  );
-  res.status(201).json({ message: 'Payroll record saved.' });
+  try {
+    const {
+      employee_id = null,
+      staff_name,
+      role_title = 'Instructor',
+      salary_month,
+      currency = 'PKR',
+      base_salary,
+      bonus = 0,
+      deductions = 0,
+      payment_date = null,
+      status = 'Pending',
+    } = req.body;
+
+    if (!staff_name || !salary_month || base_salary === undefined || base_salary === '') {
+      return res.status(400).json({ message: 'Staff name, salary month, and base salary are required.' });
+    }
+
+    const result = await authQuery(
+      `INSERT INTO staff_payroll
+        (employee_id, staff_name, role_title, salary_month, currency, base_salary, bonus, deductions, payment_date, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        employee_id ? Number(employee_id) : null,
+        String(staff_name).trim(),
+        String(role_title || 'Instructor'),
+        String(salary_month),
+        String(currency || 'PKR'),
+        Number(base_salary),
+        Number(bonus || 0),
+        Number(deductions || 0),
+        status === 'Paid' ? (payment_date || new Date().toISOString().slice(0, 10)) : null,
+        ['Paid', 'Pending'].includes(status) ? status : 'Pending',
+      ]
+    );
+
+    res.status(201).json({
+      message: 'Salary record saved successfully!',
+      id: result.insertId,
+    });
+  } catch (err) {
+    console.error('Create payroll error:', err);
+    res.status(500).json({ message: err.sqlMessage || err.message || 'Failed to save salary record.' });
+  }
 });
 
 // ===== 7. EXPENSES =====
