@@ -11118,6 +11118,12 @@ app.put('/api/admin/invoices/:id/verify', async (req, res) => {
       return res.status(409).json({ message: 'This invoice is already verified and Paid.' });
     }
 
+    // Get student name & email once for both Paid and Rejected emails
+    const studentRows = await authQuery(
+      `SELECT name, email FROM users WHERE id = ? LIMIT 1`,
+      [inv.student_id]
+    );
+
     if (status === 'Paid') {
       const receiptNo = generateReceiptNumber(inv.id);
       await authQuery(
@@ -11139,6 +11145,22 @@ app.put('/api/admin/invoices/:id/verify', async (req, res) => {
         `INSERT INTO finance_audit_logs (student_id, invoice_id, actor_id, action, reason) VALUES (?, ?, ?, 'PAYMENT_APPROVED', ?)`,
         [inv.student_id, inv.id, adminId, `Receipt ${receiptNo} generated; LMS unlocked`]
       );
+
+      // Send Payment Approved Email
+      if (studentRows.length) {
+        sendInvoiceEmail({
+          to: studentRows[0].email,
+          studentName: studentRows[0].name,
+          invoiceNumber: inv.invoice_number,
+          courseTitle: inv.course_title,
+          totalDue: inv.total_due,
+          currency: inv.currency,
+          dueDate: inv.due_date,
+          status: 'Paid',
+          receiptNumber: receiptNo,
+        }).catch((e) => console.error('Paid invoice email error:', e.message));
+      }
+
       return res.json({ message: 'Payment verified, receipt generated, and LMS access restored!', receipt_number: receiptNo });
     } else {
       await authQuery(
@@ -11149,6 +11171,22 @@ app.put('/api/admin/invoices/:id/verify', async (req, res) => {
         `INSERT INTO finance_audit_logs (student_id, invoice_id, actor_id, action, reason) VALUES (?, ?, ?, 'PAYMENT_REJECTED', ?)`,
         [inv.student_id, inv.id, adminId, rejection_reason]
       );
+
+      // Send Payment Rejected Email
+      if (studentRows.length) {
+        sendInvoiceEmail({
+          to: studentRows[0].email,
+          studentName: studentRows[0].name,
+          invoiceNumber: inv.invoice_number,
+          courseTitle: inv.course_title,
+          totalDue: inv.total_due,
+          currency: inv.currency,
+          dueDate: inv.due_date,
+          status: 'Rejected',
+          rejectionReason: rejection_reason,
+        }).catch((e) => console.error('Rejected invoice email error:', e.message));
+      }
+
       return res.json({ message: 'Payment rejected.' });
     }
   } catch (err) {
@@ -11535,7 +11573,22 @@ app.post('/api/student/register-batch', async (req, res) => {
     } catch {
       // Ignore if invoice_items table doesn't exist
     }
-
+    const studentRows = await authQuery(
+      `SELECT name, email FROM users WHERE id = ? LIMIT 1`,
+      [studentId]
+    );
+    if (studentRows.length) {
+      sendInvoiceEmail({
+        to: studentRows[0].email,
+        studentName: studentRows[0].name,
+        invoiceNumber,
+        courseTitle: batch.course_title,
+        totalDue: fee,
+        currency: "USD",
+        dueDate,
+        status: "Unpaid",
+      }).catch((e) => console.error("Registration invoice email error:", e.message));
+    }
     res.status(201).json({
       message: `Registered for ${batch.course_title}! Invoice ${invoiceNumber} has been generated. Please upload your payment receipt in My Payments.`,
       enrollment_id: enrollmentId,
@@ -11608,6 +11661,148 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
     res.status(500).json({ message: err.sqlMessage || 'Failed to upload payment receipt.' });
   }
 });
+
+const cron = require("node-cron");
+
+// ===== AUTOMATED INVOICE EMAIL HELPER (Reuses existing mailTransport) =====
+async function sendInvoiceEmail({
+  to,
+  studentName,
+  invoiceNumber,
+  courseTitle,
+  totalDue,
+  currency = "USD",
+  dueDate,
+  status = "Unpaid",
+  receiptNumber = null,
+  rejectionReason = null,
+}) {
+  if (!to || !process.env.SMTP_USER) return;
+
+  const fromAddress = process.env.EMAIL_FROM || process.env.SMTP_USER;
+  let subject = `Invoice ${invoiceNumber} - Campus 95`;
+  let html = "";
+
+  if (status === "Paid") {
+    subject = `Payment Approved - Receipt ${receiptNumber || invoiceNumber} | Campus 95`;
+    html = `
+      <h3>Assalam-o-Alaikum ${studentName || "Student"},</h3>
+      <p>Your payment has been <b>verified and approved</b>.</p>
+      <ul>
+        <li><b>Invoice #:</b> ${invoiceNumber}</li>
+        ${receiptNumber ? `<li><b>Receipt #:</b> ${receiptNumber}</li>` : ""}
+        <li><b>Course(s):</b> ${courseTitle}</li>
+        <li><b>Amount Paid:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
+      </ul>
+      <p>Your LMS access is active. JazakAllah!</p>
+    `;
+  } else if (status === "Rejected") {
+    subject = `Payment Rejected - Invoice ${invoiceNumber} | Campus 95`;
+    html = `
+      <h3>Assalam-o-Alaikum ${studentName || "Student"},</h3>
+      <p>Your payment proof for the following invoice could not be verified:</p>
+      <ul>
+        <li><b>Invoice #:</b> ${invoiceNumber}</li>
+        <li><b>Course(s):</b> ${courseTitle}</li>
+        <li><b>Amount Due:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
+        ${rejectionReason ? `<li><b>Reason:</b> ${rejectionReason}</li>` : ""}
+      </ul>
+      <p>Please log in to your student portal and re-upload a valid payment receipt.</p>
+    `;
+  } else {
+    subject = `New Invoice ${invoiceNumber} - Campus 95`;
+    html = `
+      <h3>Assalam-o-Alaikum ${studentName || "Student"},</h3>
+      <p>Your new invoice has been generated:</p>
+      <ul>
+        <li><b>Invoice #:</b> ${invoiceNumber}</li>
+        <li><b>Course(s):</b> ${courseTitle}</li>
+        <li><b>Total Due:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
+        <li><b>Due Date:</b> ${dueDate}</li>
+      </ul>
+      <p>Please log in to your student portal to upload your payment proof.</p>
+    `;
+  }
+
+  await mailTransport.sendMail({
+    from: `"Campus 95" <${fromAddress}>`,
+    to,
+    subject,
+    html,
+  });
+}
+
+// ===== MONTHLY AUTO-INVOICE GENERATOR (1st of every month at 9:00 AM) =====
+if (!process.env.VERCEL) {
+  cron.schedule("0 9 1 * *", async () => {
+    console.log("Running monthly auto-invoice generator...");
+    try {
+      const students = await authQuery(`
+        SELECT id, name, email, course_class, fee
+        FROM users
+        WHERE role = 'student'
+          AND status = 'approved'
+          AND account_status = 'Active'
+          AND is_deleted = 0
+      `);
+
+      const today = new Date().toISOString().slice(0, 10);
+      const currentMonth = today.slice(0, 7);
+      const dueDateObj = new Date();
+      dueDateObj.setDate(dueDateObj.getDate() + 10);
+      const dueDateStr = dueDateObj.toISOString().slice(0, 10);
+
+      for (const s of students) {
+        const courseTitle = s.course_class || "Monthly Tuition";
+        const amount = Number(String(s.fee || "0").replace(/[^0-9.]/g, ""));
+        if (amount <= 0) continue;
+
+        // Prevent duplicate monthly invoice in the same month
+        const existing = await authQuery(
+          `SELECT id FROM invoices
+           WHERE student_id = ?
+             AND billing_type = 'monthly'
+             AND DATE_FORMAT(COALESCE(invoice_date, created_at), '%Y-%m') = ?
+           LIMIT 1`,
+          [s.id, currentMonth]
+        );
+        if (existing.length > 0) continue;
+
+        const tempNo = `INV-TMP-${Date.now()}-${s.id}`;
+        const result = await authQuery(
+          `INSERT INTO invoices
+            (invoice_number, student_id, course_title, billing_type, currency, course_fee, previous_balance, discount, total_due, invoice_date, due_date, due_time, status)
+           VALUES (?, ?, ?, 'monthly', 'USD', ?, 0, 0, ?, ?, ?, '23:59:59', 'Unpaid')`,
+          [tempNo, s.id, courseTitle, amount, amount, today, dueDateStr]
+        );
+
+        const invoiceNumber = generateInvoiceNumber(result.insertId);
+        await authQuery(
+          `UPDATE invoices SET invoice_number = ? WHERE id = ?`,
+          [invoiceNumber, result.insertId]
+        );
+
+        try {
+          await sendInvoiceEmail({
+            to: s.email,
+            studentName: s.name,
+            invoiceNumber,
+            courseTitle,
+            totalDue: amount,
+            currency: "USD",
+            dueDate: dueDateStr,
+            status: "Unpaid",
+          });
+          console.log(`Auto-invoice ${invoiceNumber} created & emailed to ${s.email}`);
+        } catch (mailErr) {
+          console.error(`Failed to email invoice ${invoiceNumber} to ${s.email}:`, mailErr.message);
+        }
+      }
+    } catch (err) {
+      console.error("Auto-invoice cron error:", err);
+    }
+  });
+}
 // START SERVER
 const PORT = process.env.PORT || 5000;
 
