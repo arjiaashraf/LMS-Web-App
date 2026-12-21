@@ -329,8 +329,8 @@ function Login() {
       }
       subtitle={
         resetMode
-          ? "Apne registered email par code mangwayein aur naya password set karein."
-          : "Courses, fee invoices, payment proof aur classes—sab ek jagah."
+          ? "Request a verification code by email and set a new password."
+          : "Courses, fee invoices, payment proofs, and live classes all in one place."
       }
     >
       {!resetMode ? (

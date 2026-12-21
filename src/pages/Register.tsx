@@ -178,7 +178,7 @@ function Register() {
     <AuthFrame
       badge="New Account"
       headline="Join Campus 95 LMS."
-      subtitle="Student ya instructor account banayein aur verification ke baad portal access karein."
+      subtitle="Create a student or instructor account and access the portal after email verification."
     >
       <h1 className="text-2xl font-extrabold text-[#002855]">
         Create Account
