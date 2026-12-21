@@ -1,0 +1,94 @@
+:root {
+  --c95-navy: #002855;
+  --c95-navy-deep: #001733;
+  --c95-navy-hover: #003875;
+  --c95-orange: #f97316;
+  --c95-orange-hover: #ea580c;
+  --c95-surface: #ffffff;
+  --c95-bg: #f8fafc;
+  --c95-border: #e2e8f0;
+}
+
+@keyframes c95OrbA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(30px, -24px, 0) scale(1.08); }
+}
+
+@keyframes c95OrbB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-34px, 24px, 0) scale(1.07); }
+}
+
+@keyframes c95FadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.c95-page-bg {
+  background-color: var(--c95-bg);
+  color: #0f172a;
+}
+
+.c95-hero-shell {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--c95-navy-deep);
+  color: #ffffff;
+}
+
+.c95-orb-a {
+  animation: c95OrbA 11s ease-in-out infinite;
+  background: radial-gradient(circle, #1d4ed8 0%, #002855 70%);
+}
+
+.c95-orb-b {
+  animation: c95OrbB 9.5s ease-in-out infinite;
+  background: radial-gradient(circle, #f97316 0%, #c2410c 70%);
+}
+
+.c95-grid-overlay {
+  opacity: 0.09;
+  background-image:
+    linear-gradient(to right, #ffffff 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.c95-anim-in {
+  animation: c95FadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.c95-card {
+  background: var(--c95-surface);
+  border: 1px solid var(--c95-border);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(0, 40, 85, 0.06);
+}
+
+.c95-btn-primary {
+  background-color: var(--c95-navy);
+  color: #ffffff;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.c95-btn-primary:hover {
+  background-color: var(--c95-navy-hover);
+}
+
+.c95-btn-accent {
+  background-color: var(--c95-orange);
+  color: #ffffff;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.c95-btn-accent:hover {
+  background-color: var(--c95-orange-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c95-orb-a,
+  .c95-orb-b,
+  .c95-anim-in {
+    animation: none;
+  }
+}
