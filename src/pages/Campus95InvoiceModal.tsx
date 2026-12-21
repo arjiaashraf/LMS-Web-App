@@ -1,4 +1,5 @@
-import { X, Printer } from "lucide-react";
+import { useRef } from "react";
+import { X, Printer, Download } from "lucide-react";
 
 export type InvoiceItem = {
   id?: number;
@@ -32,11 +33,35 @@ export type InvoiceRecord = {
 type Props = {
   invoice: InvoiceRecord;
   onClose: () => void;
+  logoSrc?: string; // e.g. "/campus95-logo.png"
 };
 
-export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
+const formatDate = (value?: string) => {
+  if (!value) return "-";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value.slice(0, 10);
+  return parsed.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const formatMoney = (amount: number, currency: string) => {
+  const symbol = currency === "USD" || currency === "GBP" ? (currency === "GBP" ? "£" : "$") : `${currency} `;
+  return `${symbol}${amount.toFixed(2)}`;
+};
+
+export default function Campus95InvoiceModal({
+  invoice,
+  onClose,
+  logoSrc = "/campus95-logo.png",
+}: Props) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+
   const prevBalNum = Number(invoice.previous_balance || 0);
   const discountNum = Number(invoice.discount || 0);
+
   const items: InvoiceItem[] =
     Array.isArray(invoice.items) && invoice.items.length > 0
       ? invoice.items
@@ -61,26 +86,62 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
     window.print();
   };
 
+  const handleDownloadPdf = async () => {
+    // Agar html2pdf.js installed ho to direct PDF download, warna print dialog
+    const el = sheetRef.current;
+    if (!el) return window.print();
+    try {
+      const html2pdf = (await import("html2pdf.js")).default;
+      await html2pdf()
+        .set({
+          margin: 8,
+          filename: `${invoice.invoice_number}.pdf`,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        })
+        .from(el)
+        .save();
+    } catch {
+      window.print();
+    }
+  };
+
+  const statusUpper = String(invoice.status || "UNPAID").toUpperCase();
+  const badgeClass =
+    invoice.status === "Paid"
+      ? "bg-emerald-600 text-white"
+      : invoice.status === "Rejected" || invoice.status === "Overdue"
+      ? "bg-red-600 text-white"
+      : "bg-[#f97316] text-white";
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-slate-200">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-[#002855] text-white border-b-2 border-[#f97316] print:hidden">
-          <h2 className="text-lg font-bold">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-slate-200 print:max-h-none print:shadow-none print:border-0">
+        {/* Top Modal Bar */}
+        <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-slate-200 print:hidden">
+          <p className="text-sm font-semibold text-slate-700">
             Invoice Preview — {invoice.invoice_number}
-          </h2>
+          </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f97316] hover:bg-orange-600 text-white text-xs font-semibold"
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
             >
-              <Printer size={14} /> Print / PDF
+              <Download size={14} /> Download PDF
+            </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#475569] hover:bg-slate-700 text-white text-xs font-semibold"
+            >
+              <Printer size={14} /> Print
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded hover:bg-white/10"
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-600"
               aria-label="Close"
             >
               <X size={18} />
@@ -88,120 +149,130 @@ export default function Campus95InvoiceModal({ invoice, onClose }: Props) {
           </div>
         </div>
 
-        {/* Printable Body */}
-        <div className="p-6 space-y-5 text-sm text-slate-800">
-          <div className="flex flex-wrap justify-between gap-4 border-b pb-4">
-            <div>
-              <h3 className="text-xl font-extrabold text-[#002855]">
-                Campus 95
-              </h3>
-              <p className="text-xs text-slate-500">
-                Official Student Fee Invoice
-              </p>
+        {/* Printable Invoice Sheet */}
+        <div ref={sheetRef} className="p-7 sm:p-9 bg-white text-slate-800 space-y-6">
+          {/* Brand + Title */}
+          <div className="flex items-center justify-between gap-4 pb-4 border-b-2 border-[#f97316]">
+            <div className="flex items-center gap-3">
+              <img
+                src={logoSrc}
+                alt="Campus 95"
+                className="h-14 w-auto object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <div>
+                <div className="text-xl font-black tracking-tight text-[#002855]">
+                  CAMPUS 95
+                </div>
+                <div className="text-[11px] font-semibold text-[#f97316]">
+                  Success Ahead
+                </div>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="font-bold text-[#002855]">
-                {invoice.invoice_number}
-              </p>
-              <p className="text-xs text-slate-500">
-                Status:{" "}
-                <span
-                  className={`font-semibold ${
-                    invoice.status === "Paid"
-                      ? "text-green-600"
-                      : invoice.status === "Rejected" ||
-                        invoice.status === "Overdue"
-                      ? "text-red-600"
-                      : "text-orange-600"
-                  }`}
-                >
-                  {invoice.status}
-                </span>
-              </p>
-              {invoice.due_date && (
-                <p className="text-xs text-slate-500">
-                  Due: {invoice.due_date.slice(0, 10)}
-                  {invoice.due_time ? ` ${invoice.due_time}` : ""}
-                </p>
-              )}
+            <h1 className="text-2xl sm:text-3xl font-black tracking-wide text-[#002855]">
+              FEE INVOICE
+            </h1>
+          </div>
+
+          {/* Invoice Meta */}
+          <div className="grid grid-cols-[150px_1fr] gap-y-1.5 text-sm">
+            <span className="font-semibold text-[#002855]">Invoice Number:</span>
+            <span className="font-medium text-slate-800">{invoice.invoice_number}</span>
+
+            <span className="font-semibold text-[#002855]">Invoice Date:</span>
+            <span className="text-slate-700">{formatDate(invoice.invoice_date)}</span>
+
+            <span className="font-semibold text-[#002855]">Due Date:</span>
+            <span className="text-slate-700">
+              {formatDate(invoice.due_date)}
+              {invoice.due_time ? ` ${invoice.due_time}` : ""}
+            </span>
+          </div>
+
+          {/* Student Information Box */}
+          <div className="border border-slate-200 rounded-md overflow-hidden">
+            <div className="bg-[#002855] text-white text-xs font-bold px-4 py-2">
+              Student Information
+            </div>
+            <div className="grid grid-cols-[130px_1fr] gap-y-2 px-4 py-3.5 text-sm bg-white">
+              <span className="font-semibold text-[#002855]">Student:</span>
+              <span>{invoice.student_name || "-"}</span>
+
+              <span className="font-semibold text-[#002855]">Student ID:</span>
+              <span>{invoice.student_code || "-"}</span>
+
+              <span className="font-semibold text-[#002855]">Country:</span>
+              <span>{invoice.country || "-"}</span>
             </div>
           </div>
 
-          {/* Student Info */}
-          <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border text-xs">
-            <div>
-              <p className="text-slate-500">Student Name</p>
-              <p className="font-semibold text-slate-800">
-                {invoice.student_name || "-"}
-              </p>
-            </div>
-            <div>
-              <p className="text-slate-500">Student ID</p>
-              <p className="font-semibold text-slate-800">
-                {invoice.student_code || "-"}
-              </p>
-            </div>
-            <div>
-              <p className="text-slate-500">Email</p>
-              <p className="font-semibold text-slate-800">
-                {invoice.student_email || "-"}
-              </p>
-            </div>
-            <div>
-              <p className="text-slate-500">Country</p>
-              <p className="font-semibold text-slate-800">
-                {invoice.country || "-"}
-              </p>
-            </div>
-          </div>
-
-          {/* Items Table */}
-          <div className="border rounded-lg overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 text-slate-600 uppercase">
-                <tr>
-                  <th className="p-3">Course / Description</th>
-                  <th className="p-3 text-right">Amount</th>
+          {/* Description & Amount Table */}
+          <div className="border border-slate-200 rounded-md overflow-hidden">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-[#002855] text-white">
+                  <th className="py-2.5 px-4 text-left font-bold">Description</th>
+                  <th className="py-2.5 px-4 text-right font-bold w-40">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-slate-200">
                 {items.map((item, idx) => (
                   <tr key={item.id ?? idx}>
-                    <td className="p-3 font-medium">{item.course_title}</td>
-                    <td className="p-3 text-right">
-                      {invoice.currency} {Number(item.amount || 0).toFixed(2)}
+                    <td className="py-3 px-4 border-r border-slate-200">{item.course_title}</td>
+                    <td className="py-3 px-4 text-right font-medium">
+                      {formatMoney(Number(item.amount || 0), invoice.currency)}
                     </td>
                   </tr>
                 ))}
+                <tr>
+                  <td className="py-3 px-4 border-r border-slate-200 text-slate-700">
+                    Previous Balance
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    {formatMoney(prevBalNum, invoice.currency)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 border-r border-slate-200 text-slate-700">
+                    Discount
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    {formatMoney(discountNum, invoice.currency)}
+                  </td>
+                </tr>
+                <tr className="bg-[#002855] text-white font-bold">
+                  <td className="py-3 px-4">Total Due</td>
+                  <td className="py-3 px-4 text-right">
+                    {formatMoney(totalNum, invoice.currency)} {invoice.currency}
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
 
-          {/* Totals */}
-          <div className="ml-auto max-w-xs space-y-1.5 text-xs">
-            <div className="flex justify-between text-slate-600">
-              <span>Previous Balance</span>
-              <span>
-                {invoice.currency} {prevBalNum.toFixed(2)}
-              </span>
-            </div>
-            <div className="flex justify-between text-slate-600">
-              <span>Discount</span>
-              <span>
-                - {invoice.currency} {discountNum.toFixed(2)}
-              </span>
-            </div>
-            <div className="flex justify-between text-base font-extrabold text-[#002855] border-t pt-2">
-              <span>Total Due</span>
-              <span>
-                {invoice.currency} {totalNum.toFixed(2)}
-              </span>
+          {/* Payment Status Box */}
+          <div className="border border-slate-200 rounded-md py-3.5 px-4 flex items-center justify-center gap-4">
+            <span className="text-sm font-bold text-[#002855]">Payment Status:</span>
+            <span className={`px-4 py-1 rounded text-xs font-extrabold tracking-wide ${badgeClass}`}>
+              {statusUpper}
+            </span>
+          </div>
+
+          {/* Payment Methods + Footer */}
+          <div className="text-center space-y-3 pt-1">
+            <p className="text-xs text-[#002855]">
+              <span className="font-bold">Payment Methods:</span> Remitly / TapTap Send / Bank Transfer
+            </p>
+            <div className="border-t border-[#f97316] pt-3 text-xs text-slate-600 space-y-1">
+              <p>Thank you for choosing Campus 95.</p>
+              <p>Please submit your payment proof through your student portal.</p>
             </div>
           </div>
 
-          {/* Rejection Reason */}
           {invoice.rejection_reason && (
-            <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+            <div className="rounded-md bg-red-50 border border-red-200 p-3 text-xs text-red-700">
               <strong>Rejection Reason:</strong> {invoice.rejection_reason}
             </div>
           )}
