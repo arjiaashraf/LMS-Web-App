@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Campus95PortalLayout from "../layouts/Campus95PortalLayout";
 
 // ================= ADMIN PAGES =================
 
@@ -42,187 +44,293 @@ import StudentOnlineClasses from "./pages/StudentOnlineClasses";
 import StudentExamAttempt from "./pages/StudentExamAttempt";
 import SubmitComplaint from "./pages/SubmitComplaint";
 
+const ADMIN_NAV = [
+  { label: "Dashboard", to: "/admin-dashboard" },
+  { label: "Students", to: "/students" },
+  { label: "Courses", to: "/courses" },
+  { label: "Payments", to: "/admin-payments" },
+  { label: "Reports", to: "/reports" },
+];
+
+const INSTRUCTOR_NAV = [
+  { label: "Dashboard", to: "/instructor-dashboard" },
+  { label: "Attendance", to: "/teacher-attendance" },
+  { label: "Exams", to: "/instructor/exams" },
+];
+
+const STUDENT_NAV = [
+  { label: "Dashboard", to: "/student-dashboard" },
+  { label: "Courses", to: "/student-courses" },
+  { label: "Assignments", to: "/student-assignments" },
+  { label: "Classes", to: "/student-classes" },
+  { label: "Payments", to: "/student-payments" },
+];
+
+function PortalRoute({
+  title,
+  navItems,
+  children,
+}: {
+  title: string;
+  navItems: { label: string; to: string }[];
+  children: ReactNode;
+}) {
+  return (
+    <Campus95PortalLayout title={title} navItems={navItems}>
+      {children}
+    </Campus95PortalLayout>
+  );
+}
+
 // ================= MAIN APP =================
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <div className="c95-theme-scope min-h-screen">
+      <BrowserRouter>
+        <Routes>
+          {/* ========== PUBLIC / AUTH ========== */}
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route
+            path="/verify-email"
+            element={
+              <PortalRoute title="Verify Email" navItems={STUDENT_NAV}>
+                <VerifyEmail />
+              </PortalRoute>
+            }
+          />
 
-        {/* ========== PUBLIC / AUTH ========== */}
+          {/* ========== ADMIN ROUTES ========== */}
+          <Route
+            path="/admin-dashboard"
+            element={
+              <PortalRoute title="Admin Dashboard" navItems={ADMIN_NAV}>
+                <AdminDashboard />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/students"
+            element={
+              <PortalRoute title="Students" navItems={ADMIN_NAV}>
+                <Students />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/courses"
+            element={
+              <PortalRoute title="Courses" navItems={ADMIN_NAV}>
+                <Courses />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/teachers"
+            element={
+              <PortalRoute title="Teachers" navItems={ADMIN_NAV}>
+                <Teachers />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/assignments"
+            element={
+              <PortalRoute title="Assignments" navItems={ADMIN_NAV}>
+                <Assignments />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/attendance"
+            element={
+              <PortalRoute title="Attendance" navItems={ADMIN_NAV}>
+                <Attendance />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/exams"
+            element={
+              <PortalRoute title="Exams & Results" navItems={ADMIN_NAV}>
+                <AdminExams />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/announcements"
+            element={
+              <PortalRoute title="Online Classes" navItems={ADMIN_NAV}>
+                <OnlineClasses />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/admin/complaints"
+            element={
+              <PortalRoute title="Complaints" navItems={ADMIN_NAV}>
+                <AdminComplaints />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <PortalRoute title="Reports" navItems={ADMIN_NAV}>
+                <Reports />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/admin-payments"
+            element={
+              <PortalRoute title="Payments & Invoices" navItems={ADMIN_NAV}>
+                <AdminPayments />
+              </PortalRoute>
+            }
+          />
 
-        <Route
-          path="/"
-          element={<Navigate to="/login" replace />}
-        />
+          {/* ========== INSTRUCTOR ROUTES ========== */}
+          <Route
+            path="/instructor-dashboard"
+            element={
+              <PortalRoute title="Instructor Dashboard" navItems={INSTRUCTOR_NAV}>
+                <InstructorDashboard />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/teacher-attendance"
+            element={
+              <PortalRoute title="Attendance" navItems={INSTRUCTOR_NAV}>
+                <InstructorAttendance />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/instructor/exams"
+            element={
+              <PortalRoute title="Exams" navItems={INSTRUCTOR_NAV}>
+                <InstructorExams />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/instructor/exams/:examId/submissions"
+            element={
+              <PortalRoute title="Exam Submissions" navItems={INSTRUCTOR_NAV}>
+                <InstructorExamReview />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/instructor/exams/:examId/extensions"
+            element={
+              <PortalRoute title="Exam Extensions" navItems={INSTRUCTOR_NAV}>
+                <InstructorExamExtensions />
+              </PortalRoute>
+            }
+          />
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+          {/* ========== STUDENT & INSTRUCTOR COMPLAINTS ========== */}
+          <Route
+            path="/submit-complaint"
+            element={
+              <PortalRoute title="Submit Complaint" navItems={STUDENT_NAV}>
+                <SubmitComplaint />
+              </PortalRoute>
+            }
+          />
 
-        <Route
-          path="/register"
-          element={<Register />}
-        />
+          {/* ========== STUDENT ROUTES ========== */}
+          <Route
+            path="/student-dashboard"
+            element={
+              <PortalRoute title="Student Dashboard" navItems={STUDENT_NAV}>
+                <StudentDashboard />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-courses"
+            element={
+              <PortalRoute title="My Courses" navItems={STUDENT_NAV}>
+                <StudentCourses />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-assignments"
+            element={
+              <PortalRoute title="Assignments" navItems={STUDENT_NAV}>
+                <StudentAssignments />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-classes"
+            element={
+              <PortalRoute title="Online Classes" navItems={STUDENT_NAV}>
+                <StudentOnlineClasses />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-attendance"
+            element={
+              <PortalRoute title="Attendance" navItems={STUDENT_NAV}>
+                <StudentAttendance />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-results"
+            element={
+              <PortalRoute title="Results" navItems={STUDENT_NAV}>
+                <StudentResults />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-announcements"
+            element={
+              <PortalRoute title="Announcements" navItems={STUDENT_NAV}>
+                <StudentAnnouncements />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-profile"
+            element={
+              <PortalRoute title="Student Profile" navItems={STUDENT_NAV}>
+                <StudentProfile />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student/exam-attempt/:attemptId"
+            element={
+              <PortalRoute title="Exam Attempt" navItems={STUDENT_NAV}>
+                <StudentExamAttempt />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/student-payments"
+            element={
+              <PortalRoute title="Payments & Invoices" navItems={STUDENT_NAV}>
+                <StudentPayments />
+              </PortalRoute>
+            }
+          />
 
-        <Route path="/verify-email" element={<VerifyEmail />} />
-
-        {/* ========== ADMIN ROUTES ========== */}
-
-        <Route
-          path="/admin-dashboard"
-          element={<AdminDashboard />}
-        />
-
-        <Route
-          path="/students"
-          element={<Students />}
-        />
-
-        <Route
-          path="/courses"
-          element={<Courses />}
-        />
-
-        <Route
-          path="/teachers"
-          element={<Teachers />}
-        />
-
-        <Route
-          path="/assignments"
-          element={<Assignments />}
-        />
-
-        <Route
-          path="/attendance"
-          element={<Attendance />}
-        />
-
-        {/* ADMIN EXAMS & RESULTS */}
-
-        <Route
-          path="/exams"
-          element={<AdminExams />}
-        />
-
-        {/* ADMIN ONLINE CLASSES */}
-
-        <Route
-          path="/announcements"
-          element={<OnlineClasses />}
-        />
-
-        <Route
-          path="/admin/complaints"
-          element={<AdminComplaints />}
-        />
-
-        <Route path="/reports" element={<Reports />} />
-
-        {/* ========== INSTRUCTOR ROUTES ========== */}
-
-        <Route
-          path="/instructor-dashboard"
-          element={<InstructorDashboard />}
-        />
-
-        <Route
-          path="/teacher-attendance"
-          element={<InstructorAttendance />}
-        />
-
-        <Route
-          path="/instructor/exams"
-          element={<InstructorExams />}
-        />
-
-        <Route
-          path="/instructor/exams/:examId/submissions"
-          element={<InstructorExamReview />}
-        />
-
-        <Route
-          path="/instructor/exams/:examId/extensions"
-          element={<InstructorExamExtensions />}
-        />
-
-        {/* ========== STUDENT & INSTRUCTOR COMPLAINTS ========== */}
-
-        <Route
-          path="/submit-complaint"
-          element={<SubmitComplaint />}
-        />
-
-        {/* ========== STUDENT ROUTES ========== */}
-
-        <Route
-          path="/student-dashboard"
-          element={<StudentDashboard />}
-        />
-
-        <Route
-          path="/student-courses"
-          element={<StudentCourses />}
-        />
-
-        <Route
-          path="/student-assignments"
-          element={<StudentAssignments />}
-        />
-
-        <Route
-          path="/student-classes"
-          element={<StudentOnlineClasses />}
-        />
-
-        <Route
-          path="/student-attendance"
-          element={<StudentAttendance />}
-        />
-
-        <Route
-          path="/student-results"
-          element={<StudentResults />}
-        />
-
-        <Route
-          path="/student-announcements"
-          element={<StudentAnnouncements />}
-        />
-
-        <Route
-          path="/student-profile"
-          element={<StudentProfile />}
-        />
-
-        {/* STUDENT ONLINE EXAM ATTEMPT */}
-
-        <Route
-          path="/student/exam-attempt/:attemptId"
-          element={<StudentExamAttempt />}
-        />
-
-        <Route
-          path="/admin-payments"
-          element={<AdminPayments />}
-        />
-
-        {/* ========== FALLBACK ROUTE ========== */}
-
-        <Route
-          path="*"
-          element={<Navigate to="/login" replace />}
-        />
-
-        <Route
-          path="/student-payments"
-          element={<StudentPayments />}
-        />
-
-      </Routes>
-    </BrowserRouter>
+          {/* ========== FALLBACK ROUTE ========== */}
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </div>
   );
 }
 
