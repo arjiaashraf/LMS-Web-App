@@ -69,14 +69,16 @@ const STUDENT_NAV = [
 function PortalRoute({
   title,
   navItems,
+  chrome = true,
   children,
 }: {
   title: string;
   navItems: { label: string; to: string }[];
+  chrome?: boolean;
   children: ReactNode;
 }) {
   return (
-    <Campus95PortalLayout title={title} navItems={navItems}>
+    <Campus95PortalLayout title={title} navItems={navItems} showChrome={chrome}>
       {children}
     </Campus95PortalLayout>
   );
@@ -106,7 +108,7 @@ function App() {
           <Route
             path="/admin-dashboard"
             element={
-              <PortalRoute title="Admin Dashboard" navItems={ADMIN_NAV}>
+              <PortalRoute title="Admin Dashboard" navItems={ADMIN_NAV} chrome={false}>
                 <AdminDashboard />
               </PortalRoute>
             }
@@ -196,7 +198,7 @@ function App() {
           <Route
             path="/instructor-dashboard"
             element={
-              <PortalRoute title="Instructor Dashboard" navItems={INSTRUCTOR_NAV}>
+              <PortalRoute title="Instructor Dashboard" navItems={INSTRUCTOR_NAV} chrome={false}>
                 <InstructorDashboard />
               </PortalRoute>
             }
@@ -248,7 +250,7 @@ function App() {
           <Route
             path="/student-dashboard"
             element={
-              <PortalRoute title="Student Dashboard" navItems={STUDENT_NAV}>
+              <PortalRoute title="Student Dashboard" navItems={STUDENT_NAV} chrome={false}>
                 <StudentDashboard />
               </PortalRoute>
             }
