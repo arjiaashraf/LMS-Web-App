@@ -11803,6 +11803,20 @@ if (!process.env.VERCEL) {
     }
   });
 }
+app.get('/api/test-email', async (req, res) => {
+  try {
+    await mailTransport.sendMail({
+      from: `"Campus 95" <${process.env.EMAIL_FROM || process.env.SMTP_USER}>`,
+      to: 'apna-email@gmail.com', // yahan apni real email likhein
+      subject: 'Campus 95 - Test Email',
+      html: '<h3>Assalam-o-Alaikum!</h3><p>Email system bilkul sahi kaam kar raha hai.</p>',
+    });
+    res.send('Test email sent successfully!');
+  } catch (err) {
+    console.error('Test email error:', err);
+    res.status(500).send('Failed: ' + err.message);
+  }
+});
 // START SERVER
 const PORT = process.env.PORT || 5000;
 
