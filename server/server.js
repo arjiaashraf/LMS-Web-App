@@ -1276,17 +1276,27 @@ const campus95SecurityGate = async (req, res, next) => {
   // Only these API routes are public.
   // Only these API routes are public.
   const publicRoutes = new Set([
-  "POST /login",
-  "POST /register",
-  "POST /auth/verify-email",
-  "POST /auth/resend-otp",
-  "POST /forgot-password",
-  "POST /reset-password",
-  "GET /payment-settings",
-  "GET /student/courses",
-  "GET /whatsapp/webhook",
-  "POST /whatsapp/webhook",
-]);
+    "POST /login",
+    "POST /api/login",
+    "POST /register",
+    "POST /api/register",
+    "POST /auth/verify-email",
+    "POST /api/auth/verify-email",
+    "POST /auth/resend-otp",
+    "POST /api/auth/resend-otp",
+    "POST /forgot-password",
+    "POST /api/forgot-password",
+    "POST /reset-password",
+    "POST /api/reset-password",
+    "GET /payment-settings",
+    "GET /api/payment-settings",
+    "GET /student/courses",
+    "GET /api/student/courses",
+    "GET /whatsapp/webhook",
+    "GET /api/whatsapp/webhook",
+    "POST /whatsapp/webhook",
+    "POST /api/whatsapp/webhook",
+  ]);
 
   if (publicRoutes.has(`${method} ${apiPath}`)) {
     return next();
