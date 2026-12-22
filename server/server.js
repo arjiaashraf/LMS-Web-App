@@ -88,7 +88,10 @@ const otpLimiter = rateLimit({
     message: "Too many verification requests. Try again later.",
   },
 });
-
+// Agar auth middleware app.use("/api", ...) mein laga hai to:
+if (req.path === "/login" || req.path === "/api/login") {
+  return next();
+}
 app.use("/api/login", loginLimiter);
 app.use("/api/register", otpLimiter);
 app.use("/api/auth/resend-otp", otpLimiter);
