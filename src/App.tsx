@@ -14,6 +14,7 @@ import AdminExams from "./pages/AdminExams";
 import OnlineClasses from "./pages/OnlineClass";
 import Reports from "./pages/Reports";
 import AdminComplaints from "./pages/AdminComplaints";
+import AdminWhatsAppLogs from "./pages/AdminWhatsAppLogs";
 import VerifyEmail from "./pages/VerifyEmail";
 import AdminPayments from "./pages/AdminPayments";
 import StudentPayments from "./pages/StudentPayments";
@@ -49,6 +50,7 @@ const ADMIN_NAV = [
   { label: "Students", to: "/students" },
   { label: "Courses", to: "/courses" },
   { label: "Payments", to: "/admin-payments" },
+  { label: "WhatsApp Logs", to: "/admin/whatsapp" },
   { label: "Reports", to: "/reports" },
 ];
 
@@ -166,6 +168,14 @@ function App() {
             element={
               <PortalRoute title="Online Classes" navItems={ADMIN_NAV}>
                 <OnlineClasses />
+              </PortalRoute>
+            }
+          />
+          <Route
+            path="/admin/whatsapp"
+            element={
+              <PortalRoute title="WhatsApp Logs" navItems={ADMIN_NAV}>
+                <AdminWhatsAppLogs />
               </PortalRoute>
             }
           />
