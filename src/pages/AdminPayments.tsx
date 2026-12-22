@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import Campus95InvoiceModal, {
   type InvoiceRecord,
 } from "./Campus95InvoiceModal";
+import SalarySlipModal from "../SalarySlipModal";
 import {
   ArrowLeft,
   Eye,
@@ -89,6 +90,27 @@ type PayrollRecord = {
   status: "Pending" | "Paid";
 };
 
+type SalarySlipRecord = {
+  id: number;
+  slip_number: string;
+  teacher_id: number;
+  teacher_name?: string;
+  teacher_email?: string;
+  salary_month: string;
+  assigned_students: number;
+  rate_per_student: number | string;
+  gross_salary: number | string;
+  bonus: number | string;
+  advance_deduction: number | string;
+  fine: number | string;
+  net_salary: number | string;
+  currency: string;
+  status: "Pending" | "Paid" | string;
+  payment_method?: string | null;
+  transaction_ref?: string | null;
+  paid_at?: string | null;
+};
+
 type MonthlySummaryData = {
   month: string;
   paidInvoices: {
@@ -172,9 +194,26 @@ function AdminPayments() {
   const [paymentSettings, setPaymentSettings] = useState<PaymentSetting[]>([]);
   const [savingMethod, setSavingMethod] = useState<string | null>(null);
 
-  // Teacher Salaries & Monthly Summary state
+  // Teacher Salaries, Salary Slips & Monthly Summary state
   const [teachers, setTeachers] = useState<TeacherOption[]>([]);
   const [payroll, setPayroll] = useState<PayrollRecord[]>([]);
+  const [salarySlips, setSalarySlips] = useState<SalarySlipRecord[]>([]);
+  const [selectedSalarySlip, setSelectedSalarySlip] =
+    useState<SalarySlipRecord | null>(null);
+  const [generatingSlip, setGeneratingSlip] = useState(false);
+  const [payingSlipId, setPayingSlipId] = useState<number | null>(null);
+  const [slipForm, setSlipForm] = useState({
+    teacher_id: "",
+    salary_month: new Date().toISOString().slice(0, 7),
+    assigned_students: "0",
+    rate_per_student: "0",
+    bonus: "0",
+    advance_deduction: "0",
+    fine: "0",
+    currency: "PKR",
+    notes: "",
+  });
+
   const [summaryMonth, setSummaryMonth] = useState<string>(
     new Date().toISOString().slice(0, 7)
   );
@@ -247,6 +286,7 @@ function AdminPayments() {
         resTeachers,
         resPayroll,
         resCourses,
+        resSlips,
       ] = await Promise.all([
         fetch("/api/students"),
         fetch("/api/admin/invoices"),
@@ -255,6 +295,7 @@ function AdminPayments() {
         fetch("/api/teachers"),
         fetch("/api/admin/payroll"),
         fetch("/api/admin/courses"),
+        fetch("/api/admin/salary-slips"),
       ]);
 
       const [
@@ -265,6 +306,7 @@ function AdminPayments() {
         dataTeachers,
         dataPayroll,
         dataCourses,
+        dataSlips,
       ] = await Promise.all([
         resStudents.json(),
         resInvoices.json().catch(() => []),
@@ -273,6 +315,7 @@ function AdminPayments() {
         resTeachers.json().catch(() => []),
         resPayroll.json().catch(() => []),
         resCourses.json().catch(() => []),
+        resSlips.json().catch(() => ({ slips: [] })),
       ]);
 
       if (resStudents.ok && Array.isArray(dataStudents)) {
@@ -301,13 +344,18 @@ function AdminPayments() {
       if (resPayroll.ok && Array.isArray(dataPayroll)) {
         setPayroll(dataPayroll);
       }
+      if (resSlips.ok && Array.isArray(dataSlips?.slips)) {
+        setSalarySlips(dataSlips.slips);
+      }
       if (resCourses.ok && Array.isArray(dataCourses)) {
         setAvailableCourses(
-          dataCourses.map((c: { id: number; title: string; fee?: number | string }) => ({
-            id: c.id,
-            title: c.title,
-            defaultFee: Number(c.fee || 0),
-          }))
+          dataCourses.map(
+            (c: { id: number; title: string; fee?: number | string }) => ({
+              id: c.id,
+              title: c.title,
+              defaultFee: Number(c.fee || 0),
+            })
+          )
         );
       }
 
@@ -319,7 +367,93 @@ function AdminPayments() {
   };
 
   // ==========================================
-  // TEACHER SALARY ACTIONS
+  // TEACHER SALARY SLIPS (GENERATE / PAY)
+  // ==========================================
+  const slipGross =
+    Number(slipForm.assigned_students || 0) *
+    Number(slipForm.rate_per_student || 0);
+  const slipNet =
+    slipGross +
+    Number(slipForm.bonus || 0) -
+    Number(slipForm.advance_deduction || 0) -
+    Number(slipForm.fine || 0);
+
+  const handleGenerateSalarySlip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (generatingSlip) return;
+    setGeneratingSlip(true);
+    try {
+      const res = await fetch("/api/admin/salary-slips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teacher_id: Number(slipForm.teacher_id),
+          salary_month: slipForm.salary_month,
+          assigned_students: Number(slipForm.assigned_students || 0),
+          rate_per_student: Number(slipForm.rate_per_student || 0),
+          bonus: Number(slipForm.bonus || 0),
+          advance_deduction: Number(slipForm.advance_deduction || 0),
+          fine: Number(slipForm.fine || 0),
+          currency: slipForm.currency,
+          notes: slipForm.notes.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Failed to generate salary slip.");
+        return;
+      }
+      alert(data.message || "Salary slip generated and sent to teacher!");
+      setSlipForm((prev) => ({
+        ...prev,
+        assigned_students: "0",
+        rate_per_student: "0",
+        bonus: "0",
+        advance_deduction: "0",
+        fine: "0",
+        notes: "",
+      }));
+      await fetchAll();
+    } catch {
+      alert("Server error while generating salary slip.");
+    } finally {
+      setGeneratingSlip(false);
+    }
+  };
+
+  const handlePaySalarySlip = async (slipId: number) => {
+    if (payingSlipId !== null) return;
+    const payment_method =
+      window.prompt(
+        "Payment method (e.g. Bank Transfer, JazzCash):",
+        "Bank Transfer"
+      ) || "Bank Transfer";
+    const transaction_ref =
+      window.prompt("Transaction reference (optional):", "") || "";
+
+    setPayingSlipId(slipId);
+    try {
+      const res = await fetch(`/api/admin/salary-slips/${slipId}/pay`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payment_method, transaction_ref }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "Failed to mark slip as paid.");
+        return;
+      }
+      alert(data.message || "Salary slip marked as Paid.");
+      await fetchAll();
+    } catch {
+      alert("Server error while updating salary slip.");
+    } finally {
+      setPayingSlipId(null);
+    }
+  };
+
+  // ==========================================
+  // TEACHER SALARY ACTIONS (LEGACY PAYROLL)
   // ==========================================
   const handleAddSalary = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -459,7 +593,10 @@ function AdminPayments() {
   const coursesTotal = selectedItems.reduce((sum, item) => sum + item.amount, 0);
   const prevBalNum = Number(invoiceForm.previous_balance || 0);
   const discountNum = Number(invoiceForm.discount || 0);
-  const calculatedTotalDue = Math.max(0, coursesTotal + prevBalNum - discountNum);
+  const calculatedTotalDue = Math.max(
+    0,
+    coursesTotal + prevBalNum - discountNum
+  );
 
   // ==========================================
   // INVOICE ACTIONS
@@ -662,7 +799,9 @@ function AdminPayments() {
         if (controller.signal.aborted) return;
 
         const mimeType = blob.type.split(";")[0].toLowerCase();
-        if (!["image/jpeg", "image/png", "application/pdf"].includes(mimeType)) {
+        if (
+          !["image/jpeg", "image/png", "application/pdf"].includes(mimeType)
+        ) {
           throw new Error(
             "Unsupported receipt format. Only JPG, PNG and PDF are allowed."
           );
@@ -933,7 +1072,7 @@ function AdminPayments() {
               : "bg-white text-slate-700 border"
           }`}
         >
-          Teacher Salaries ({payroll.length})
+          Teacher Salaries ({salarySlips.length || payroll.length})
         </button>
 
         <button
@@ -1302,9 +1441,260 @@ function AdminPayments() {
         </div>
       )}
 
-      {/* TAB: TEACHER SALARIES (EXPENSES) */}
+      {/* TAB: TEACHER SALARIES & SALARY SLIPS */}
       {activeTab === "salaries" && (
         <div className="space-y-6">
+          {/* GENERATE MONTHLY SALARY SLIP */}
+          <form
+            onSubmit={handleGenerateSalarySlip}
+            className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
+          >
+            <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+              <Wallet size={20} className="text-[#0b2545]" />
+              Generate Monthly Teacher Salary Slip
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Select Teacher
+                </label>
+                <select
+                  required
+                  value={slipForm.teacher_id}
+                  onChange={(e) =>
+                    setSlipForm({ ...slipForm, teacher_id: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5 bg-white"
+                >
+                  <option value="">-- Choose Teacher --</option>
+                  {teachers.map((t) => (
+                    <option key={t.databaseId} value={t.databaseId}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Salary Month
+                </label>
+                <input
+                  type="month"
+                  required
+                  value={slipForm.salary_month}
+                  onChange={(e) =>
+                    setSlipForm({ ...slipForm, salary_month: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Currency
+                </label>
+                <select
+                  value={slipForm.currency}
+                  onChange={(e) =>
+                    setSlipForm({ ...slipForm, currency: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5 bg-white"
+                >
+                  {currencies.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Assigned Students
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={slipForm.assigned_students}
+                  onChange={(e) =>
+                    setSlipForm({
+                      ...slipForm,
+                      assigned_students: e.target.value,
+                    })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Rate per Student
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={slipForm.rate_per_student}
+                  onChange={(e) =>
+                    setSlipForm({
+                      ...slipForm,
+                      rate_per_student: e.target.value,
+                    })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Bonus
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={slipForm.bonus}
+                  onChange={(e) =>
+                    setSlipForm({ ...slipForm, bonus: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Advance Deduction
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={slipForm.advance_deduction}
+                  onChange={(e) =>
+                    setSlipForm({
+                      ...slipForm,
+                      advance_deduction: e.target.value,
+                    })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Fine
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={slipForm.fine}
+                  onChange={(e) =>
+                    setSlipForm({ ...slipForm, fine: e.target.value })
+                  }
+                  className="w-full border rounded-lg p-2.5"
+                />
+              </div>
+
+              <div className="flex items-center rounded-lg bg-slate-50 border px-3 font-semibold text-slate-800">
+                Net Preview: {slipForm.currency} {slipNet.toLocaleString()}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={generatingSlip}
+              className="bg-[#0b2545] text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-[#091d36] disabled:opacity-50 text-sm"
+            >
+              {generatingSlip ? "Generating..." : "Generate & Send Slip"}
+            </button>
+          </form>
+
+          {/* GENERATED SALARY SLIPS TABLE */}
+          <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+            <div className="p-4 border-b">
+              <h4 className="font-bold text-slate-800">
+                Generated Teacher Salary Slips
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="p-3.5">Slip #</th>
+                    <th className="p-3.5">Teacher</th>
+                    <th className="p-3.5">Month</th>
+                    <th className="p-3.5">Net Salary</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {salarySlips.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="p-6 text-center text-slate-400"
+                      >
+                        No salary slips generated yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    salarySlips.map((slip) => (
+                      <tr key={slip.id} className="hover:bg-slate-50">
+                        <td className="p-3.5 font-semibold text-[#0b2545]">
+                          {slip.slip_number}
+                        </td>
+                        <td className="p-3.5">{slip.teacher_name}</td>
+                        <td className="p-3.5">{slip.salary_month}</td>
+                        <td className="p-3.5 font-bold text-slate-800">
+                          {slip.currency} {Number(slip.net_salary).toLocaleString()}
+                        </td>
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                              slip.status === "Paid"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-amber-100 text-amber-700"
+                            }`}
+                          >
+                            {slip.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-center space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSalarySlip(slip)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-semibold"
+                          >
+                            <Eye size={13} /> View Slip
+                          </button>
+                          {slip.status !== "Paid" ? (
+                            <button
+                              type="button"
+                              disabled={payingSlipId === slip.id}
+                              onClick={() => void handlePaySalarySlip(slip.id)}
+                              className="px-2.5 py-1 rounded bg-green-600 text-white hover:bg-green-700 text-xs font-semibold disabled:opacity-50"
+                            >
+                              {payingSlipId === slip.id ? "Paying..." : "Mark Paid"}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">
+                              Paid {slip.paid_at?.slice(0, 10) || ""}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* LEGACY PAYROLL EXPENSE RECORD */}
           <form
             onSubmit={handleAddSalary}
             className="bg-white rounded-xl p-6 shadow-sm border space-y-4"
@@ -2115,6 +2505,14 @@ function AdminPayments() {
         <Campus95InvoiceModal
           invoice={selectedInvoice}
           onClose={() => setSelectedInvoice(null)}
+        />
+      )}
+
+      {/* TEACHER SALARY SLIP MODAL */}
+      {selectedSalarySlip && (
+        <SalarySlipModal
+          slip={selectedSalarySlip}
+          onClose={() => setSelectedSalarySlip(null)}
         />
       )}
 

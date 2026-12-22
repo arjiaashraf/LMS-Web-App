@@ -1,7 +1,8 @@
 import {
   GraduationCap, BookOpen, LogOut, User, Settings,
   FileText, Video, ClipboardCheck, ClipboardList,
-  Users, CalendarClock, RefreshCw, ChevronRight, Headphones
+  Users, CalendarClock, RefreshCw, ChevronRight, Headphones,
+  Wallet, Download, Eye
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
@@ -13,6 +14,7 @@ import InstructorOnlineClasses from "./InstructorOnlineClasses";
 import InstructorAttendance from "./InstructorAttendance";
 import InstructorExams from "./InstructorExams";
 import SubmitComplaint from "./SubmitComplaint";
+import SalarySlipModal from "../SalarySlipModal";
 
 import { apiFetch } from "../services/api";
 
@@ -24,6 +26,7 @@ type Tab =
   | "classes"
   | "attendance"
   | "exams"
+  | "salary"
   | "complaints";
 
 type DashboardData = {
@@ -56,6 +59,26 @@ type TeacherProfile = {
   specialisation: string;
   department: string;
   profile_photo: string;
+};
+
+type SalarySlip = {
+  id: number;
+  slip_number: string;
+  teacher_id: number;
+  teacher_name?: string;
+  salary_month: string;
+  assigned_students: number;
+  rate_per_student: number | string;
+  gross_salary: number | string;
+  bonus: number | string;
+  advance_deduction: number | string;
+  fine: number | string;
+  net_salary: number | string;
+  currency: string;
+  status: "Pending" | "Paid" | string;
+  payment_method?: string | null;
+  transaction_ref?: string | null;
+  paid_at?: string | null;
 };
 
 const initialProfile: TeacherProfile = {
@@ -91,6 +114,21 @@ function InstructorDashboard() {
 
   const [savingProfile, setSavingProfile] =
     useState(false);
+
+  const [salarySlips, setSalarySlips] =
+    useState<SalarySlip[]>([]);
+
+  const [salaryLoading, setSalaryLoading] =
+    useState(false);
+
+  const [salaryError, setSalaryError] =
+    useState("");
+
+  const [selectedSlip, setSelectedSlip] =
+    useState<SalarySlip | null>(null);
+
+  const [downloadingSlipId, setDownloadingSlipId] =
+    useState<number | null>(null);
 
   const logout = useCallback(() => {
     localStorage.removeItem("user");
@@ -214,6 +252,73 @@ function InstructorDashboard() {
   }, [teacherId, activeTab]);
 
   /* ============================================
+     TEACHER SALARY SLIPS
+     ============================================ */
+
+  const fetchSalarySlips = useCallback(async () => {
+    try {
+      setSalaryLoading(true);
+      setSalaryError("");
+
+      const response = await apiFetch("/api/teacher/salary-slips");
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to load salary slips."
+        );
+      }
+
+      setSalarySlips(Array.isArray(data.slips) ? data.slips : []);
+    } catch (error) {
+      setSalaryError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load salary slips."
+      );
+    } finally {
+      setSalaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!teacherId || activeTab !== "salary") return;
+    void fetchSalarySlips();
+  }, [teacherId, activeTab, fetchSalarySlips]);
+
+  const handleDownloadSalaryPdf = async (slip: SalarySlip) => {
+    try {
+      setDownloadingSlipId(slip.id);
+
+      const response = await apiFetch(
+        `/api/teacher/salary-slips/${slip.id}/pdf`
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to download salary slip PDF.");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${slip.slip_number}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to download PDF."
+      );
+    } finally {
+      setDownloadingSlipId(null);
+    }
+  };
+
+  /* ============================================
      PROFILE IMAGE
      ============================================ */
 
@@ -327,6 +432,11 @@ function InstructorDashboard() {
       icon: ClipboardList
     },
     {
+      tab: "salary",
+      name: "Salary Slips",
+      icon: Wallet
+    },
+    {
       tab: "complaints",
       name: "Submit Complaint",
       icon: Headphones
@@ -346,6 +456,7 @@ function InstructorDashboard() {
     classes: "Online Classes & Schedule",
     attendance: "Attendance Management",
     exams: "Tests & Assessments Management",
+    salary: "Salary Slips & Payments",
     complaints: "Submit Complaint"
   };
 
@@ -407,6 +518,15 @@ function InstructorDashboard() {
       placeholder: "e.g. Computer Science & IT"
     }
   ];
+
+  const salaryCurrency = salarySlips[0]?.currency || "PKR";
+  const totalEarnedPaid = salarySlips
+    .filter((s) => s.status === "Paid")
+    .reduce((sum, s) => sum + Number(s.net_salary || 0), 0);
+  const pendingSlipsCount = salarySlips.filter(
+    (s) => s.status !== "Paid"
+  ).length;
+  const latestNetSalary = Number(salarySlips[0]?.net_salary || 0);
 
   return (
     <div className="min-h-screen bg-slate-100 flex">
@@ -703,6 +823,150 @@ function InstructorDashboard() {
             />
           )}
 
+          {/* SALARY SLIPS MODULE */}
+          {activeTab === "salary" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800">
+                    My Salary Slips
+                  </h2>
+                  <p className="text-sm text-slate-500">
+                    Monthly salary slips generated by Campus 95 administration.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void fetchSalarySlips()}
+                  className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <RefreshCw size={15} />
+                  Refresh
+                </button>
+              </div>
+
+              {salaryError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
+                  {salaryError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="rounded-xl border bg-white p-5 shadow-sm">
+                  <p className="text-sm text-slate-500">Total Earned / Paid</p>
+                  <p className="mt-2 text-2xl font-bold text-emerald-600">
+                    {salaryCurrency} {totalEarnedPaid.toLocaleString()}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border bg-white p-5 shadow-sm">
+                  <p className="text-sm text-slate-500">Pending Slips</p>
+                  <p className="mt-2 text-2xl font-bold text-orange-600">
+                    {pendingSlipsCount}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border bg-white p-5 shadow-sm">
+                  <p className="text-sm text-slate-500">Latest Net Salary</p>
+                  <p className="mt-2 text-2xl font-bold text-slate-800">
+                    {salaryCurrency} {latestNetSalary.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Slip #</th>
+                      <th className="px-4 py-3 font-semibold">Month</th>
+                      <th className="px-4 py-3 font-semibold">Students</th>
+                      <th className="px-4 py-3 font-semibold">Net Salary</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {salaryLoading ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                          Loading salary slips...
+                        </td>
+                      </tr>
+                    ) : salarySlips.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                          No salary slips issued yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      salarySlips.map((slip) => (
+                        <tr key={slip.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-3 font-medium text-slate-800">
+                            {slip.slip_number}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {slip.salary_month}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {slip.assigned_students}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-800">
+                            {slip.currency || "PKR"}{" "}
+                            {Number(slip.net_salary || 0).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                slip.status === "Paid"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-amber-100 text-amber-700"
+                              }`}
+                            >
+                              {slip.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedSlip({
+                                    ...slip,
+                                    teacher_name:
+                                      slip.teacher_name || profile.name || "Instructor"
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              >
+                                <Eye size={14} />
+                                View
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={downloadingSlipId === slip.id}
+                                onClick={() => void handleDownloadSalaryPdf(slip)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                              >
+                                <Download size={14} />
+                                {downloadingSlipId === slip.id ? "..." : "PDF"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {activeTab === "complaints" && (
             <SubmitComplaint
               onBack={() => setActiveTab("dashboard")}
@@ -803,6 +1067,16 @@ function InstructorDashboard() {
           )}
         </main>
       </div>
+
+      <SalarySlipModal
+        slip={selectedSlip}
+        onClose={() => setSelectedSlip(null)}
+        onDownloadPdf={(slip) => {
+  if (typeof slip.id === "number") {
+    void handleDownloadSalaryPdf(slip as SalarySlip);
+  }
+}}
+      />
     </div>
   );
 }
