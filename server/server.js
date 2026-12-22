@@ -11673,8 +11673,40 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
 });
 
 const cron = require("node-cron");
+const PDFDocument = require("pdfkit");
 
-// ===== AUTOMATED INVOICE EMAIL HELPER (Reuses existing mailTransport) =====
+function buildInvoicePdfBuffer({
+  studentName,
+  invoiceNumber,
+  courseTitle,
+  totalDue,
+  currency,
+  dueDate,
+  status,
+  receiptNumber,
+  rejectionReason,
+}) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40 });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    doc.fontSize(18).text("Campus 95 - Invoice");
+    doc.moveDown(0.5);
+    doc.fontSize(11).text(`Status: ${status}`);
+    doc.text(`Invoice #: ${invoiceNumber}`);
+    if (receiptNumber) doc.text(`Receipt #: ${receiptNumber}`);
+    doc.text(`Student: ${studentName || "Student"}`);
+    doc.text(`Course(s): ${courseTitle}`);
+    doc.text(`Amount: ${currency} ${Number(totalDue).toFixed(2)}`);
+    if (dueDate) doc.text(`Due Date: ${dueDate}`);
+    if (rejectionReason) doc.text(`Reason: ${rejectionReason}`);
+    doc.end();
+  });
+}
+
 async function sendInvoiceEmail({
   to,
   studentName,
@@ -11734,83 +11766,35 @@ async function sendInvoiceEmail({
     `;
   }
 
+  const pdfBuffer = await buildInvoicePdfBuffer({
+    studentName,
+    invoiceNumber,
+    courseTitle,
+    totalDue,
+    currency,
+    dueDate,
+    status,
+    receiptNumber,
+    rejectionReason,
+  });
+
+  const fileName =
+    status === "Paid" && receiptNumber
+      ? `${receiptNumber}.pdf`
+      : `${invoiceNumber}.pdf`;
+
   await mailTransport.sendMail({
     from: `"Campus 95" <${fromAddress}>`,
     to,
     subject,
     html,
-  });
-}
-
-// ===== MONTHLY AUTO-INVOICE GENERATOR (1st of every month at 9:00 AM) =====
-if (!process.env.VERCEL) {
-  cron.schedule("0 9 1 * *", async () => {
-    console.log("Running monthly auto-invoice generator...");
-    try {
-      const students = await authQuery(`
-        SELECT id, name, email, course_class, fee
-        FROM users
-        WHERE role = 'student'
-          AND status = 'approved'
-          AND account_status = 'Active'
-          AND is_deleted = 0
-      `);
-
-      const today = new Date().toISOString().slice(0, 10);
-      const currentMonth = today.slice(0, 7);
-      const dueDateObj = new Date();
-      dueDateObj.setDate(dueDateObj.getDate() + 10);
-      const dueDateStr = dueDateObj.toISOString().slice(0, 10);
-
-      for (const s of students) {
-        const courseTitle = s.course_class || "Monthly Tuition";
-        const amount = Number(String(s.fee || "0").replace(/[^0-9.]/g, ""));
-        if (amount <= 0) continue;
-
-        // Prevent duplicate monthly invoice in the same month
-        const existing = await authQuery(
-          `SELECT id FROM invoices
-           WHERE student_id = ?
-             AND billing_type = 'monthly'
-             AND DATE_FORMAT(COALESCE(invoice_date, created_at), '%Y-%m') = ?
-           LIMIT 1`,
-          [s.id, currentMonth]
-        );
-        if (existing.length > 0) continue;
-
-        const tempNo = `INV-TMP-${Date.now()}-${s.id}`;
-        const result = await authQuery(
-          `INSERT INTO invoices
-            (invoice_number, student_id, course_title, billing_type, currency, course_fee, previous_balance, discount, total_due, invoice_date, due_date, due_time, status)
-           VALUES (?, ?, ?, 'monthly', 'USD', ?, 0, 0, ?, ?, ?, '23:59:59', 'Unpaid')`,
-          [tempNo, s.id, courseTitle, amount, amount, today, dueDateStr]
-        );
-
-        const invoiceNumber = generateInvoiceNumber(result.insertId);
-        await authQuery(
-          `UPDATE invoices SET invoice_number = ? WHERE id = ?`,
-          [invoiceNumber, result.insertId]
-        );
-
-        try {
-          await sendInvoiceEmail({
-            to: s.email,
-            studentName: s.name,
-            invoiceNumber,
-            courseTitle,
-            totalDue: amount,
-            currency: "USD",
-            dueDate: dueDateStr,
-            status: "Unpaid",
-          });
-          console.log(`Auto-invoice ${invoiceNumber} created & emailed to ${s.email}`);
-        } catch (mailErr) {
-          console.error(`Failed to email invoice ${invoiceNumber} to ${s.email}:`, mailErr.message);
-        }
-      }
-    } catch (err) {
-      console.error("Auto-invoice cron error:", err);
-    }
+    attachments: [
+      {
+        filename: fileName,
+        content: pdfBuffer,
+        contentType: "application/pdf",
+      },
+    ],
   });
 }
 
