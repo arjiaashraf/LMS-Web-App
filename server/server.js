@@ -124,16 +124,29 @@ const receiptUpload = multer({
   }
 });
 
+const useSsl =
+  process.env.DB_SSL === "true" ||
+  String(process.env.DB_HOST || "").includes("tidbcloud.com");
 
 const db = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
+  port: Number(process.env.DB_PORT || 4000),
   user: process.env.DB_USER || "root",
   password: process.env.DB_PASSWORD || "",
   database: process.env.DB_NAME || "app_db",
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  ...(useSsl
+    ? {
+        ssl: {
+          minVersion: "TLSv1.2",
+          rejectUnauthorized: true,
+        },
+      }
+    : {}),
 });
+
 db.getConnection((err, connection) => {
   if (err) {
     console.error("Database connection failed:", {
