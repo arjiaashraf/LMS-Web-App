@@ -12,8 +12,7 @@ const jwt = require('jsonwebtoken');
 
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
-
-
+const whatsappRoutes = require("./routes/whatsapp.routes");
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
@@ -40,6 +39,7 @@ app.use(
     credentials: true
   })
 );
+
 const allowedOrigins = (
   process.env.FRONTEND_URL ||
   "http://localhost:5173,http://localhost:5174,https://lms-web-app-phi.vercel.app"
@@ -125,30 +125,15 @@ const receiptUpload = multer({
 });
 
 
-// MySQL Database Connection
-// MySQL Database Connection
-
-
 const db = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || "root",
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME || "lms_database",
-
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "app_db",
   waitForConnections: true,
-  connectionLimit: 5,
+  connectionLimit: 10,
   queueLimit: 0,
-
-  enableKeepAlive: true,
-
-  ssl: process.env.DB_SSL === "true"
-    ? { minVersion: "TLSv1.2" }
-    : undefined,
 });
-
-
-
 db.getConnection((err, connection) => {
   if (err) {
     console.error("Database connection failed:", {
@@ -161,8 +146,6 @@ db.getConnection((err, connection) => {
   console.log("Database connection successful");
   connection.release();
 });
-
-
 /* ========== CAMPUS 95 AUTH HELPERS ========== */
 
 const EMAIL_OTP_MINUTES = 10;
@@ -1280,15 +1263,16 @@ const campus95SecurityGate = async (req, res, next) => {
   // Only these API routes are public.
   // Only these API routes are public.
   const publicRoutes = new Set([
-  "POST /api/login",
-  "POST /api/register",
-  "POST /api/auth/verify-email",
-  "POST /api/auth/resend-otp",
-  "POST /api/forgot-password",
-  "POST /api/reset-password",
+  "POST /login",
+  "POST /register",
+  "POST /auth/verify-email",
+  "POST /auth/resend-otp",
+  "POST /forgot-password",
+  "POST /reset-password",
   "GET /payment-settings",
-  "GET /api/payment-settings",
   "GET /student/courses",
+  "GET /whatsapp/webhook",
+  "POST /whatsapp/webhook",
 ]);
 
   if (publicRoutes.has(`${method} ${apiPath}`)) {
@@ -1588,6 +1572,10 @@ const campus95FinalApiGuard = (req, res, next) => {
   const route = req.path;
   const method = req.method.toUpperCase();
 
+  if (route === "/whatsapp/webhook" || route.startsWith("/whatsapp/")) {
+    return next();
+  }
+
   // Disable diagnostic endpoints.
   if (
     route === "/debug/database" ||
@@ -1597,7 +1585,6 @@ const campus95FinalApiGuard = (req, res, next) => {
       message: "Not found."
     });
   }
-
   // Explicit public routes.
  const publicRoutes = new Set([
   "POST /login",
@@ -3568,13 +3555,12 @@ app.post('/api/student/enroll-batch',
 
     const receipt = req.file;
 
-    const removeReceipt = () => {
-      if (receipt) {
-        fs.unlink(receipt.path, (err) => {
-          if (err) console.error("Receipt cleanup error:", err);
-        });
-      }
-    };
+    const removeReceipt = (receipt) => {
+  if (!receipt) return;
+  if (receipt.path) {
+    fs.unlink(receipt.path, () => {});
+  }
+};
 
     if (
       !student_id ||
@@ -11804,6 +11790,15 @@ if (!process.env.VERCEL) {
     }
   });
 }
+
+app.use("/api/whatsapp", (req, res, next) => {
+  if (req.path === "/webhook") {
+    return whatsappRoutes(req, res, next);
+  }
+  return authenticateToken(req, res, () => {
+    authorizeRoles("admin")(req, res, () => whatsappRoutes(req, res, next));
+  });
+});
 
 // START SERVER
 const PORT = process.env.PORT || 5000;
