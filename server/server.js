@@ -11676,8 +11676,6 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
 });
 
 const cron = require("node-cron");
-const PDFDocument = require("pdfkit");
-
 function buildInvoicePdfBuffer({
   studentName,
   invoiceNumber,
@@ -11690,23 +11688,31 @@ function buildInvoicePdfBuffer({
   rejectionReason,
 }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ margin: 40 });
-    const chunks = [];
-    doc.on("data", (c) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
+    (async () => {
+      try {
+        const pdfkitModule = await import("pdfkit");
+        const PDFDocument = pdfkitModule.default || pdfkitModule;
+        const doc = new PDFDocument({ margin: 40 });
+        const chunks = [];
+        doc.on("data", (c) => chunks.push(c));
+        doc.on("end", () => resolve(Buffer.concat(chunks)));
+        doc.on("error", reject);
 
-    doc.fontSize(18).text("Campus 95 - Invoice");
-    doc.moveDown(0.5);
-    doc.fontSize(11).text(`Status: ${status}`);
-    doc.text(`Invoice #: ${invoiceNumber}`);
-    if (receiptNumber) doc.text(`Receipt #: ${receiptNumber}`);
-    doc.text(`Student: ${studentName || "Student"}`);
-    doc.text(`Course(s): ${courseTitle}`);
-    doc.text(`Amount: ${currency} ${Number(totalDue).toFixed(2)}`);
-    if (dueDate) doc.text(`Due Date: ${dueDate}`);
-    if (rejectionReason) doc.text(`Reason: ${rejectionReason}`);
-    doc.end();
+        doc.fontSize(18).text("Campus 95 - Invoice");
+        doc.moveDown(0.5);
+        doc.fontSize(11).text(`Status: ${status}`);
+        doc.text(`Invoice #: ${invoiceNumber}`);
+        if (receiptNumber) doc.text(`Receipt #: ${receiptNumber}`);
+        doc.text(`Student: ${studentName || "Student"}`);
+        doc.text(`Course(s): ${courseTitle}`);
+        doc.text(`Amount: ${currency} ${Number(totalDue).toFixed(2)}`);
+        if (dueDate) doc.text(`Due Date: ${dueDate}`);
+        if (rejectionReason) doc.text(`Reason: ${rejectionReason}`);
+        doc.end();
+      } catch (err) {
+        reject(err);
+      }
+    })();
   });
 }
 
