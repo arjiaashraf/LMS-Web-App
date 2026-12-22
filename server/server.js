@@ -11983,7 +11983,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
 });
 
 // 4a. GET /api/teacher/salary-slips
-app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor"), async (req, res) => {
+app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
