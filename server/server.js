@@ -12022,7 +12022,7 @@ app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instruct
 // 4b. GET /api/teacher/salary-slips/:id/pdf
 app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
-    const [slip] = await authQuery(s
+    const [slip] = await authQuery(
       `SELECT s.*, u.name AS teacher_name
        FROM teacher_salary_slips s
        JOIN users u ON u.id = s.teacher_id
