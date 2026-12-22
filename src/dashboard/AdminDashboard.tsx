@@ -1,7 +1,20 @@
 import {
-  LayoutDashboard, Users, GraduationCap, BookOpen,
-  ClipboardList, CalendarCheck, FileText,
-  LogOut, Menu, Video, BarChart3, X, CheckCircle, Headphones, DollarSign
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  BookOpen,
+  ClipboardList,
+  CalendarCheck,
+  FileText,
+  LogOut,
+  Menu,
+  Video,
+  BarChart3,
+  X,
+  CheckCircle,
+  Headphones,
+  DollarSign,
+  MessageSquare,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
@@ -33,8 +46,9 @@ const navigation = [
   { name: "Attendance", path: "/attendance", icon: CalendarCheck },
   { name: "Tests & Results", path: "/exams", icon: FileText },
   { name: "Online Classes", path: "/announcements", icon: Video },
+  { name: "WhatsApp Logs", path: "/admin/whatsapp", icon: MessageSquare },
   { name: "Complaints", path: "/admin/complaints", icon: Headphones },
-  { name: "Reports", path: "/reports", icon: BarChart3 }
+  { name: "Reports", path: "/reports", icon: BarChart3 },
 ];
 
 function AdminDashboard() {
@@ -51,7 +65,7 @@ function AdminDashboard() {
     totalStudents: 0,
     totalTeachers: 0,
     pendingUsers: 0,
-    activeCourses: 0
+    activeCourses: 0,
   });
 
   const [loadingStats, setLoadingStats] = useState(true);
@@ -59,6 +73,7 @@ function AdminDashboard() {
 
   const logout = useCallback(() => {
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
     navigate("/login", { replace: true });
   }, [navigate]);
 
@@ -118,7 +133,7 @@ function AdminDashboard() {
         totalStudents: Number(data.totalStudents ?? 0),
         totalTeachers: Number(data.totalTeachers ?? 0),
         pendingUsers: Number(data.pendingUsers ?? 0),
-        activeCourses: Number(data.activeCourses ?? 0)
+        activeCourses: Number(data.activeCourses ?? 0),
       });
 
       setStatsError("");
@@ -148,10 +163,9 @@ function AdminDashboard() {
     setApprovingId(id);
 
     try {
-      const response = await apiFetch(
-        `/api/admin/approve-user/${id}`,
-        { method: "PUT" }
-      );
+      const response = await apiFetch(`/api/admin/approve-user/${id}`, {
+        method: "PUT",
+      });
 
       const data = await response.json();
 
@@ -161,15 +175,10 @@ function AdminDashboard() {
 
       alert(data.message || "User approved successfully!");
 
-      await Promise.all([
-        fetchPendingUsers(),
-        fetchStats()
-      ]);
+      await Promise.all([fetchPendingUsers(), fetchStats()]);
     } catch (error) {
       console.error("Approval error:", error);
-      alert(
-        error instanceof Error ? error.message : "Approval failed."
-      );
+      alert(error instanceof Error ? error.message : "Approval failed.");
     } finally {
       setApprovingId(null);
     }
@@ -181,12 +190,8 @@ function AdminDashboard() {
     }
   };
 
-  const SidebarNavigation = ({
-    mobile = false
-  }: {
-    mobile?: boolean;
-  }) => (
-    <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+  const SidebarNavigation = ({ mobile = false }: { mobile?: boolean }) => (
+    <nav className="flex-1 space-y-2 overflow-y-auto p-4">
       {navigation.map((item) => {
         const Icon = item.icon;
         const active = location.pathname === item.path;
@@ -196,7 +201,7 @@ function AdminDashboard() {
             key={item.path}
             to={item.path}
             onClick={() => mobile && setMobileMenu(false)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition ${
+            className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 transition ${
               active
                 ? "bg-blue-600 text-white"
                 : "text-slate-300 hover:bg-slate-800 hover:text-white"
@@ -211,12 +216,12 @@ function AdminDashboard() {
   );
 
   const Branding = () => (
-    <div className="h-24 shrink-0 flex items-center justify-center px-4 border-b border-slate-700">
-      <div className="w-full max-w-[210px] h-[70px] bg-white rounded-xl flex items-center justify-center px-3 shadow-sm">
+    <div className="flex h-24 shrink-0 items-center justify-center border-b border-slate-700 px-4">
+      <div className="flex h-[70px] w-full max-w-[210px] items-center justify-center rounded-xl bg-white px-3 shadow-sm">
         <img
           src="/campus95-logo.png"
           alt="Campus 95 - Success Ahead"
-          className="w-full h-full object-contain"
+          className="h-full w-full object-contain"
         />
       </div>
     </div>
@@ -229,7 +234,7 @@ function AdminDashboard() {
       description: "Active database count",
       icon: Users,
       tone: "text-blue-600 bg-blue-100",
-      descriptionTone: "text-green-600"
+      descriptionTone: "text-green-600",
     },
     {
       label: "Teachers",
@@ -237,7 +242,7 @@ function AdminDashboard() {
       description: "Active database count",
       icon: GraduationCap,
       tone: "text-purple-600 bg-purple-100",
-      descriptionTone: "text-green-600"
+      descriptionTone: "text-green-600",
     },
     {
       label: "Active Courses",
@@ -245,7 +250,7 @@ function AdminDashboard() {
       description: "Published courses in database",
       icon: BookOpen,
       tone: "text-green-600 bg-green-100",
-      descriptionTone: "text-blue-600"
+      descriptionTone: "text-blue-600",
     },
     {
       label: "Pending Approvals",
@@ -253,21 +258,22 @@ function AdminDashboard() {
       description: "Needs attention",
       icon: ClipboardList,
       tone: "text-orange-600 bg-orange-100",
-      descriptionTone: "text-orange-600"
-    }
+      descriptionTone: "text-orange-600",
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex">
+    <div className="flex min-h-screen bg-slate-100">
       {/* DESKTOP SIDEBAR */}
-      <aside className="hidden md:flex w-64 bg-slate-900 text-white flex-col fixed left-0 top-0 bottom-0">
+      <aside className="fixed bottom-0 left-0 top-0 hidden w-64 flex-col bg-slate-900 text-white md:flex">
         <Branding />
         <SidebarNavigation />
 
-        <div className="p-4 border-t border-slate-700">
+        <div className="border-t border-slate-700 p-4">
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-600 hover:text-white transition"
+            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-slate-300 transition hover:bg-red-600 hover:text-white"
           >
             <LogOut size={20} />
             <span className="font-medium">Logout</span>
@@ -283,10 +289,11 @@ function AdminDashboard() {
             onClick={() => setMobileMenu(false)}
           />
 
-          <aside className="relative w-72 h-full bg-slate-900 text-white flex flex-col">
+          <aside className="relative flex h-full w-72 flex-col bg-slate-900 text-white">
             <div className="relative">
               <Branding />
               <button
+                type="button"
                 onClick={() => setMobileMenu(false)}
                 aria-label="Close menu"
                 className="absolute right-2 top-2 text-slate-300 hover:text-white"
@@ -297,10 +304,11 @@ function AdminDashboard() {
 
             <SidebarNavigation mobile />
 
-            <div className="p-4 border-t border-slate-700">
+            <div className="border-t border-slate-700 p-4">
               <button
+                type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-600 hover:text-white"
+                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-slate-300 hover:bg-red-600 hover:text-white"
               >
                 <LogOut size={20} />
                 Logout
@@ -311,12 +319,13 @@ function AdminDashboard() {
       )}
 
       {/* MAIN CONTENT */}
-      <div className="flex-1 min-w-0 md:ml-64">
-        <header className="h-20 bg-white border-b flex items-center justify-between px-6">
+      <div className="min-w-0 flex-1 md:ml-64">
+        <header className="flex h-20 items-center justify-between border-b bg-white px-6">
           <div className="flex items-center gap-4">
             <button
+              type="button"
               onClick={() => setMobileMenu(true)}
-              className="md:hidden p-2 rounded-lg hover:bg-slate-100"
+              className="rounded-lg p-2 hover:bg-slate-100 md:hidden"
               aria-label="Open menu"
             >
               <Menu size={24} />
@@ -333,16 +342,14 @@ function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:block text-right">
+            <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-800">
                 Administrator
               </p>
-              <p className="text-xs text-slate-500">
-                Super Admin
-              </p>
+              <p className="text-xs text-slate-500">Super Admin</p>
             </div>
 
-            <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 font-bold text-white">
               A
             </div>
           </div>
@@ -350,8 +357,8 @@ function AdminDashboard() {
 
         <main className="p-6">
           {/* PENDING ACCOUNT APPROVALS */}
-          <section className="mb-6 bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
-            <div className="p-6 border-b bg-amber-50 flex justify-between items-center gap-3">
+          <section className="mb-6 overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between gap-3 border-b bg-amber-50 p-6">
               <div>
                 <h2 className="text-lg font-bold text-amber-900">
                   Pending Account Approvals
@@ -361,32 +368,32 @@ function AdminDashboard() {
                 </p>
               </div>
 
-              <span className="bg-amber-200 text-amber-800 text-xs font-semibold px-3 py-1 rounded-full">
+              <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-semibold text-amber-800">
                 {pendingUsers.length} Pending
               </span>
             </div>
 
             <div className="p-6">
               {loadingPending ? (
-                <p className="text-slate-500 text-center py-4">
+                <p className="py-4 text-center text-slate-500">
                   Loading pending accounts...
                 </p>
               ) : pendingError ? (
                 <p
                   role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 text-red-700 p-3 text-sm"
+                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                 >
                   {pendingError}
                 </p>
               ) : pendingUsers.length === 0 ? (
-                <p className="text-slate-500 text-center py-4">
+                <p className="py-4 text-center text-slate-500">
                   No pending accounts right now.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full border-collapse text-left">
                     <thead>
-                      <tr className="border-b text-slate-600 text-sm">
+                      <tr className="border-b text-sm text-slate-600">
                         <th className="pb-3 font-semibold">Name</th>
                         <th className="pb-3 font-semibold">Email</th>
                         <th className="pb-3 font-semibold">Role</th>
@@ -399,25 +406,15 @@ function AdminDashboard() {
 
                     <tbody className="divide-y text-slate-700">
                       {pendingUsers.map((user) => {
-                        const verified =
-                          Number(user.email_verified) === 1;
+                        const verified = Number(user.email_verified) === 1;
 
                         return (
-                          <tr
-                            key={user.id}
-                            className="hover:bg-slate-50"
-                          >
-                            <td className="py-3 font-medium">
-                              {user.name}
-                            </td>
-
-                            <td className="py-3 text-slate-500">
-                              {user.email}
-                            </td>
-
+                          <tr key={user.id} className="hover:bg-slate-50">
+                            <td className="py-3 font-medium">{user.name}</td>
+                            <td className="py-3 text-slate-500">{user.email}</td>
                             <td className="py-3 capitalize">
                               <span
-                                className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                                   user.role === "instructor"
                                     ? "bg-purple-100 text-purple-700"
                                     : "bg-blue-100 text-blue-700"
@@ -426,21 +423,17 @@ function AdminDashboard() {
                                 {user.role}
                               </span>
                             </td>
-
                             <td className="py-3">
-                              <span className="px-2.5 py-1 text-xs rounded-full bg-orange-100 text-orange-700 font-medium">
+                              <span className="rounded-full bg-orange-100 px-2.5 py-1 text-xs font-medium text-orange-700">
                                 {user.status}
                               </span>
                             </td>
-
                             <td className="py-3 text-right">
                               <button
                                 type="button"
                                 onClick={() => void handleApprove(user.id)}
-                                disabled={
-                                  approvingId !== null || !verified
-                                }
-                                className="inline-flex items-center gap-1.5 bg-green-600 text-white px-3.5 py-1.5 rounded-lg text-sm font-medium hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled={approvingId !== null || !verified}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-1.5 text-sm font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <CheckCircle size={16} />
                                 {approvingId === user.id
@@ -463,40 +456,34 @@ function AdminDashboard() {
           {statsError && (
             <p
               role="alert"
-              className="mb-4 rounded-lg bg-red-50 border border-red-200 text-red-700 p-3 text-sm"
+              className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
             >
               {statsError}
             </p>
           )}
 
           {/* REAL DATABASE STATISTICS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {statCards.map((card) => {
               const Icon = card.icon;
 
               return (
                 <div
                   key={card.label}
-                  className="bg-white rounded-xl p-6 shadow-sm"
+                  className="rounded-xl bg-white p-6 shadow-sm"
                 >
-                  <div className="flex justify-between items-start gap-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm text-slate-500">
-                        {card.label}
-                      </p>
-
-                      <h2 className="text-3xl font-bold text-slate-800 mt-2">
+                      <p className="text-sm text-slate-500">{card.label}</p>
+                      <h2 className="mt-2 text-3xl font-bold text-slate-800">
                         {loadingStats ? "..." : card.value}
                       </h2>
-
-                      <p
-                        className={`text-sm mt-2 ${card.descriptionTone}`}
-                      >
+                      <p className={`mt-2 text-sm ${card.descriptionTone}`}>
                         {card.description}
                       </p>
                     </div>
 
-                    <div className={`p-3 rounded-lg ${card.tone}`}>
+                    <div className={`rounded-lg p-3 ${card.tone}`}>
                       <Icon size={23} />
                     </div>
                   </div>
