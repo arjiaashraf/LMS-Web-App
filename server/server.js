@@ -66,6 +66,9 @@ const corsOptions = {
   optionsSuccessStatus: 204,
 };
 
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
 // Limit repeated authentication requests.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
