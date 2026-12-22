@@ -11820,7 +11820,7 @@ function formatSalaryMonthLabel(yyyyMm) {
 }
 
 // 1. POST /api/admin/salary-slips
-app.post("/api/admin/salary-slips", authMiddleware, requireRole("admin"), async (req, res) => {
+app.post("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), async (req, res) => {
   try {
     const {
       teacher_id,
@@ -11914,7 +11914,7 @@ app.post("/api/admin/salary-slips", authMiddleware, requireRole("admin"), async 
 });
 
 // 2. GET /api/admin/salary-slips
-app.get("/api/admin/salary-slips", authMiddleware, requireRole("admin"), async (req, res) => {
+app.get("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), async (req, res) => {
   try {
     const { month, status, teacherId } = req.query;
     const where = [];
@@ -11940,7 +11940,7 @@ app.get("/api/admin/salary-slips", authMiddleware, requireRole("admin"), async (
 });
 
 // 3. PATCH /api/admin/salary-slips/:id/pay
-app.patch("/api/admin/salary-slips/:id/pay", authMiddleware, requireRole("admin"), async (req, res) => {
+app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("admin"), async (req, res) => {
   try {
     const { id } = req.params;
     const { payment_method = "Bank Transfer", transaction_ref = "" } = req.body;
@@ -11983,7 +11983,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authMiddleware, requireRole("admin"
 });
 
 // 4a. GET /api/teacher/salary-slips
-app.get("/api/teacher/salary-slips", authMiddleware, requireRole("teacher"), async (req, res) => {
+app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor"), async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
@@ -12001,7 +12001,7 @@ app.get("/api/teacher/salary-slips", authMiddleware, requireRole("teacher"), asy
 });
 
 // 4b. GET /api/teacher/salary-slips/:id/pdf
-app.get("/api/teacher/salary-slips/:id/pdf", authMiddleware, requireRole("teacher"), async (req, res) => {
+app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor"), async (req, res) => {
   try {
     const [[slip]] = await db.query(
       `SELECT s.*, u.name AS teacher_name
