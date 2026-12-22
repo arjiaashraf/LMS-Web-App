@@ -1234,6 +1234,25 @@ const route = `${req.baseUrl}${req.path}`.replace(/^\/api(?=\/)/, "");
       return ownId(teacherComplaints[1]) ? next() : deny();
     }
 
+    if (
+      method === "GET" &&
+      (
+        route === "/teacher/salary-slips" ||
+        /^\/teacher\/salary-slips\/\d+\/pdf$/.test(route)
+      )
+    ) {
+      return next();
+    }
+
+    // Unrecognized instructor API: DENY BY DEFAULT.
+    return res.status(403).json({
+      message: "Instructor route needs authorization policy."
+    });
+
+    // Unrecognized instructor API: DENY BY DEFAULT.
+    return res.status(403).json({
+      message: "Instructor route needs authorization policy."
+    });
     // Unrecognized instructor API: DENY BY DEFAULT.
     return res.status(403).json({
       message: "Instructor route needs authorization policy."
