@@ -11814,13 +11814,13 @@ function buildSalarySlipPdfBuffer(slip) {
 }
 
 async function sendSalarySlipEmail({ slip, toEmail, isPaid = false }) {
-  if (!toEmail || !process.env.SMTP_USER || typeof transporter === "undefined") return;
+  if (!toEmail || !process.env.SMTP_USER || typeof mailTransport === "undefined") return;
   const pdfBuffer = await buildSalarySlipPdfBuffer(slip);
   const subject = isPaid
     ? `Salary Paid — ${slip.slip_number} (${slip.salary_month}) - Campus 95`
     : `Salary Slip Generated — ${slip.slip_number} (${slip.salary_month}) - Campus 95`;
 
-  await transporter.sendMail({
+  await mailTransport.sendMail({
     from: process.env.EMAIL_FROM || process.env.SMTP_USER,
     to: toEmail,
     subject,
@@ -11857,7 +11857,7 @@ app.post("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), 
       return res.status(400).json({ message: "teacher_id and salary_month (YYYY-MM) are required." });
     }
 
-    const [[teacher]] = await db.query(
+    const [teacher] = await authQuery(
       "SELECT id, name, email, role FROM users WHERE id = ? LIMIT 1",
       [teacher_id]
     );
@@ -11875,7 +11875,7 @@ app.post("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), 
     const seq = String(Math.floor(1000 + Math.random() * 9000));
     const slipNumber = `SAL-${year}-${seq}`;
 
-    const [result] = await db.query(
+    const result = await authQuery(
       `INSERT INTO teacher_salary_slips (
         slip_number, teacher_id, salary_month, assigned_students, rate_per_student,
         gross_salary, bonus, advance_deduction, fine, net_salary, currency,
@@ -11950,7 +11950,7 @@ app.get("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), a
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY s.created_at DESC
     `;
-    const [rows] = await db.query(sql, params);
+    const rows = await authQuery(sql, params);
     return res.json({ slips: rows });
   } catch (err) {
     console.error("List salary slips error:", err);
@@ -11964,7 +11964,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
     const { id } = req.params;
     const { payment_method = "Bank Transfer", transaction_ref = "" } = req.body;
 
-    const [[slip]] = await db.query(
+    const [slip] = await authQuery(
       `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
        FROM teacher_salary_slips s
        JOIN users u ON u.id = s.teacher_id
@@ -11973,7 +11973,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
     );
     if (!slip) return res.status(404).json({ message: "Salary slip not found." });
 
-    await db.query(
+    await authQuery(
       `UPDATE teacher_salary_slips
        SET status = 'Paid', payment_method = ?, transaction_ref = ?, paid_at = NOW()
        WHERE id = ?`,
@@ -12004,7 +12004,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
 /// 4a. GET /api/teacher/salary-slips
 app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
-    const [rows] = await db.query(
+    const rows = await authQuery(
       `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
        FROM teacher_salary_slips s
        JOIN users u ON u.id = s.teacher_id
@@ -12022,7 +12022,7 @@ app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instruct
 // 4b. GET /api/teacher/salary-slips/:id/pdf
 app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
-    const [[slip]] = await db.query(
+    const [slip] = await authQuery(s
       `SELECT s.*, u.name AS teacher_name
        FROM teacher_salary_slips s
        JOIN users u ON u.id = s.teacher_id
