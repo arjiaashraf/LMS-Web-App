@@ -483,7 +483,7 @@ app.use("/api/student", async (req, res, next) => {
       );
       if (Number(rows[0]?.lms_locked) === 1) {
         return res.status(403).json({
-          message: "Fee overdue hone ki wajah se access locked hai. My Payments mein receipt upload karein.",
+          message: "Access is locked because a fee is overdue. Please upload your receipt in My Payments.",
           lms_locked: true
         });
       }
@@ -11793,10 +11793,10 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
       [invoiceId, req.user.id]
     );
     if (!owned.length) {
-      return res.status(403).json({ message: "Ye invoice aap ki nahi hai." });
+      return res.status(403).json({ message: "This invoice does not belong to you." });
     }
     if (owned[0].status === "Paid") {
-      return res.status(409).json({ message: "Ye invoice pehle hi Paid hai." });
+      return res.status(409).json({ message: "This invoice is already paid." });
     }
 
     // 1. Invoice update karein
@@ -11880,9 +11880,8 @@ function buildSalarySlipPdfBuffer(slip) {
 
         // Header
         let y = 42;
-        doc.fillColor(navy).font("Helvetica-Bold").fontSize(20).text("CAMPUS 95", left, y);
-        doc.fillColor(orange).font("Helvetica").fontSize(9.5).text("Online Education & Learning", left, y + 23);
-        y += 42;
+        doc.image(require("./logo"), left, y - 12, { width: 120 });
+        y += 58;
         doc.moveTo(left, y).lineTo(left + pageWidth, y).lineWidth(1.5).strokeColor(orange).stroke();
 
         // Title Banner
@@ -12208,16 +12207,15 @@ function buildInvoicePdfBuffer({
 
         // Top Header: CAMPUS 95 (left) + FEE INVOICE (right)
         let y = 42;
-        doc.fillColor(navy).font("Helvetica-Bold").fontSize(18).text("CAMPUS 95", left, y);
-        doc.fillColor(orange).font("Helvetica").fontSize(9).text("Success Ahead", left, y + 20);
+        doc.image(require("./logo"), left, y - 14, { width: 120 });
 
         doc
           .fillColor(navy)
           .font("Helvetica-Bold")
           .fontSize(18)
-          .text("FEE INVOICE", left, y + 4, { width: pageWidth, align: "right" });
+          .text("FEE INVOICE", left, y + 16, { width: pageWidth, align: "right" });
 
-        y += 38;
+        y += 56;
         doc.moveTo(left, y).lineTo(left + pageWidth, y).lineWidth(1.5).strokeColor(orange).stroke();
 
         // Invoice Meta

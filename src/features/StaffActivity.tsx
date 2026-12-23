@@ -13,15 +13,15 @@ export default function StaffActivity() {
   const [email, setEmail] = useState("");
 
   return (
-    <Page title="Staff & Activity Log" note="Kaun kya kar sakta hai, aur kis ne kya kiya.">
-      <Card title="Accountant add karein">
-        <p className="mb-3 text-sm text-slate-500">Accountant ko sirf Payments ka page aur payments ka data milta hai.</p>
+    <Page title="Staff & Activity Log" note="Who can do what, and who did what.">
+      <Card title="Add accountant">
+        <p className="mb-3 text-sm text-slate-500">An accountant can only see the Payments page and payment data.</p>
         <div className="flex flex-wrap items-end gap-3">
-          <Label text="Naam"><input className={field} value={name} onChange={(e) => setName(e.target.value)} /></Label>
+          <Label text="Name"><input className={field} value={name} onChange={(e) => setName(e.target.value)} /></Label>
           <Label text="Email"><input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} /></Label>
           <button type="button" className={btn} disabled={!name || !email}
             onClick={() => void run(() => api("/api/x/staff", "POST", { name, email }), () => { setName(""); setEmail(""); staff.reload(); })}>
-            Add karein
+            Add
           </button>
         </div>
         <Problem text={staff.error} />
@@ -32,20 +32,20 @@ export default function StaffActivity() {
               <span className="text-slate-500">{s.staff_role === "accountant" ? "Accountant" : "Admin"}</span>
               {s.staff_role === "accountant" && (
                 <button type="button" className={btnLight}
-                  onClick={() => { if (window.confirm(`${s.name} ka access band karein?`)) void run(() => api(`/api/x/staff/${s.id}`, "DELETE"), staff.reload); }}>
-                  Access band
+                  onClick={() => { if (window.confirm(`Remove access for ${s.name}?`)) void run(() => api(`/api/x/staff/${s.id}`, "DELETE"), staff.reload); }}>
+                  Remove access
                 </button>
               )}
             </li>
           ))}
         </ul>
       </Card>
-      <Card title="Activity log (aakhri 500)">
+      <Card title="Activity log (last 500)">
         <Problem text={log.error} />
         {table.bar}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead><tr>{["Kab", "Kaun", "Kya", "Detail"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+            <thead><tr>{["When", "Who", "Action", "Detail"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
             <tbody className="divide-y">
               {table.rows.map((e) => (
                 <tr key={e.id}>

@@ -26,7 +26,7 @@ export async function download(path: string, name: string) {
     const response = await apiFetch(path);
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.message || "Download nahi ho saka.");
+      throw new Error(data.message || "Download failed.");
     }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(await response.blob());

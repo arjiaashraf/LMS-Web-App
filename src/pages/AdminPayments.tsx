@@ -403,8 +403,8 @@ function AdminPayments() {
       title,
       sent: Boolean(whatsapp?.sent),
       note: whatsapp?.sent
-        ? "WhatsApp par PDF automatically bhej di gayi hai."
-        : `Automatic send nahi hua${whatsapp?.reason ? `: ${whatsapp.reason}` : "."} Button se bhejein.`,
+        ? "The PDF was sent on WhatsApp automatically."
+        : `Not sent automatically${whatsapp?.reason ? `: ${whatsapp.reason}` : "."} Use the button to send it.`,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -434,7 +434,7 @@ function AdminPayments() {
         alert(data.message || "Failed to generate salary slip.");
         return;
       }
-      announce("salary", data.slip.id, "Salary slip ban gayi.", data.whatsapp);
+      announce("salary", data.slip.id, "Salary slip created.", data.whatsapp);
       setSlipForm((prev) => ({
         ...prev,
         assigned_students: "0",
@@ -517,7 +517,7 @@ function AdminPayments() {
       });
       const data = await res.json();
       if (res.ok) {
-        announce("payroll", data.id, "Salary record save ho gaya.", data.whatsapp);
+        announce("payroll", data.id, "Salary record saved.", data.whatsapp);
         setSalaryForm({
           ...salaryForm,
           employee_id: "",
@@ -664,7 +664,7 @@ function AdminPayments() {
       });
       const data = await response.json();
       if (response.ok) {
-        announce("invoice", data.id, `Invoice ${data.invoice_number} ban gayi.`, data.whatsapp);
+        announce("invoice", data.id, `Invoice ${data.invoice_number} created.`, data.whatsapp);
         setShowCreateInvoice(false);
         setSelectedCourses({});
         setInvoiceForm({
@@ -1079,7 +1079,7 @@ function AdminPayments() {
             <WhatsAppButton
               kind={created.kind}
               id={created.id}
-              label={created.sent ? "Chat kholein" : "WhatsApp par bhejein"}
+              label={created.sent ? "Open chat" : "Send on WhatsApp"}
             />
             <button
               type="button"
@@ -1184,7 +1184,7 @@ function AdminPayments() {
               }}
               className="rounded-lg border px-3 py-1.5 text-sm font-semibold text-[#002855] hover:bg-slate-50"
             >
-              Excel download
+              Download Excel
             </button>
           </div>
 

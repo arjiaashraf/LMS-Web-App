@@ -55,7 +55,8 @@
 }
 
 .c95-anim-in {
-  animation: c95FadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* "backwards": a transform left on the page would trap pop-ups inside it */
+  animation: c95FadeUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .c95-card {

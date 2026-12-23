@@ -106,10 +106,7 @@ export default function SalarySlipModal({
         {/* Scrollable Slip Body */}
         <div className="flex-1 overflow-y-auto p-6 print:overflow-visible">
           <div className="border-b-2 border-orange-500 pb-3">
-            <div className="text-2xl font-extrabold text-[#0b2545]">
-              CAMPUS <span className="text-orange-500">95</span>
-            </div>
-            <div className="text-xs text-slate-600">Online Education &amp; Learning</div>
+            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto object-contain" />
           </div>
 
           <div className="my-4 rounded bg-[#0b2545] py-2 text-center text-sm font-bold tracking-wider text-white">

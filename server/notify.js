@@ -61,14 +61,14 @@ async function loadDocument(kind, id) {
       amount: money(row.currency || "USD", row.total_due),
       period: dateText(row.due_date),
       text: kind === "reminder"
-        ? `Assalam-o-Alaikum ${row.person_name},\n\nYaad dahani: invoice ${row.invoice_number} ` +
-          `(${money(row.currency || "USD", row.total_due)}) ki due date ${dateText(row.due_date)} hai. ` +
-          `Meharbani karke fee jama karwa dein.\n\nCampus 95`
-        : `Assalam-o-Alaikum ${row.person_name},\n\n` +
+        ? `Dear ${row.person_name},\n\nThis is a reminder that invoice ${row.invoice_number} ` +
+          `(${money(row.currency || "USD", row.total_due)}) is due on ${dateText(row.due_date)}. ` +
+          `Please submit your fee.\n\nCampus 95`
+        : `Dear ${row.person_name},\n\n` +
         `Campus 95 fee invoice ${row.invoice_number}\n` +
         `Course: ${row.course_title}\n` +
         `Amount: ${money(row.currency || "USD", row.total_due)}\n` +
-        (paid ? `Status: Paid. JazakAllah!` : `Due date: ${dateText(row.due_date)}`),
+        (paid ? `Status: Paid. Thank you!` : `Due date: ${dateText(row.due_date)}`),
     };
   }
 
@@ -93,7 +93,7 @@ async function loadDocument(kind, id) {
     amount: money(row.currency || "PKR", row.net_salary),
     period: month,
     text:
-      `Assalam-o-Alaikum ${name},\n\n` +
+      `Dear ${name},\n\n` +
       `Campus 95 salary slip ${number}\n` +
       `Month: ${month}\n` +
       `Net salary: ${money(row.currency || "PKR", row.net_salary)}\n` +
@@ -153,7 +153,7 @@ async function sharePayload(kind, id, req) {
   const pdfUrl = publicPdfLink(kind, id, req);
   // Host hone se pehle localhost ka link student ke phone par nahi khulta.
   const local = /\/\/(localhost|127\.|0\.0\.0\.0|\[::1\]|10\.|192\.168\.)/.test(pdfUrl);
-  const message = local ? doc.text : `${doc.text}\n\nPDF (${LINK_DAYS} din tak): ${pdfUrl}`;
+  const message = local ? doc.text : `${doc.text}\n\nPDF (valid for ${LINK_DAYS} days): ${pdfUrl}`;
   return {
     doc,
     name: doc.name,
@@ -176,10 +176,10 @@ async function cloudSend(kind, doc) {
     : process.env.WHATSAPP_SALARY_TEMPLATE;
 
   if (!token || !phoneId || !template) {
-    return { sent: false, reason: "WhatsApp API abhi set nahi hai." };
+    return { sent: false, reason: "WhatsApp API is not set up yet." };
   }
   if (!doc.phone) {
-    return { sent: false, reason: "Sahi WhatsApp number save nahi hai." };
+    return { sent: false, reason: "No valid WhatsApp number is saved." };
   }
 
   const api = `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || "v21.0"}/${phoneId}`;
@@ -229,14 +229,14 @@ async function cloudSend(kind, doc) {
 async function autoSend(kind, id, req) {
   try {
     const share = await sharePayload(kind, id, req);
-    if (!share) return { sent: false, reason: "Record nahi mila." };
+    if (!share) return { sent: false, reason: "Record not found." };
 
     let result;
     try {
       result = await cloudSend(kind, share.doc);
     } catch (error) {
       console.error("WhatsApp send error:", error.message);
-      result = { sent: false, reason: "WhatsApp se connect nahi ho saka." };
+      result = { sent: false, reason: "Could not connect to WhatsApp." };
     }
 
     if (share.phone) {
@@ -254,7 +254,7 @@ async function autoSend(kind, id, req) {
              phone: share.phone, waUrl: share.waUrl, pdfUrl: share.pdfUrl };
   } catch (error) {
     console.error("WhatsApp prepare error:", error.message);
-    return { sent: false, reason: "WhatsApp message tayyar nahi ho saka." };
+    return { sent: false, reason: "Could not prepare the WhatsApp message." };
   }
 }
 
@@ -274,7 +274,7 @@ function register(app, injected) {
       return res.json(payload);
     } catch (error) {
       console.error("WhatsApp share error:", error);
-      return res.status(500).json({ message: "WhatsApp link nahi ban saka." });
+      return res.status(500).json({ message: "Could not create the WhatsApp link." });
     }
   });
 

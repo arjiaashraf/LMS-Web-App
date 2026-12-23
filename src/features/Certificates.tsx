@@ -14,32 +14,32 @@ export default function Certificates() {
   const [course, setCourse] = useState("");
 
   return (
-    <Page title="Certificates" note={isAdmin ? "Course poora hone par certificate issue karein." : "Aap ke course certificates."}>
+    <Page title="Certificates" note={isAdmin ? "Issue a certificate when a course is completed." : "Your course certificates."}>
       <Problem text={error} />
       {isAdmin && (
         <Card title="Issue certificate">
           <div className="flex flex-wrap items-end gap-3">
             <Label text="Student">
               <select className={field} value={student} onChange={(e) => setStudent(e.target.value)}>
-                <option value="">Student chunein</option>
+                <option value="">Select a student</option>
                 {data.students?.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.email})</option>)}
               </select>
             </Label>
             <Label text="Course">
               <select className={field} value={course} onChange={(e) => setCourse(e.target.value)}>
-                <option value="">Course chunein</option>
+                <option value="">Select a course</option>
                 {data.courses?.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
             </Label>
             <button type="button" className={btn} disabled={!student || !course}
               onClick={() => void run(() => api("/api/x/certificates", "POST", { student_id: student, course_id: course }), reload)}>
-              Issue karein
+              Issue
             </button>
           </div>
         </Card>
       )}
       <Card>
-        {!error && data.certificates.length === 0 && <Empty text="Abhi koi certificate nahi." />}
+        {!error && data.certificates.length === 0 && <Empty text="No certificates yet." />}
         <ul className="divide-y">
           {data.certificates.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -52,7 +52,7 @@ export default function Certificates() {
               </button>
               {isAdmin && (
                 <button type="button" className={btnLight}
-                  onClick={() => { if (window.confirm("Certificate delete karein?")) void run(() => api(`/api/x/certificates/${c.id}`, "DELETE"), reload); }}>
+                  onClick={() => { if (window.confirm("Delete this certificate?")) void run(() => api(`/api/x/certificates/${c.id}`, "DELETE"), reload); }}>
                   Delete
                 </button>
               )}

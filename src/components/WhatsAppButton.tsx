@@ -33,10 +33,10 @@ export default function WhatsAppButton({ kind, id, label = "WhatsApp" }: Props) 
     try {
       const response = await apiFetch(`/api/admin/whatsapp-share/${kind}/${id}`);
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "WhatsApp link nahi ban saka.");
+      if (!response.ok) throw new Error(data.message || "Could not create the WhatsApp link.");
       if (!data.waUrl) {
         throw new Error(
-          `${data.name} ka sahi WhatsApp number save nahi hai. Country code ke sath save karein, jaise +923001234567.`
+          `No valid WhatsApp number is saved for ${data.name}. Save it with the country code, e.g. +923001234567.`
         );
       }
       if (chat) chat.location.href = data.waUrl;
@@ -55,7 +55,7 @@ export default function WhatsAppButton({ kind, id, label = "WhatsApp" }: Props) 
       type="button"
       onClick={() => void open()}
       disabled={busy}
-      title="WhatsApp chat kholein (PDF ke sath)"
+      title="Open WhatsApp chat (with PDF)"
       className="inline-flex items-center gap-1 rounded bg-[#128c4a] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#0f7a40] disabled:opacity-50"
     >
       <MessageCircle size={13} />

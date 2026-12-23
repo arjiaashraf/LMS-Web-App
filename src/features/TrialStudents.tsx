@@ -10,18 +10,18 @@ type Trial = {
   teacher_id: number | null; teacher_name: string | null; meeting_link: string | null; reason: string | null;
   admin_notes: string | null; follow_up: string | null; created_at: string;
 };
-type Teacher = { id: number; name: string };
+type Teacher = { id: number; name: string; status: string; busy: boolean };
 type Batch = { id: number; timing_days: string; start_time: string; instructor_name: string };
 
 const today = () => new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10);
 
 function stage(t: Trial) {
   if (t.status === "New") return "New";
-  if (t.status === "Joined") return "Join kar liya";
-  if (t.status === "Not joined") return "Join nahi kiya";
+  if (t.status === "Joined") return "Joined";
+  if (t.status === "Not joined") return "Did not join";
   const day = Math.round((Date.parse(today()) - Date.parse(t.preferred_date)) / 86400000);
   if (day < 0) return "Teacher assigned";
-  return day < 3 ? "Trial chal raha" : "Faisla baqi";
+  return day < 3 ? "Trial running" : "Decision pending";
 }
 
 const theirTime = (t: Trial) => {
@@ -36,9 +36,9 @@ const theirTime = (t: Trial) => {
 
 function waLink(t: Trial) {
   const lines = [
-    `Assalam-o-Alaikum ${t.name},`,
-    `Campus 95: ${t.course_title} ka 3 din ka free trial.`,
-    t.status === "Assigned" ? `Pehli class: ${theirTime(t)} (${t.timezone || "Pakistan"}), roz isi waqt.` : "",
+    `Dear ${t.name},`,
+    `Campus 95: your 3-day free trial for ${t.course_title}.`,
+    t.status === "Assigned" ? `First class: ${theirTime(t)} (${t.timezone || "Pakistan"}), same time every day.` : "",
     t.status === "Assigned" && t.meeting_link ? `Link: ${t.meeting_link}` : "",
   ];
   return `https://wa.me/${t.phone.replace(/\D/g, "")}?text=${encodeURIComponent(lines.filter(Boolean).join("\n"))}`;
@@ -67,9 +67,9 @@ function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void
           <div>
             <h2 className="text-xl font-bold text-[#002855]">{trial.name}</h2>
             <p className="text-sm text-slate-500">{trial.email} · {trial.phone} · {trial.country || "-"} · Age {trial.age ?? "-"}</p>
-            <p className="text-sm text-slate-500">{trial.course_title} · Student ka time: {theirTime(trial)}</p>
-            {trial.heard_from && <p className="text-xs text-slate-500">Kahan se suna: {trial.heard_from}</p>}
-            {trial.message && <p className="text-xs text-slate-500">Sawal: {trial.message}</p>}
+            <p className="text-sm text-slate-500">{trial.course_title} · Student's time: {theirTime(trial)}</p>
+            {trial.heard_from && <p className="text-xs text-slate-500">Heard from: {trial.heard_from}</p>}
+            {trial.message && <p className="text-xs text-slate-500">Question: {trial.message}</p>}
           </div>
           <button type="button" onClick={onClose} className={btnLight}>Close</button>
         </div>
@@ -77,42 +77,43 @@ function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void
         <div className="grid gap-3 sm:grid-cols-2">
           <Label text="Date (Pakistan)"><input type="date" className={field} value={form.preferred_date} onChange={set("preferred_date")} /></Label>
           <Label text="Time (Pakistan)"><input type="time" className={field} value={form.preferred_time} onChange={set("preferred_time")} /></Label>
-          <Label text="Teacher (sirf is waqt free)">
+          <Label text="Teacher">
             <select className={field} value={form.teacher_id} onChange={set("teacher_id")}>
-              <option value="">Teacher chunein</option>
-              {trial.teacher_id && !free.data.some((t) => t.id === trial.teacher_id) && (
-                <option value={trial.teacher_id}>{trial.teacher_name}</option>
-              )}
-              {free.data.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="">Select a teacher</option>
+              {free.data.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}{t.status !== "approved" ? " (not approved yet)" : ""}{t.busy ? " (busy at this time)" : ""}
+                </option>
+              ))}
             </select>
           </Label>
           <Label text="Zoom / Meet link"><input type="url" placeholder="https://" className={field} value={form.meeting_link} onChange={set("meeting_link")} /></Label>
           <Label text="Status">
             <select className={field} value={form.status} onChange={set("status")}>
               <option value="New">New</option>
-              <option value="Assigned">Teacher assign karein</option>
-              <option value="Not joined">Join nahi kiya</option>
-              {trial.status === "Joined" && <option value="Joined">Join kar liya</option>}
+              <option value="Assigned">Teacher assigned</option>
+              <option value="Not joined">Did not join</option>
+              {trial.status === "Joined" && <option value="Joined">Joined</option>}
             </select>
           </Label>
-          <Label text="Join na karne ki wajah">
+          <Label text="Reason for not joining">
             <select className={field} value={form.reason} onChange={set("reason")}>
               <option value="">-</option>
-              <option>Fee</option><option>Timing</option><option>Teacher</option><option>Jawab nahi diya</option><option>Kuch aur</option>
+              <option>Fee</option><option>Timing</option><option>Teacher</option><option>No reply</option><option>Other</option>
             </select>
           </Label>
           <Label text="Follow-up date"><input type="date" className={field} value={form.follow_up} onChange={set("follow_up")} /></Label>
         </div>
-        {timeChanged && <p className="text-xs text-orange-700">Waqt badla hai. Pehle Save karein, phir free teachers ki list naye waqt ki banegi.</p>}
+        {timeChanged && <p className="text-xs text-orange-700">The time has changed. Save first to refresh which teachers are busy.</p>}
         {!free.error && free.data.length === 0 && (
-          <p className="text-xs text-slate-500">Is waqt koi teacher free nahi. Teachers apne free slots "Timetable" page par dete hain.</p>
+          <p className="text-xs text-slate-500">No teachers found. Add a teacher on the Teachers page.</p>
         )}
         <Label text="Admin notes"><textarea rows={3} className={field} value={form.admin_notes} onChange={set("admin_notes")} /></Label>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btn} onClick={() => void run(save, () => { onSaved(); if (!timeChanged) onClose(); else free.reload(); })}>Save</button>
           <a href={waLink(trial)} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#128c4a] px-4 py-2 text-sm font-semibold text-white">WhatsApp</a>
           <button type="button" className={btnLight} onClick={() => {
-            if (window.confirm("Ye record hamesha ke liye delete ho jayega. Delete karein?")) {
+            if (window.confirm("This record will be permanently deleted. Continue?")) {
               void run(() => api(`/api/x/trials/${trial.id}`, "DELETE"), finish);
             }
           }}>Delete record</button>
@@ -120,7 +121,7 @@ function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void
 
         {trial.status !== "Joined" && (
           <div className="space-y-3 border-t pt-4">
-            <h3 className="font-bold text-[#002855]">Student agree hai: admission dein</h3>
+            <h3 className="font-bold text-[#002855]">Student agreed: give admission</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               <Label text="Fee"><input type="number" min="1" className={field} value={join.fee} onChange={(e) => setJoin({ ...join, fee: e.target.value })} /></Label>
               <Label text="Currency">
@@ -131,18 +132,18 @@ function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void
               <Label text="Due date"><input type="date" min={today()} className={field} value={join.due_date} onChange={(e) => setJoin({ ...join, due_date: e.target.value })} /></Label>
               <Label text="Batch (optional)">
                 <select className={field} value={join.course_batch_id} onChange={(e) => setJoin({ ...join, course_batch_id: e.target.value })}>
-                  <option value="">Baad mein</option>
+                  <option value="">Later</option>
                   {batches.data.map((b) => <option key={b.id} value={b.id}>{b.timing_days} {b.start_time} · {b.instructor_name}</option>)}
                 </select>
               </Label>
             </div>
             <button type="button" className={btn} disabled={!join.fee || !join.due_date}
               onClick={() => {
-                if (window.confirm(`${trial.name} ka account aur ${join.currency} ${join.fee} ki invoice banayein?`)) {
+                if (window.confirm(`Create an account for ${trial.name} and an invoice of ${join.currency} ${join.fee}?`)) {
                   void run(() => api(`/api/x/trials/${trial.id}/join`, "POST", join), finish);
                 }
               }}>
-              Account aur invoice banayein
+              Create account and invoice
             </button>
           </div>
         )}
@@ -171,11 +172,11 @@ export default function TrialStudents() {
   };
 
   return (
-    <Page title="Trial Students" note="Inquiry aur free trial ka poora record."
-      action={<button type="button" className={btn} onClick={exportExcel} disabled={!data.length}>Excel download</button>}>
+    <Page title="Trial Students" note="All inquiries and free trials."
+      action={<button type="button" className={btn} onClick={exportExcel} disabled={!data.length}>Download Excel</button>}>
       <Problem text={error} />
       {due.length > 0 && (
-        <Card title={`Aaj follow-up karna hai (${due.length})`}>
+        <Card title={`Follow up today (${due.length})`}>
           <div className="flex flex-wrap gap-2">
             {due.map((t) => <button key={t.id} type="button" className={btnLight} onClick={() => setOpenId(t.id)}>{t.name} · {t.follow_up}</button>)}
           </div>
@@ -194,13 +195,13 @@ export default function TrialStudents() {
                   <td className="px-3 py-2">{t.preferred_date} {t.preferred_time.slice(0, 5)}</td>
                   <td className="px-3 py-2">{t.teacher_name || "-"}</td>
                   <td className="px-3 py-2">{stage(t)}</td>
-                  <td className="px-3 py-2"><button type="button" className={btnLight} onClick={() => setOpenId(t.id)}>Kholein</button></td>
+                  <td className="px-3 py-2"><button type="button" className={btnLight} onClick={() => setOpenId(t.id)}>Open</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {!error && data.length === 0 && <Empty text="Abhi koi trial request nahi aayi." />}
+        {!error && data.length === 0 && <Empty text="No trial requests yet." />}
       </Card>
       {open && <Editor key={open.id} trial={open} onClose={() => setOpenId(null)} onSaved={reload} />}
     </Page>

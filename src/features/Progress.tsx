@@ -29,13 +29,13 @@ export default function Progress() {
   );
 
   return (
-    <Page title="My Progress" note="Attendance, assignments aur test marks.">
+    <Page title="My Progress" note="Attendance, assignment and test marks.">
       <Problem text={error} />
       <Card title="Attendance">
-        {total ? <Bar label="Present" value={percent(present, total)} detail={`${present}/${total} classes`} /> : <Empty text="Abhi attendance nahi lagi." />}
+        {total ? <Bar label="Present" value={percent(present, total)} detail={`${present}/${total} classes`} /> : <Empty text="No attendance yet." />}
       </Card>
-      {list("Assignments", data.assignments, "Abhi koi assignment check nahi hua.")}
-      {list("Tests", data.exams, "Abhi koi result publish nahi hua.")}
+      {list("Assignments", data.assignments, "No graded assignments yet.")}
+      {list("Tests", data.exams, "No published results yet.")}
     </Page>
   );
 }

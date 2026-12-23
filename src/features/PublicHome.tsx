@@ -34,7 +34,7 @@ export default function PublicHome() {
         preferred_date: pk.date, preferred_time: pk.time, timezone: viewerZone(),
         heard_from: form.heard, message: form.message, consent,
       });
-      setDone(result.message || "Shukriya!");
+      setDone(result.message || "Thank you!");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Server error.");
     } finally {
@@ -56,10 +56,10 @@ export default function PublicHome() {
         <div className="mx-auto max-w-6xl px-4 pb-14 pt-8">
           <h1 className="max-w-2xl text-4xl font-black leading-tight sm:text-5xl">Live online classes, one to one.</h1>
           <p className="mt-3 max-w-xl text-slate-300">
-            3 din ka free trial lein. Apne time par din aur waqt chunein, teacher hum lagayenge.
+            Take a 3-day free trial. Pick a day and time in your own timezone and we will assign your teacher.
           </p>
           <a href="#trial" className="mt-6 inline-block rounded-lg bg-[#f97316] px-5 py-3 font-bold text-[#1a0d02]">
-            Free trial book karein
+            Book a free trial
           </a>
         </div>
       </div>
@@ -68,7 +68,7 @@ export default function PublicHome() {
         <section>
           <h2 className="mb-4 text-2xl font-bold text-[#002855]">Courses</h2>
           <Problem text={coursesError} />
-          {!coursesError && courses.length === 0 && <p className="text-sm text-slate-500">Courses jald aa rahe hain.</p>}
+          {!coursesError && courses.length === 0 && <p className="text-sm text-slate-500">Courses are coming soon.</p>}
           <ul className="divide-y border-y bg-white">
             {courses.map((c) => (
               <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-4">
@@ -80,7 +80,7 @@ export default function PublicHome() {
                 <div className="text-right">
                   {Number(c.fee) > 0 && <p className="font-bold">Fee ${Number(c.fee)}</p>}
                   <a href="#trial" onClick={() => setForm((old) => ({ ...old, course: String(c.id) }))}
-                     className="text-sm font-semibold text-orange-600">Trial lein</a>
+                     className="text-sm font-semibold text-orange-600">Try free</a>
                 </div>
               </li>
             ))}
@@ -88,47 +88,47 @@ export default function PublicHome() {
         </section>
 
         <section id="trial" className="h-fit rounded-2xl border bg-white p-5 shadow-sm">
-          <h2 className="text-2xl font-bold text-[#002855]">Free trial (3 din)</h2>
+          <h2 className="text-2xl font-bold text-[#002855]">Free trial (3 days)</h2>
           {done ? (
             <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-4 text-emerald-800">{done}</p>
           ) : (
             <form onSubmit={submit} className="mt-4 space-y-3">
               <Problem text={error} />
-              <Label text="Student ka naam"><input required className={field} value={form.name} onChange={set("name")} /></Label>
+              <Label text="Student name"><input required className={field} value={form.name} onChange={set("name")} /></Label>
               <div className="grid grid-cols-2 gap-3">
                 <Label text="Age"><input type="number" min="3" max="99" className={field} value={form.age} onChange={set("age")} /></Label>
                 <Label text="Country"><input className={field} value={form.country} onChange={set("country")} /></Label>
               </div>
-              <Label text="WhatsApp number (country code ke sath)">
+              <Label text="WhatsApp number (with country code)">
                 <input required type="tel" placeholder="+447700900123" className={field} value={form.phone} onChange={set("phone")} />
               </Label>
               <Label text="Email"><input required type="email" className={field} value={form.email} onChange={set("email")} /></Label>
               <Label text="Course">
                 <select required className={field} value={form.course} onChange={set("course")}>
-                  <option value="">Course chunein</option>
+                  <option value="">Select a course</option>
                   {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
               </Label>
               <div className="grid grid-cols-2 gap-3">
-                <Label text="Pehli class ki date">
+                <Label text="First class date">
                   <input required type="date" min={new Date().toLocaleDateString("en-CA")} className={field} value={form.date} onChange={set("date")} />
                 </Label>
-                <Label text="Aap ka time"><input required type="time" className={field} value={form.time} onChange={set("time")} /></Label>
+                <Label text="Your time"><input required type="time" className={field} value={form.time} onChange={set("time")} /></Label>
               </div>
               <p className="text-xs text-slate-500">
-                Time aap ke timezone ({viewerZone()}) mein hai.{pk && ` Pakistan mein: ${pk.date}, ${pk.time}.`}
+                Time is in your timezone ({viewerZone()}).{pk && ` In Pakistan: ${pk.date}, ${pk.time}.`}
               </p>
-              <Label text="Aap ne hamare baare mein kahan se suna? (optional)">
+              <Label text="How did you hear about us? (optional)">
                 <input className={field} value={form.heard} onChange={set("heard")} />
               </Label>
-              <Label text="Koi sawal? (optional)">
+              <Label text="Any questions? (optional)">
                 <textarea rows={2} maxLength={500} className={field} value={form.message} onChange={set("message")} />
               </Label>
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                Campus 95 mujh se courses ke baare mein rabta kar sakta hai.
+                Campus 95 may contact me about its courses.
               </label>
-              <button disabled={busy || !consent} className={`${btn} w-full`}>{busy ? "Bhej rahe hain..." : "Trial book karein"}</button>
+              <button disabled={busy || !consent} className={`${btn} w-full`}>{busy ? "Sending..." : "Book trial"}</button>
             </form>
           )}
         </section>

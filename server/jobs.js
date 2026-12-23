@@ -173,7 +173,7 @@ async function emailReminders() {
   let sent = 0;
   for (const f of fees) {
     sent += await sendEmailOnce("FEE_EMAIL", `${f.id}:${f.days_left}`, f.email, "Campus 95 fee reminder",
-      `Assalam-o-Alaikum ${f.name},\n\nInvoice ${f.invoice_number}: ${f.currency} ${Number(f.total_due)}\nDue date: ${f.due_date}\n\nCampus 95`);
+      `Dear ${f.name},\n\nThis is a reminder for your fee.\nInvoice ${f.invoice_number}: ${f.currency} ${Number(f.total_due)}\nDue date: ${f.due_date}\n\nCampus 95`);
   }
   const classes = await query(
     `SELECT cs.id, DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS day, cs.start_time, cs.meeting_link, c.title,
@@ -187,7 +187,7 @@ async function emailReminders() {
   for (const k of classes) {
     sent += await sendEmailOnce("CLASS_EMAIL", `${k.id}:${k.student_id}:${k.day} ${k.start_time}`, k.email,
       `Class reminder: ${k.title}`,
-      `${k.name}, aap ki ${k.title} class ${classTime(k.day, k.start_time, k.timezone)} par hai.\n${k.meeting_link || ""}`);
+      `Dear ${k.name}, your ${k.title} class is at ${classTime(k.day, k.start_time, k.timezone)}.\n${k.meeting_link || ""}`);
   }
   return sent;
 }
@@ -234,7 +234,7 @@ async function saveTimezone(req, res) {
     return res.json({ message: "Saved." });
   } catch (error) {
     console.error("Timezone error:", error);
-    return res.status(500).json({ message: "Save nahi ho saka." });
+    return res.status(500).json({ message: "Could not save." });
   }
 }
 

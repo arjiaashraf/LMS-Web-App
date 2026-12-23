@@ -29,7 +29,7 @@ module.exports = ({ app, jwt, authQuery }) => {
       const path = req.path;
 
       if (user?.staff_role === "accountant" && !ACCOUNTANT_ALLOWED.some((rule) => rule.test(path))) {
-        return res.status(403).json({ message: "Accountant ko sirf payments ki ijazat hai." });
+        return res.status(403).json({ message: "Accountants can only access payments." });
       }
 
       if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {

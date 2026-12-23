@@ -68,13 +68,13 @@ function register(app, deps) {
     const courseTitle = text(b.course_title, 200);
     const date = text(b.preferred_date, 10);
     const time = text(b.preferred_time, 8);
-    if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email)) return bad(res, "Naam aur sahi email likhein.");
-    if (!/^\+?[0-9 ()-]{10,20}$/.test(phone)) return bad(res, "WhatsApp number country code ke sath likhein.");
-    if (!courseTitle || !isDate(date) || !isTime(time)) return bad(res, "Course, date aur time chunein.");
-    if (date < todayPk()) return bad(res, "Aane wali date chunein.");
-    if (b.consent !== true) return bad(res, "Rabta karne ki ijazat wala box tick karein.");
+    if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email)) return bad(res, "Enter your name and a valid email.");
+    if (!/^\+?[0-9 ()-]{10,20}$/.test(phone)) return bad(res, "Enter the WhatsApp number with country code.");
+    if (!courseTitle || !isDate(date) || !isTime(time)) return bad(res, "Select course, date and time.");
+    if (date < todayPk()) return bad(res, "Choose a future date.");
+    if (b.consent !== true) return bad(res, "Please tick the permission box so we can contact you.");
 
-    const done = { message: "Shukriya! Hamari team jald aap se rabta karegi." };
+    const done = { message: "Thank you! Our team will contact you soon." };
     const digits = phone.replace(/\D/g, "").slice(-10);
     const [old] = await query(
       `SELECT id FROM trial_requests
@@ -87,7 +87,7 @@ function register(app, deps) {
       await query(
         `UPDATE trial_requests SET follow_up = ?,
            admin_notes = CONCAT(COALESCE(admin_notes, ''), ?) WHERE id = ?`,
-        [todayPk(), `\n[${todayPk()}] Dobara request: ${courseTitle}, ${date} ${time} PKT`, old.id]
+        [todayPk(), `\n[${todayPk()}] Requested again: ${courseTitle}, ${date} ${time} PKT`, old.id]
       );
       return res.json(done);
     }
@@ -103,18 +103,9 @@ function register(app, deps) {
     res.status(201).json(done);
   }));
 
-  /* ---------- Teacher availability ---------- */
+  /* ---------- Is the teacher already busy at this time? ---------- */
 
-  // Teacher in 3 dino mein us waqt free hai?
-  async function isFree(teacherId, date, time, ignoreTrial = 0) {
-    const slots = await query("SELECT weekday, start_time, end_time FROM teacher_slots WHERE teacher_id = ?", [teacherId]);
-    const from = minutes(time);
-    for (let i = 0; i < TRIAL_DAYS; i++) {
-      const day = weekday(addDays(date, i));
-      const covered = slots.some((s) => s.weekday === day &&
-        minutes(s.start_time) <= from && minutes(s.end_time) >= from + CLASS_MINUTES);
-      if (!covered) return false;
-    }
+  async function isBusy(teacherId, date, time, ignoreTrial = 0) {
     const last = addDays(date, TRIAL_DAYS - 1);
     const trials = await query(
       `SELECT preferred_time FROM trial_requests
@@ -122,13 +113,13 @@ function register(app, deps) {
          AND preferred_date <= ? AND DATE_ADD(preferred_date, INTERVAL ? DAY) >= ?`,
       [teacherId, ignoreTrial, last, TRIAL_DAYS - 1, date]
     );
-    if (trials.some((t) => overlaps(t.preferred_time, time))) return false;
+    if (trials.some((t) => overlaps(t.preferred_time, time))) return true;
     const classes = await query(
       `SELECT start_time FROM class_schedules
        WHERE instructor_id = ? AND status <> 'Cancelled' AND session_date BETWEEN ? AND ?`,
       [teacherId, date, last]
     );
-    return !classes.some((c) => overlaps(String(c.start_time), time));
+    return classes.some((c) => overlaps(String(c.start_time), time));
   }
 
   /* ---------- ADMIN: trial students ---------- */
@@ -143,12 +134,14 @@ function register(app, deps) {
   app.get("/api/x/trials/:id/teachers", only("admin"), run(async (req, res) => {
     const [trial] = await query("SELECT * FROM trial_requests WHERE id = ?", [req.params.id]);
     if (!trial) return res.status(404).json({ message: "Record not found." });
-    const teachers = await query("SELECT id, name FROM users WHERE role = 'instructor' AND status = 'approved' AND is_deleted = 0");
-    const free = [];
+    // Every teacher is listed; "busy" is only a hint, the admin decides
+    const teachers = await query(
+      "SELECT id, name, status FROM users WHERE role = 'instructor' AND is_deleted = 0 ORDER BY name");
+    const list = [];
     for (const teacher of teachers) {
-      if (await isFree(teacher.id, trial.preferred_date, trial.preferred_time, trial.id)) free.push(teacher);
+      list.push({ ...teacher, busy: await isBusy(teacher.id, trial.preferred_date, trial.preferred_time, trial.id) });
     }
-    res.json(free);
+    res.json(list);
   }));
 
   app.put("/api/x/trials/:id", only("admin"), run(async (req, res) => {
@@ -165,13 +158,10 @@ function register(app, deps) {
       admin_notes: b.admin_notes !== undefined ? text(b.admin_notes, 4000) || null : trial.admin_notes,
       follow_up: b.follow_up !== undefined ? (isDate(b.follow_up) ? b.follow_up : null) : trial.follow_up,
     };
-    if (next.meeting_link && !/^https:\/\//i.test(next.meeting_link)) return bad(res, "Meeting link https:// se shuru ho.");
+    if (next.meeting_link && !/^https:\/\//i.test(next.meeting_link)) return bad(res, "The meeting link must start with https://");
     if (next.status === "Assigned") {
-      if (!next.teacher_id) return bad(res, "Teacher chunein.");
-      if (!next.meeting_link) return bad(res, "Zoom / Meet link likhein.");
-      if (!(await isFree(next.teacher_id, next.preferred_date, next.preferred_time, trial.id))) {
-        return res.status(409).json({ message: "Teacher is waqt free nahi hai." });
-      }
+      if (!next.teacher_id) return bad(res, "Select a teacher.");
+      if (!next.meeting_link) return bad(res, "Add the Zoom / Meet link.");
     }
     const keys = Object.keys(next);
     await query(
@@ -191,9 +181,9 @@ function register(app, deps) {
       } catch {
         when = at.toLocaleString("en-US", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Karachi" });
       }
-      emailed = await sendMail(trial.email, "Campus 95: aap ki free trial class",
-        `Assalam-o-Alaikum ${trial.name},\n\n${trial.course_title} ka ${TRIAL_DAYS} din ka free trial.\n` +
-        `Pehli class: ${when} (${trial.timezone || "Asia/Karachi"})\nRoz isi waqt.\nLink: ${next.meeting_link}\n\nCampus 95`);
+      emailed = await sendMail(trial.email, "Campus 95: your free trial class",
+        `Dear ${trial.name},\n\nYour ${TRIAL_DAYS}-day free trial for ${trial.course_title}.\n` +
+        `First class: ${when} (${trial.timezone || "Asia/Karachi"})\nSame time every day.\nLink: ${next.meeting_link}\n\nCampus 95`);
     }
     res.json({ message: "Saved.", emailed });
   }));
@@ -207,18 +197,18 @@ function register(app, deps) {
   app.post("/api/x/trials/:id/join", only("admin"), run(async (req, res) => {
     const [trial] = await query("SELECT * FROM trial_requests WHERE id = ?", [req.params.id]);
     if (!trial) return res.status(404).json({ message: "Record not found." });
-    if (trial.status === "Joined") return res.status(409).json({ message: "Pehle hi join ho chuka hai." });
+    if (trial.status === "Joined") return res.status(409).json({ message: "This student has already joined." });
     const fee = Number(req.body?.fee);
     const currency = text(req.body?.currency, 5).toUpperCase();
     const due = text(req.body?.due_date, 10);
-    if (!(fee > 0) || !/^[A-Z]{3}$/.test(currency) || !isDate(due)) return bad(res, "Fee, currency aur due date likhein.");
+    if (!(fee > 0) || !/^[A-Z]{3}$/.test(currency) || !isDate(due)) return bad(res, "Enter fee, currency and due date.");
 
     let [user] = await query("SELECT id, role FROM users WHERE email = ?", [trial.email]);
-    if (user && user.role !== "student") return res.status(409).json({ message: "Ye email kisi staff account ki hai." });
+    if (user && user.role !== "student") return res.status(409).json({ message: "This email belongs to a staff account." });
     if (user) {
       await query("UPDATE users SET status = 'approved', is_deleted = 0 WHERE id = ?", [user.id]);
     } else {
-      // Password student khud "Forgot Password" se banata hai
+      // The student sets a password with "Forgot Password"
       const hash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 12);
       const created = await query(
         `INSERT INTO users (name, email, password, role, status, email_verified)
@@ -260,35 +250,16 @@ function register(app, deps) {
 
     await autoSend("invoice", invoice.insertId, req);
     const site = process.env.FRONTEND_URL || "";
-    const emailed = await sendMail(trial.email, "Campus 95 mein khush amdeed",
-      `Assalam-o-Alaikum ${trial.name},\n\nAap ka account ban gaya hai.\n${site}/login par "Forgot Password" se apna password banayein.\n\nCampus 95`);
-    res.json({ message: "Student account aur invoice ban gayi.", emailed, invoice_id: invoice.insertId });
+    const emailed = await sendMail(trial.email, "Welcome to Campus 95",
+      `Dear ${trial.name},\n\nYour account is ready.\nSet your password using "Forgot Password" at ${site}/login\n\nCampus 95`);
+    res.json({ message: "Student account and invoice created.", emailed, invoice_id: invoice.insertId });
   }));
 
-  /* ---------- Timetable, slots (teacher) ---------- */
+  /* ---------- Timetable ---------- */
 
   const teacherId = (req) => (req.user.role === "instructor" ? req.user.id : Number(req.query.teacher_id) || null);
 
-  app.get("/api/x/slots", only("instructor"), run(async (req, res) => {
-    res.json(await query("SELECT id, weekday, start_time, end_time FROM teacher_slots WHERE teacher_id = ? ORDER BY weekday, start_time", [req.user.id]));
-  }));
-  app.post("/api/x/slots", only("instructor"), run(async (req, res) => {
-    const { start_time: start = "", end_time: end = "" } = req.body || {};
-    const days = [...new Set([].concat(req.body?.days || []).map(Number))].filter((d) => d >= 0 && d <= 6);
-    if (!days.length || !isTime(start) || !isTime(end) || minutes(end) - minutes(start) < CLASS_MINUTES) {
-      return bad(res, "Din aur kam az kam 1 ghante ka waqt chunein.");
-    }
-    for (const day of days) {
-      await query("INSERT INTO teacher_slots (teacher_id, weekday, start_time, end_time) VALUES (?, ?, ?, ?)", [req.user.id, day, start, end]);
-    }
-    res.status(201).json({ message: "Saved." });
-  }));
-  app.delete("/api/x/slots/:id", only("instructor"), run(async (req, res) => {
-    await query("DELETE FROM teacher_slots WHERE id = ? AND teacher_id = ?", [req.params.id, req.user.id]);
-    res.json({ message: "Deleted." });
-  }));
-
-  // Agle 7 din: regular classes + trial classes, takrao ke sath
+  // Next 7 days: regular and trial classes, with clashes
   app.get("/api/x/timetable", only("instructor", "admin"), run(async (req, res) => {
     const id = teacherId(req);
     const from = todayPk();
@@ -356,7 +327,7 @@ function register(app, deps) {
     const title = text(req.body?.title, 200);
     const url = text(req.body?.url, 500);
     const allowed = (await coursesOf(req.user)).some((c) => c.id === courseId);
-    if (!allowed || !title || !/^https:\/\//i.test(url)) return bad(res, "Course, title aur https link likhein.");
+    if (!allowed || !title || !/^https:\/\//i.test(url)) return bad(res, "Enter course, title and an https link.");
     await query("INSERT INTO study_materials (course_id, title, url, note, created_by) VALUES (?, ?, ?, ?, ?)",
       [courseId, title, url, text(req.body?.note, 500) || null, req.user.id]);
     res.status(201).json({ message: "Saved." });
@@ -401,9 +372,9 @@ function register(app, deps) {
        WHERE r.student_id = ? AND e.result_published = 1 AND e.exam_date >= ? LIMIT 5`,
       [id, addDays(todayPk(), -14)]);
     res.json([
-      ...invoices.map((i) => ({ text: `Invoice ${i.invoice_number} baqi hai (due ${i.due_date})`, to: "/student-payments" })),
+      ...invoices.map((i) => ({ text: `Invoice ${i.invoice_number} is unpaid (due ${i.due_date})`, to: "/student-payments" })),
       ...classes.map((c) => ({ text: `${c.title} class: ${c.session_date} ${String(c.start_time).slice(0, 5)} PKT`, to: "/student-classes" })),
-      ...results.map((r) => ({ text: `Result aa gaya: ${r.title}`, to: "/student-results" })),
+      ...results.map((r) => ({ text: `Result published: ${r.title}`, to: "/student-results" })),
     ]);
   }));
 
@@ -426,9 +397,9 @@ function register(app, deps) {
   app.post("/api/x/certificates", only("admin"), run(async (req, res) => {
     const student = Number(req.body?.student_id);
     const course = Number(req.body?.course_id);
-    if (!student || !course) return bad(res, "Student aur course chunein.");
+    if (!student || !course) return bad(res, "Select a student and a course.");
     await query("INSERT IGNORE INTO certificates (student_id, course_id, issued_on) VALUES (?, ?, ?)", [student, course, todayPk()]);
-    res.status(201).json({ message: "Certificate issue ho gaya." });
+    res.status(201).json({ message: "Certificate issued." });
   }));
   app.delete("/api/x/certificates/:id", only("admin"), run(async (req, res) => {
     await query("DELETE FROM certificates WHERE id = ?", [req.params.id]);
@@ -459,8 +430,8 @@ function register(app, deps) {
       doc.rect(34, 34, width - 68, height - 68).lineWidth(1).stroke("#f97316");
       const line = (value, size, color, y, font = "Helvetica") =>
         doc.font(font).fontSize(size).fillColor(color).text(value, 60, y, { width: width - 120, align: "center" });
-      line("CAMPUS 95", 30, "#002855", 80, "Helvetica-Bold");
-      line("Certificate of Completion", 22, "#f97316", 130);
+      doc.image(require("./logo"), (width - 160) / 2, 48, { width: 160 });
+      line("Certificate of Completion", 22, "#f97316", 148);
       line("This certifies that", 13, "#475569", 200);
       line(row.name, 34, "#002855", 228, "Helvetica-Bold");
       line("has successfully completed", 13, "#475569", 290);
@@ -477,11 +448,12 @@ function register(app, deps) {
     if (!row || (req.user.role !== "admin" && row.student_id !== req.user.id)) {
       return res.status(404).json({ message: "Not found." });
     }
-    if (row.status !== "Paid") return res.status(409).json({ message: "Payment abhi verify nahi hui." });
+    if (row.status !== "Paid") return res.status(409).json({ message: "This payment has not been verified yet." });
     const receipt = row.receipt_number || `RCPT-${String(row.id).padStart(5, "0")}`;
     await sendPdf(res, receipt, (doc) => {
-      doc.font("Helvetica-Bold").fontSize(22).fillColor("#002855").text("CAMPUS 95");
-      doc.fontSize(14).fillColor("#f97316").text("FEE RECEIPT").moveDown();
+      doc.image(require("./logo"), 36, 24, { width: 110 });
+      doc.y = 96;
+      doc.font("Helvetica-Bold").fontSize(14).fillColor("#f97316").text("FEE RECEIPT", 36).moveDown();
       doc.font("Helvetica").fontSize(11).fillColor("#0f172a");
       for (const [label, value] of [
         ["Receipt No", receipt], ["Invoice No", row.invoice_number], ["Student", row.name],
@@ -544,22 +516,22 @@ function register(app, deps) {
   app.post("/api/x/staff", only("admin"), run(async (req, res) => {
     const name = text(req.body?.name, 100);
     const email = text(req.body?.email, 150).toLowerCase();
-    if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email)) return bad(res, "Naam aur email likhein.");
+    if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email)) return bad(res, "Enter name and email.");
     const [exists] = await query("SELECT id FROM users WHERE email = ?", [email]);
-    if (exists) return res.status(409).json({ message: "Ye email pehle se mojood hai." });
+    if (exists) return res.status(409).json({ message: "This email already exists." });
     const hash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 12);
     // staff_role pehle set karte hain taake account kabhi full admin na bane
     const created = await query(
       `INSERT INTO users (name, email, password, role, status, email_verified, staff_role)
        VALUES (?, ?, ?, 'admin', 'approved', 1, 'accountant')`, [name, email, hash]);
     await sendMail(email, "Campus 95 accountant account",
-      `${name}, aap ka account ban gaya hai. Login page par "Forgot Password" se password banayein.`);
-    res.status(201).json({ message: "Accountant add ho gaya.", id: created.insertId });
+      `Dear ${name}, your account is ready. Use "Forgot Password" on the login page to set your password.`);
+    res.status(201).json({ message: "Accountant added.", id: created.insertId });
   }));
   app.delete("/api/x/staff/:id", only("admin"), run(async (req, res) => {
-    // Sirf accountant hataya ja sakta hai
+    // Only accountants can be removed
     await query("UPDATE users SET is_deleted = 1 WHERE id = ? AND staff_role = 'accountant'", [req.params.id]);
-    res.json({ message: "Access band kar diya." });
+    res.json({ message: "Access removed." });
   }));
 }
 

@@ -222,7 +222,7 @@ export default function AdminWhatsAppLogs() {
             {logs.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-5 text-center text-slate-500">
-                  Abhi koi WhatsApp log nahi hai.
+                  No WhatsApp logs yet.
                 </td>
               </tr>
             ) : (

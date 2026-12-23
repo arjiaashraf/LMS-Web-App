@@ -386,7 +386,7 @@ function StudentCourses() {
               <div className="space-y-3">
                 {batches.length === 0 && (
                   <p className="text-sm text-slate-500">
-                    Is course ka timing abhi available nahi. Admin se rabta karein.
+                    No class timing is available for this course yet. Please contact the admin.
                   </p>
                 )}
                 {batches.map((b) => (

@@ -328,7 +328,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                   onClick={() => students.forEach((s) => handleStatusChange(s.id, "Present"))}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
-                  Sab Present
+                  Mark all present
                 </button>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
