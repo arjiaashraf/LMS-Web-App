@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -339,7 +340,7 @@ function StudentCourses() {
                     <span className="font-semibold text-purple-600">
                       {eb.instructor_name}
                     </span>{" "}
-                    | Timing: {eb.timing_days} ({eb.start_time} - {eb.end_time})
+                    | Days: {eb.timing_days} | <LocalTime start={eb.start_time} end={eb.end_time} />
                   </p>
                   <span
                     className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${
@@ -429,7 +430,7 @@ function StudentCourses() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-2 ml-5">
-                      📅 {b.timing_days} | ⏰ {b.start_time} - {b.end_time} |
+                      📅 {b.timing_days} | ⏰ <LocalTime start={b.start_time} end={b.end_time} />
                       Start: {new Date(b.start_date).toLocaleDateString()}
                     </p>
                   </label>

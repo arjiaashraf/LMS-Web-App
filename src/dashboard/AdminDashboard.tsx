@@ -1,22 +1,5 @@
-import {
-  LayoutDashboard,
-  Users,
-  GraduationCap,
-  BookOpen,
-  ClipboardList,
-  CalendarCheck,
-  FileText,
-  LogOut,
-  Menu,
-  Video,
-  BarChart3,
-  X,
-  CheckCircle,
-  Headphones,
-  DollarSign,
-  MessageSquare,
-} from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Users, GraduationCap, BookOpen, ClipboardList, CheckCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "../services/api";
 
@@ -36,26 +19,9 @@ type Stats = {
   activeCourses: number;
 };
 
-const navigation = [
-  { name: "Dashboard", path: "/admin-dashboard", icon: LayoutDashboard },
-  { name: "Students", path: "/students", icon: Users },
-  { name: "Teachers", path: "/teachers", icon: GraduationCap },
-  { name: "Courses", path: "/courses", icon: BookOpen },
-  { name: "Payments", path: "/admin-payments", icon: DollarSign },
-  { name: "Assignments", path: "/assignments", icon: ClipboardList },
-  { name: "Attendance", path: "/attendance", icon: CalendarCheck },
-  { name: "Tests & Results", path: "/exams", icon: FileText },
-  { name: "Online Classes", path: "/announcements", icon: Video },
-  { name: "WhatsApp Logs", path: "/admin/whatsapp", icon: MessageSquare },
-  { name: "Complaints", path: "/admin/complaints", icon: Headphones },
-  { name: "Reports", path: "/reports", icon: BarChart3 },
-];
-
 function AdminDashboard() {
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const [mobileMenu, setMobileMenu] = useState(false);
   const [pendingUsers, setPendingUsers] = useState<PendingUser[]>([]);
   const [loadingPending, setLoadingPending] = useState(true);
   const [pendingError, setPendingError] = useState("");
@@ -184,49 +150,6 @@ function AdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    if (window.confirm("Are you sure you want to logout?")) {
-      logout();
-    }
-  };
-
-  const SidebarNavigation = ({ mobile = false }: { mobile?: boolean }) => (
-    <nav className="flex-1 space-y-2 overflow-y-auto p-4">
-      {navigation.map((item) => {
-        const Icon = item.icon;
-        const active = location.pathname === item.path;
-
-        return (
-          <Link
-            key={item.path}
-            to={item.path}
-            onClick={() => mobile && setMobileMenu(false)}
-            className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 transition ${
-              active
-                ? "bg-blue-600 text-white"
-                : "text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            <Icon size={20} />
-            <span className="font-medium">{item.name}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
-  const Branding = () => (
-    <div className="flex h-24 shrink-0 items-center justify-center border-b border-slate-700 px-4">
-      <div className="flex h-[70px] w-full max-w-[210px] items-center justify-center rounded-xl bg-white px-3 shadow-sm">
-        <img
-          src="/campus95-logo.png"
-          alt="Campus 95 - Success Ahead"
-          className="h-full w-full object-contain"
-        />
-      </div>
-    </div>
-  );
-
   const statCards = [
     {
       label: "Total Students",
@@ -263,99 +186,14 @@ function AdminDashboard() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
-      {/* DESKTOP SIDEBAR */}
-      <aside className="fixed bottom-0 left-0 top-0 hidden w-64 flex-col bg-slate-900 text-white md:flex">
-        <Branding />
-        <SidebarNavigation />
-
-        <div className="border-t border-slate-700 p-4">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-slate-300 transition hover:bg-red-600 hover:text-white"
-          >
-            <LogOut size={20} />
-            <span className="font-medium">Logout</span>
-          </button>
+    <div>
+      <div>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-slate-800">Admin Dashboard</h1>
+          <p className="text-sm text-slate-500">Welcome back, Administrator</p>
         </div>
-      </aside>
 
-      {/* MOBILE SIDEBAR */}
-      {mobileMenu && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setMobileMenu(false)}
-          />
-
-          <aside className="relative flex h-full w-72 flex-col bg-slate-900 text-white">
-            <div className="relative">
-              <Branding />
-              <button
-                type="button"
-                onClick={() => setMobileMenu(false)}
-                aria-label="Close menu"
-                className="absolute right-2 top-2 text-slate-300 hover:text-white"
-              >
-                <X size={22} />
-              </button>
-            </div>
-
-            <SidebarNavigation mobile />
-
-            <div className="border-t border-slate-700 p-4">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-slate-300 hover:bg-red-600 hover:text-white"
-              >
-                <LogOut size={20} />
-                Logout
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* MAIN CONTENT */}
-      <div className="min-w-0 flex-1 md:ml-64">
-        <header className="flex h-20 items-center justify-between border-b bg-white px-6">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setMobileMenu(true)}
-              className="rounded-lg p-2 hover:bg-slate-100 md:hidden"
-              aria-label="Open menu"
-            >
-              <Menu size={24} />
-            </button>
-
-            <div>
-              <h1 className="text-2xl font-bold text-slate-800">
-                Admin Dashboard
-              </h1>
-              <p className="text-sm text-slate-500">
-                Welcome back, Administrator
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-slate-800">
-                Administrator
-              </p>
-              <p className="text-xs text-slate-500">Super Admin</p>
-            </div>
-
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 font-bold text-white">
-              A
-            </div>
-          </div>
-        </header>
-
-        <main className="p-6">
+        <main>
           {/* PENDING ACCOUNT APPROVALS */}
           <section className="mb-6 overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
             <div className="flex items-center justify-between gap-3 border-b bg-amber-50 p-6">

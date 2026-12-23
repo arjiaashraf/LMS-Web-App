@@ -4,6 +4,7 @@ import Campus95InvoiceModal, {
   type InvoiceRecord,
 } from "./Campus95InvoiceModal";
 import SalarySlipModal from "../SalarySlipModal";
+import WhatsAppButton, { type ShareKind } from "../components/WhatsAppButton";
 import {
   ArrowLeft,
   Eye,
@@ -378,6 +379,33 @@ function AdminPayments() {
     Number(slipForm.advance_deduction || 0) -
     Number(slipForm.fine || 0);
 
+  // Invoice / slip banne ke baad WhatsApp banner
+  const [created, setCreated] = useState<{
+    kind: ShareKind;
+    id: number;
+    title: string;
+    sent: boolean;
+    note: string;
+  } | null>(null);
+
+  const announce = (
+    kind: ShareKind,
+    id: number,
+    title: string,
+    whatsapp?: { sent?: boolean; reason?: string | null }
+  ) => {
+    setCreated({
+      kind,
+      id,
+      title,
+      sent: Boolean(whatsapp?.sent),
+      note: whatsapp?.sent
+        ? "WhatsApp par PDF automatically bhej di gayi hai."
+        : `Automatic send nahi hua${whatsapp?.reason ? `: ${whatsapp.reason}` : "."} Button se bhejein.`,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleGenerateSalarySlip = async (e: React.FormEvent) => {
     e.preventDefault();
     if (generatingSlip) return;
@@ -403,7 +431,7 @@ function AdminPayments() {
         alert(data.message || "Failed to generate salary slip.");
         return;
       }
-      alert(data.message || "Salary slip generated and sent to teacher!");
+      announce("salary", data.slip.id, "Salary slip ban gayi.", data.whatsapp);
       setSlipForm((prev) => ({
         ...prev,
         assigned_students: "0",
@@ -486,7 +514,7 @@ function AdminPayments() {
       });
       const data = await res.json();
       if (res.ok) {
-        alert(data.message || "Salary recorded!");
+        announce("payroll", data.id, "Salary record save ho gaya.", data.whatsapp);
         setSalaryForm({
           ...salaryForm,
           employee_id: "",
@@ -633,7 +661,7 @@ function AdminPayments() {
       });
       const data = await response.json();
       if (response.ok) {
-        alert(data.message || "Invoice created!");
+        announce("invoice", data.id, `Invoice ${data.invoice_number} ban gayi.`, data.whatsapp);
         setShowCreateInvoice(false);
         setSelectedCourses({});
         setInvoiceForm({
@@ -1029,6 +1057,33 @@ function AdminPayments() {
         </div>
       )}
 
+      {created && (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4"
+        >
+          <div>
+            <p className="font-semibold text-green-900">{created.title}</p>
+            <p className="text-sm text-green-800">{created.note}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <WhatsAppButton
+              kind={created.kind}
+              id={created.id}
+              label={created.sent ? "Chat kholein" : "WhatsApp par bhejein"}
+            />
+            <button
+              type="button"
+              onClick={() => setCreated(null)}
+              aria-label="Dismiss"
+              className="rounded p-1 text-green-800 hover:bg-green-100"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TABS */}
       <div className="flex flex-wrap gap-3 mb-6">
         <button
@@ -1175,6 +1230,7 @@ function AdminPayments() {
                           >
                             <Eye size={13} /> View / PDF
                           </button>
+                          <WhatsAppButton kind="invoice" id={inv.id} />
                           {inv.status !== "Paid" && (
                             <>
                               <button
@@ -1671,6 +1727,7 @@ function AdminPayments() {
                           >
                             <Eye size={13} /> View Slip
                           </button>
+                          <WhatsAppButton kind="salary" id={slip.id} />
                           {slip.status !== "Paid" ? (
                             <button
                               type="button"
@@ -1889,7 +1946,8 @@ function AdminPayments() {
                             {p.status}
                           </span>
                         </td>
-                        <td className="p-3.5 text-center">
+                        <td className="p-3.5 text-center space-x-2">
+                          <WhatsAppButton kind="payroll" id={p.id} />
                           {p.status === "Pending" ? (
                             <button
                               onClick={() =>

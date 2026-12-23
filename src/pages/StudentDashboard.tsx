@@ -1,19 +1,9 @@
-import {
-  BookOpen, ClipboardList, CalendarCheck, Award,
-  Clock3, User, LogOut, GraduationCap,
-  ChevronRight, Video, Bell, Menu, X, Headphones, CreditCard
-} from "lucide-react";
+import LocalTime from "../components/LocalTime";
+import { BookOpen, ClipboardList, CalendarCheck, Award, Clock3, ChevronRight } from "lucide-react";
 
-import {
-  Link,
-  useLocation,
-  useNavigate
-} from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
-import {
-  useState,
-  useEffect
-} from "react";
+import { useState, useEffect } from "react";
 
 import { apiFetch } from "../services/api";
 
@@ -52,59 +42,6 @@ const initialDashboard: DashboardData = {
   upcomingExams: []
 };
 
-const studentNavigation = [
-  {
-    name: "Dashboard",
-    path: "/student-dashboard",
-    icon: GraduationCap
-  },
-  {
-    name: "My Courses",
-    path: "/student-courses",
-    icon: BookOpen
-  },
-  {
-    name: "Assignments",
-    path: "/student-assignments",
-    icon: ClipboardList
-  },
-  {
-    name: "Online Classes",
-    path: "/student-classes",
-    icon: Video
-  },
-  {
-    name: "Attendance",
-    path: "/student-attendance",
-    icon: CalendarCheck
-  },
-  {
-    name: "Payments",
-    path: "/student-payments",
-    icon: CreditCard
-  },
-  {
-    name: "Results",
-    path: "/student-results",
-    icon: Award
-  },
-  {
-    name: "Tests & Assessments",
-    path: "/student-announcements",
-    icon: Bell
-  },
-  {
-    name: "Submit Complaint",
-    path: "/submit-complaint",
-    icon: Headphones
-  },
-  {
-    name: "Profile",
-    path: "/student-profile",
-    icon: User
-  }
-];
-
 function formatDate(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) {
     return "Not scheduled";
@@ -122,23 +59,8 @@ function formatDate(value: string): string {
   );
 }
 
-function getInitials(name: string): string {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-
-  return initials.slice(0, 2) || "S";
-}
-
 function StudentDashboard() {
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const [mobileMenu, setMobileMenu] = useState(false);
 
   const [studentData, setStudentData] =
     useState<DashboardData>(initialDashboard);
@@ -251,60 +173,6 @@ function StudentDashboard() {
     };
   }, [navigate]);
 
-  /* ============================================
-     LOGOUT
-     ============================================ */
-
-  const handleLogout = () => {
-    if (
-      window.confirm("Are you sure you want to logout?")
-    ) {
-      localStorage.removeItem("user");
-      navigate("/login", { replace: true });
-    }
-  };
-
-  /* ============================================
-     SIDEBAR CONTENT
-     ============================================ */
-
-  const renderNavigation = (mobile = false) => (
-    <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-      {studentNavigation.map((item) => {
-        const Icon = item.icon;
-        const selected = location.pathname === item.path;
-
-        return (
-          <Link
-            key={item.path}
-            to={item.path}
-            onClick={() => mobile && setMobileMenu(false)}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition ${
-              selected
-                ? "bg-blue-600 text-white"
-                : "text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            <Icon size={20} />
-            <span className="font-medium">{item.name}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-
-  const renderBranding = () => (
-    <div className="h-24 shrink-0 flex items-center justify-center px-5 border-b border-slate-700">
-      <div className="w-full max-w-[240px] h-[80px] bg-white rounded-xl flex items-center justify-center px-3 shadow-sm">
-        <img
-          src="/campus95-logo.png"
-          alt="Campus 95 - Success Ahead"
-          className="w-full h-full object-contain"
-        />
-      </div>
-    </div>
-  );
-
   const statCards = [
     {
       title: "Enrolled Courses",
@@ -351,102 +219,10 @@ function StudentDashboard() {
   return (
     <div className="min-h-screen bg-slate-100 flex">
 
-      {/* DESKTOP SIDEBAR */}
-      <aside className="hidden md:flex w-64 bg-slate-900 text-white flex-col fixed left-0 top-0 bottom-0">
-        {renderBranding()}
-        {renderNavigation()}
-
-        <div className="p-4 border-t border-slate-700">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-600 hover:text-white transition"
-          >
-            <LogOut size={20} />
-            Logout
-          </button>
-        </div>
-      </aside>
-
-      {/* MOBILE SIDEBAR */}
-      {mobileMenu && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setMobileMenu(false)}
-          />
-
-          <aside className="relative w-72 h-full bg-slate-900 text-white flex flex-col">
-            <div className="relative">
-              {renderBranding()}
-
-              <button
-                onClick={() => setMobileMenu(false)}
-                aria-label="Close menu"
-                className="absolute top-2 right-2 text-slate-300 hover:text-white"
-              >
-                <X size={22} />
-              </button>
-            </div>
-
-            {renderNavigation(true)}
-
-            <div className="p-4 border-t border-slate-700">
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-600 hover:text-white"
-              >
-                <LogOut size={20} />
-                Logout
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* MAIN CONTENT */}
-      <div className="flex-1 min-w-0 md:ml-64">
-
-        {/* HEADER */}
-        <header className="bg-white border-b h-20 flex items-center justify-between px-6">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileMenu(true)}
-              className="md:hidden p-2 rounded-lg hover:bg-slate-100"
-              aria-label="Open menu"
-            >
-              <Menu size={24} />
-            </button>
-
-            <div>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-800">
-                Student Dashboard
-              </h1>
-              <p className="text-sm text-slate-500 hidden sm:block">
-                Welcome back! Here's your learning overview.
-              </p>
-            </div>
-          </div>
-
-          <Link to="/student-profile">
-            <div className="flex items-center gap-3 cursor-pointer">
-              <div className="hidden sm:block text-right">
-                <p className="font-semibold text-slate-700">
-                  {studentData.name}
-                </p>
-                <p className="text-xs text-slate-500">
-                  Student
-                </p>
-              </div>
-
-              <div className="w-11 h-11 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-                {getInitials(studentData.name)}
-              </div>
-            </div>
-          </Link>
-        </header>
+      <div className="flex-1 min-w-0">
 
         {/* CONTENT */}
-        <main className="p-6 max-w-7xl mx-auto">
+        <main>
 
           {/* WELCOME BANNER */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl p-7 mb-6">
@@ -640,8 +416,7 @@ function StudentDashboard() {
                         </p>
 
                         <p className="text-xs text-slate-400 mt-2">
-                          {formatDate(exam.exam_date)} ·{" "}
-                          {String(exam.exam_start_time || "").slice(0, 5)}
+                          <LocalTime date={exam.exam_date} start={exam.exam_start_time} showDate />
                         </p>
                       </div>
                     </Link>

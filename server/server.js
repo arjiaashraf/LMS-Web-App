@@ -13,7 +13,13 @@ const jwt = require('jsonwebtoken');
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 const whatsappRoutes = require("./routes/whatsapp.routes");
+const notify = require("./notify");
 const app = express();
+// Trailing slash aur capital letters wale URL alag maane jayen,
+// warna security checks bypass ho sakte hain.
+app.set("strict routing", true);
+app.set("case sensitive routing", true);
+const cron = require("node-cron");
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -140,6 +146,9 @@ const db = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  // Saare waqt Pakistan time mein. DATE columns seedhi 'YYYY-MM-DD' string.
+  timezone: "+05:00",
+  dateStrings: ["DATE"],
   ...(useSsl
     ? {
         ssl: {
@@ -148,6 +157,12 @@ const db = mysql.createPool({
         },
       }
     : {}),
+});
+
+// TiDB Cloud default UTC par hota hai; NOW() ko Pakistan time par rakhein,
+// warna exam 5 ghante late khulta hai.
+db.on("connection", (connection) => {
+  connection.query("SET time_zone = '+05:00'");
 });
 
 db.getConnection((err, connection) => {
@@ -441,6 +456,35 @@ app.use("/api/student", async (req, res, next) => {
 
   const userId = req.user.id;
 
+  let path;
+  try {
+    path = decodeURIComponent(req.path);
+  } catch {
+    return securityDenied(res);
+  }
+
+  // Fee lock: locked student sirf dashboard, payments aur profile dekh sakta hai.
+  const allowedWhenLocked =
+    /^\/(dashboard\/\d+|invoices\/\d+|invoices\/\d+\/pay|update-profile\/\d+|enrolled-batches\/\d+|complaints(\/\d+)?|enroll-batch|\d+)$/;
+
+  if (!allowedWhenLocked.test(path)) {
+    try {
+      const rows = await authQuery(
+        "SELECT lms_locked FROM users WHERE id = ? LIMIT 1",
+        [userId]
+      );
+      if (Number(rows[0]?.lms_locked) === 1) {
+        return res.status(403).json({
+          message: "Fee overdue hone ki wajah se access locked hai. My Payments mein receipt upload karein.",
+          lms_locked: true
+        });
+      }
+    } catch (error) {
+      console.error("Fee lock check error:", error);
+      return res.status(500).json({ message: "Authorization check failed." });
+    }
+  }
+
   // These paths contain student IDs, not resource IDs.
   const studentIdPatterns = [
     /^\/(\d+)$/,
@@ -457,7 +501,7 @@ app.use("/api/student", async (req, res, next) => {
   ];
 
   for (const pattern of studentIdPatterns) {
-    const match = req.path.match(pattern);
+    const match = path.match(pattern);
 
     if (match && !secureSameUser(match[1], userId)) {
       return securityDenied(res);
@@ -484,7 +528,7 @@ app.use("/api/student", async (req, res, next) => {
 
   try {
     // A student may access only their own exam attempts.
-    const attemptMatch = req.path.match(
+    const attemptMatch = path.match(
       /^\/exam-attempts\/(\d+)(?:\/.*)?$/
     );
 
@@ -506,7 +550,7 @@ app.use("/api/student", async (req, res, next) => {
     }
 
     // A student may start only an enrolled exam.
-    const examStartMatch = req.path.match(
+    const examStartMatch = path.match(
       /^\/exams\/(\d+)\/start$/
     );
 
@@ -1320,7 +1364,10 @@ const campus95SecurityGate = async (req, res, next) => {
     "POST /api/whatsapp/webhook",
   ]);
 
-  if (publicRoutes.has(`${method} ${apiPath}`)) {
+  if (
+    publicRoutes.has(`${method} ${apiPath}`) ||
+    (method === "GET" && apiPath.startsWith("/api/public/doc/"))
+  ) {
     return next();
   }
 
@@ -1374,6 +1421,10 @@ const campus95SecurityGate = async (req, res, next) => {
         apiPath === "/api/students" ||
         apiPath === "/api/teachers"
       ) {
+        return role === "admin" ? next() : deny();
+      }
+
+      if (apiPath.startsWith("/api/whatsapp/")) {
         return role === "admin" ? next() : deny();
       }
 
@@ -1616,6 +1667,10 @@ const campus95SecurityGate = async (req, res, next) => {
 const campus95FinalApiGuard = (req, res, next) => {
   const route = req.path;
   const method = req.method.toUpperCase();
+
+  if (method === "GET" && route.startsWith("/public/doc/")) {
+    return next();
+  }
 
   if (route === "/whatsapp/webhook" || route.startsWith("/whatsapp/")) {
     return next();
@@ -4909,7 +4964,7 @@ app.get('/api/student/class-schedules/:studentId', (req, res) => {
   cs.id,
   c.title AS course_title,
   u.name AS instructor_name,
-  cs.session_date,
+  DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS session_date,
   cs.start_time,
   cs.end_time,
   cs.time_zone,
@@ -11137,8 +11192,11 @@ app.post('/api/admin/invoices', async (req, res) => {
       );
     }
 
+    const whatsapp = await notify.autoSend("invoice", result.insertId, req);
+
     res.status(201).json({
       message: 'Invoice created!',
+      whatsapp,
       invoice_number: invNo,
       id: result.insertId,
       items: normalizedItems,
@@ -11166,7 +11224,8 @@ app.get('/api/admin/invoices', async (req, res) => {
         u.name AS student_name,
         COALESCE(u.student_id, CONCAT('STU-00', u.id)) AS student_code,
         u.email AS student_email,
-        u.country
+        u.country,
+        COALESCE(NULLIF(u.whatsapp, ''), u.phone) AS student_phone
       FROM invoices i
       JOIN users u ON u.id = i.student_id
       ORDER BY i.created_at DESC
@@ -11400,8 +11459,11 @@ app.post('/api/admin/payroll', async (req, res) => {
       ]
     );
 
+    const whatsapp = await notify.autoSend("payroll", result.insertId, req);
+
     res.status(201).json({
       message: 'Salary record saved successfully!',
+      whatsapp,
       id: result.insertId,
     });
   } catch (err) {
@@ -11692,6 +11754,8 @@ app.post('/api/student/register-batch', async (req, res) => {
         status: "Unpaid",
       }).catch((e) => console.error("Registration invoice email error:", e.message));
     }
+    await notify.autoSend("invoice", invResult.insertId, req);
+
     res.status(201).json({
       message: `Registered for ${batch.course_title}! Invoice ${invoiceNumber} has been generated. Please upload your payment receipt in My Payments.`,
       enrollment_id: enrollmentId,
@@ -11718,6 +11782,17 @@ app.post('/api/student/invoices/:invoiceId/pay', receiptUpload.single('receipt')
 
     const base64Proof = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
     const cleanTxnId = String(transaction_id).trim();
+
+    const owned = await authQuery(
+      "SELECT status FROM invoices WHERE id = ? AND student_id = ? LIMIT 1",
+      [invoiceId, req.user.id]
+    );
+    if (!owned.length) {
+      return res.status(403).json({ message: "Ye invoice aap ki nahi hai." });
+    }
+    if (owned[0].status === "Paid") {
+      return res.status(409).json({ message: "Ye invoice pehle hi Paid hai." });
+    }
 
     // 1. Invoice update karein
     await authQuery(
@@ -11993,7 +12068,9 @@ app.post("/api/admin/salary-slips", authenticateToken, authorizeRoles("admin"), 
       console.error("Salary slip email failed:", e.message)
     );
 
-    return res.status(201).json({ message: "Salary slip generated.", slip });
+    const whatsapp = await notify.autoSend("salary", slip.id, req);
+
+    return res.status(201).json({ message: "Salary slip generated.", slip, whatsapp });
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
       return res.status(409).json({ message: "Salary slip already exists for this teacher and month." });
@@ -12072,7 +12149,7 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
   }
 });
 
-const cron = require("node-cron");
+
 function buildInvoicePdfBuffer({
   studentName,
   studentCode = "—",
@@ -12112,7 +12189,7 @@ function buildInvoicePdfBuffer({
         const numTotal = Number(totalDue || 0);
         const numPrev = Number(previousBalance || 0);
         const numDisc = Number(discount || 0);
-        const fmtMoney = (v) => `$${Number(v || 0).toFixed(2)}`;
+        const fmtMoney = (v) => `${currency} ${Number(v || 0).toFixed(2)}`;
         const fmtDate = (d) => {
           if (!d) return "—";
           const dt = new Date(d);
@@ -12191,7 +12268,7 @@ function buildInvoicePdfBuffer({
         y += 24;
 
         const lineItems = [
-          [courseTitle || "Course Fee", fmtMoney(numTotal)],
+          [courseTitle || "Course Fee", fmtMoney(numTotal - numPrev + numDisc)],
           ["Previous Balance", fmtMoney(numPrev)],
           ["Discount", fmtMoney(numDisc)],
         ];
@@ -12214,7 +12291,7 @@ function buildInvoicePdfBuffer({
           .fillColor("#ffffff")
           .font("Helvetica-Bold")
           .fontSize(10.5)
-          .text(`${fmtMoney(numTotal)} ${currency}`, left + colDescW, y + 8, {
+          .text(fmtMoney(numTotal), left + colDescW, y + 8, {
             width: colAmtW - 12,
             align: "right",
           });
@@ -12369,6 +12446,13 @@ async function sendInvoiceEmail({
     ],
   });
 }
+
+notify.register(app, {
+  authQuery,
+  buildInvoicePdfBuffer,
+  buildSalarySlipPdfBuffer,
+  formatSalaryMonthLabel,
+});
 
 app.use("/api/whatsapp", (req, res, next) => {
   if (req.path === "/webhook") {

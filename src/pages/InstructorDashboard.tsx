@@ -1,11 +1,6 @@
-import {
-  GraduationCap, BookOpen, LogOut, User, Settings,
-  FileText, Video, ClipboardCheck, ClipboardList,
-  Users, CalendarClock, RefreshCw, ChevronRight, Headphones,
-  Wallet, Download, Eye
-} from "lucide-react";
+import { BookOpen, User, ClipboardCheck, ClipboardList, Users, CalendarClock, RefreshCw, ChevronRight, Download, Eye } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 
 import InstructorCourses from "./InstructorCourses";
@@ -94,8 +89,13 @@ const initialProfile: TeacherProfile = {
 function InstructorDashboard() {
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] =
-    useState<Tab>("dashboard");
+  // Tab URL mein rehta hai taake side menu se seedha khule
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = (searchParams.get("tab") || "dashboard") as Tab;
+  const setActiveTab = useCallback(
+    (tab: Tab) => setSearchParams(tab === "dashboard" ? {} : { tab }),
+    [setSearchParams]
+  );
 
   const [teacherId, setTeacherId] =
     useState<number | null>(null);
@@ -386,68 +386,6 @@ function InstructorDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    if (window.confirm("Are you sure you want to logout?")) {
-      logout();
-    }
-  };
-
-  /* ============================================
-     SIDEBAR ITEMS
-     ============================================ */
-
-  const sidebarItems: Array<{
-    tab: Tab;
-    name: string;
-    icon: typeof BookOpen;
-  }> = [
-    {
-      tab: "dashboard",
-      name: "Dashboard",
-      icon: GraduationCap
-    },
-    {
-      tab: "courses",
-      name: "My Courses",
-      icon: BookOpen
-    },
-    {
-      tab: "assignments",
-      name: "Assignments",
-      icon: FileText
-    },
-    {
-      tab: "classes",
-      name: "Online Classes",
-      icon: Video
-    },
-    {
-      tab: "attendance",
-      name: "Attendance",
-      icon: ClipboardCheck
-    },
-    {
-      tab: "exams",
-      name: "Tests & Results",
-      icon: ClipboardList
-    },
-    {
-      tab: "salary",
-      name: "Salary Slips",
-      icon: Wallet
-    },
-    {
-      tab: "complaints",
-      name: "Submit Complaint",
-      icon: Headphones
-    },
-    {
-      tab: "profile",
-      name: "My Profile",
-      icon: Settings
-    }
-  ];
-
   const headings: Record<Tab, string> = {
     dashboard: "Instructor Dashboard",
     profile: "Teacher Profile Management",
@@ -530,57 +468,7 @@ function InstructorDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex">
-      {/* SIDEBAR */}
-      <aside className="hidden md:flex w-64 bg-slate-900 text-white flex-col fixed left-0 top-0 bottom-0">
-
-        {/* CAMPUS 95 LOGO */}
-        <div className="h-24 shrink-0 flex items-center justify-center px-5 border-b border-slate-700">
-          <div className="w-full max-w-[240px] h-[80px] bg-white rounded-xl flex items-center justify-center px-3 shadow-sm">
-            <img
-              src="/campus95-logo.png"
-              alt="Campus 95 - Success Ahead"
-              className="w-full h-full object-contain"
-            />
-          </div>
-        </div>
-
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-          {sidebarItems.map((item) => {
-            const Icon = item.icon;
-            const selected = activeTab === item.tab;
-
-            return (
-              <button
-                key={item.tab}
-                onClick={() => setActiveTab(item.tab)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition ${
-                  selected
-                    ? "bg-purple-600 text-white"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                <Icon size={20} />
-                <span className="font-medium">
-                  {item.name}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-slate-700">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:bg-red-600 hover:text-white transition"
-          >
-            <LogOut size={20} />
-            <span className="font-medium">Logout</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <div className="flex-1 min-w-0 md:ml-64">
+      <div className="flex-1 min-w-0">
         <header className="h-20 bg-white border-b flex items-center justify-between px-6">
           <h1 className="text-xl md:text-2xl font-bold text-slate-800">
             {headings[activeTab]}
@@ -610,7 +498,7 @@ function InstructorDashboard() {
           </div>
         </header>
 
-        <main className="p-6">
+        <main>
           {/* DASHBOARD */}
           {activeTab === "dashboard" && (
             <div className="space-y-6">

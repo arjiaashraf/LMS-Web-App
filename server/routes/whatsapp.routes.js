@@ -4,12 +4,22 @@ const router = express.Router();
 
 const db = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
-  port: Number(process.env.DB_PORT || 3306),
+  port: Number(process.env.DB_PORT || 4000),
   user: process.env.DB_USER || "root",
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME || "lms_database",
   waitForConnections: true,
   connectionLimit: 3,
+  timezone: "+05:00",
+  // TiDB Cloud SSL ke baghair connection nahi leta
+  ...(process.env.DB_SSL === "true" ||
+  String(process.env.DB_HOST || "").includes("tidbcloud.com")
+    ? { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true } }
+    : {}),
+});
+
+db.on("connection", (connection) => {
+  connection.query("SET time_zone = '+05:00'");
 });
 
 const query = (sql, params = []) =>
@@ -161,7 +171,7 @@ router.post("/send-test", async (req, res) => {
   const tpl = templateName || process.env.WHATSAPP_DEFAULT_TEMPLATE || "fee_invoice_alert";
   const lang = process.env.WHATSAPP_TEMPLATE_LANG || "en_US";
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_TOKEN;
   const version = process.env.WHATSAPP_API_VERSION || "v21.0";
 
   const preview = `Template: ${tpl} | Params: ${(bodyParameters || []).join(", ")}`;

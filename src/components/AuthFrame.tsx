@@ -1,0 +1,73 @@
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { viewerZone } from "../utils/localTime";
+
+type Props = {
+  badge: string;
+  headline: string;
+  subtitle: string;
+  children: ReactNode;
+};
+
+const timeIn = (value: Date, timeZone?: string) =>
+  value.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+
+// Dunya bhar ke students ke liye: unka time aur Pakistan ka time
+function Clocks() {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <dl className="grid max-w-md grid-cols-2 divide-x divide-white/15 border-y border-white/15">
+      <div className="py-4 pr-4">
+        <dt className="text-xs text-slate-300">Your time · {viewerZone()}</dt>
+        <dd className="mt-1 text-2xl font-bold tabular-nums">{timeIn(now)}</dd>
+      </div>
+      <div className="py-4 pl-4">
+        <dt className="text-xs text-slate-300">Campus time · Pakistan</dt>
+        <dd className="mt-1 text-2xl font-bold tabular-nums text-orange-300">
+          {timeIn(now, "Asia/Karachi")}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+export default function AuthFrame({ badge, headline, subtitle, children }: Props) {
+  return (
+    <div className="c95-app grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <section className="c95-sidebar relative flex flex-col justify-between gap-8 overflow-hidden px-6 py-8 text-white sm:px-12 lg:py-12">
+        {/* Bara "95" brand ka nishaan */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 -right-6 select-none text-[16rem] font-black leading-none tracking-tighter text-transparent sm:text-[24rem]"
+          style={{ WebkitTextStroke: "2px rgba(249,115,22,0.35)" }}
+        >
+          95
+        </span>
+
+        <div className="relative w-fit rounded-2xl bg-white px-4 py-2">
+          <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-12 w-auto object-contain" />
+        </div>
+
+        <div className="relative max-w-xl space-y-4">
+          <p className="text-sm font-semibold text-orange-300">{badge}</p>
+          <h2 className="text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl">{headline}</h2>
+          <p className="max-w-md text-slate-300">{subtitle}</p>
+        </div>
+
+        <div className="relative hidden sm:block">
+          <Clocks />
+        </div>
+      </section>
+
+      <section className="flex items-center justify-center bg-white px-6 py-10 sm:px-12">
+        <div className="c95-anim-in w-full max-w-md">{children}</div>
+      </section>
+    </div>
+  );
+}

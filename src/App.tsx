@@ -100,7 +100,7 @@ function App() {
           <Route
             path="/verify-email"
             element={
-              <PortalRoute title="Verify Email" navItems={STUDENT_NAV}>
+              <PortalRoute title="Verify Email" navItems={STUDENT_NAV} chrome={false}>
                 <VerifyEmail />
               </PortalRoute>
             }
@@ -110,7 +110,7 @@ function App() {
           <Route
             path="/admin-dashboard"
             element={
-              <PortalRoute title="Admin Dashboard" navItems={ADMIN_NAV} chrome={false}>
+              <PortalRoute title="Admin Dashboard" navItems={ADMIN_NAV}>
                 <AdminDashboard />
               </PortalRoute>
             }
@@ -208,7 +208,7 @@ function App() {
           <Route
             path="/instructor-dashboard"
             element={
-              <PortalRoute title="Instructor Dashboard" navItems={INSTRUCTOR_NAV} chrome={false}>
+              <PortalRoute title="Instructor Dashboard" navItems={INSTRUCTOR_NAV}>
                 <InstructorDashboard />
               </PortalRoute>
             }
@@ -260,7 +260,7 @@ function App() {
           <Route
             path="/student-dashboard"
             element={
-              <PortalRoute title="Student Dashboard" navItems={STUDENT_NAV} chrome={false}>
+              <PortalRoute title="Student Dashboard" navItems={STUDENT_NAV}>
                 <StudentDashboard />
               </PortalRoute>
             }
@@ -324,7 +324,7 @@ function App() {
           <Route
             path="/student/exam-attempt/:attemptId"
             element={
-              <PortalRoute title="Exam Attempt" navItems={STUDENT_NAV}>
+              <PortalRoute title="Exam Attempt" navItems={STUDENT_NAV} chrome={false}>
                 <StudentExamAttempt />
               </PortalRoute>
             }

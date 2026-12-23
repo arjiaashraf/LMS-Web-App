@@ -1,3 +1,5 @@
+import LocalTime from "../components/LocalTime";
+import { toLocalSlot } from "../utils/localTime";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -103,10 +105,10 @@ function StudentOnlineClasses() {
                       <User size={15} className="text-slate-400" /> Instructor: <strong>{cls.instructor_name}</strong>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Calendar size={16} className="text-slate-400" /> Date: <strong>{cls.session_date.split('T')[0]}</strong>
+                      <Calendar size={16} className="text-slate-400" /> Date: <strong>{toLocalSlot(cls.session_date, cls.start_time, cls.end_time, cls.time_zone)?.date ?? cls.session_date.split('T')[0]}</strong>
                     </p>
                     <p className="flex items-center gap-2">
-                      <Clock size={16} className="text-slate-400" /> Time: {cls.start_time} - {cls.end_time} ({cls.time_zone})
+                      <Clock size={16} className="text-slate-400" /> Time: <LocalTime date={cls.session_date} start={cls.start_time} end={cls.end_time} zone={cls.time_zone} />
                     </p>
                     {cls.lesson_topic && (
                       <p className="flex items-start gap-2">

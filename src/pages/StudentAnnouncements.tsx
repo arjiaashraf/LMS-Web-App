@@ -1,3 +1,5 @@
+import LocalTime from "../components/LocalTime";
+import { toLocalSlot } from "../utils/localTime";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch as fetch } from "../services/api";
@@ -209,8 +211,13 @@ function getExamEnd(exam: Exam): number | null {
   return start + Number(exam.duration_minutes) * 60_000;
 }
 
-function formatTime(time: string | null): string {
-  return time?.slice(0, 5) || "--:--";
+// Test kab khulta hai, student ke apne time par.
+function formatOpening(exam: Exam): string {
+  const slot = toLocalSlot(exam.exam_date, exam.exam_start_time);
+  if (!slot) return `${formatDate(exam.exam_date)} at --:--`;
+  return `${slot.date} at ${slot.time}${
+    slot.converted ? ` your time (Pakistan: ${slot.original})` : " PKT"
+  }`;
 }
 
 export default function StudentExams() {
@@ -451,12 +458,8 @@ export default function StudentExams() {
           : "Upcoming",
         canStart: false,
         message: exam.extension_id
-          ? `Your individual test window opens on ${formatDate(
-              exam.exam_date
-            )} at ${formatTime(exam.exam_start_time)}.`
-          : `Test opens on ${formatDate(
-              exam.exam_date
-            )} at ${formatTime(exam.exam_start_time)}.`,
+          ? `Your individual test window opens on ${formatOpening(exam)}.`
+          : `Test opens on ${formatOpening(exam)}.`,
       };
     }
 
@@ -804,7 +807,8 @@ export default function StudentExams() {
                       <div className="flex flex-wrap gap-x-5 gap-y-3 text-sm text-slate-500 mt-4">
                         <span className="inline-flex gap-2 items-center">
                           <CalendarDays size={16} />
-                          {formatDate(exam.exam_date)}
+                          {toLocalSlot(exam.exam_date, exam.exam_start_time)?.date ??
+                            formatDate(exam.exam_date)}
                         </span>
 
                         <span className="inline-flex gap-2 items-center">
@@ -827,7 +831,7 @@ export default function StudentExams() {
                             <span className="inline-flex gap-2 items-center">
                               <Clock size={16} />
                               Opens:{" "}
-                              {formatTime(exam.exam_start_time)}
+                              <LocalTime date={exam.exam_date} start={exam.exam_start_time} />
                             </span>
 
                             <span className="inline-flex gap-2 items-center">
@@ -845,7 +849,7 @@ export default function StudentExams() {
                             {new Date(
                               closingTime
                             ).toLocaleString("en-PK", {
-                              timeZone: "Asia/Karachi",
+                              timeZoneName: "short",
                               day: "numeric",
                               month: "short",
                               year: "numeric",
