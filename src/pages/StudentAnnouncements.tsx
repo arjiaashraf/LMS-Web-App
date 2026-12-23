@@ -650,7 +650,7 @@ export default function StudentExams() {
             </h1>
 
             <p className="text-sm text-slate-500">
-              Your enrolled batch assessments
+              Your course assessments
             </p>
           </div>
         </div>

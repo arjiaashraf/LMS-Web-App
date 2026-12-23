@@ -1,23 +1,43 @@
+import { lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Campus95PortalLayout from "../layouts/Campus95PortalLayout";
 
 // ================= ADMIN PAGES =================
 
-import AdminDashboard from "./dashboard/AdminDashboard";
-import Students from "./pages/Students";
-import Courses from "./pages/Courses";
-import Teachers from "./pages/Teachers";
-import Assignments from "./pages/Assignments";
-import Attendance from "./pages/Attendance";
-import AdminExams from "./pages/AdminExams";
-import OnlineClasses from "./pages/OnlineClass";
-import Reports from "./pages/Reports";
-import AdminComplaints from "./pages/AdminComplaints";
-import AdminWhatsAppLogs from "./pages/AdminWhatsAppLogs";
-import VerifyEmail from "./pages/VerifyEmail";
-import AdminPayments from "./pages/AdminPayments";
-import StudentPayments from "./pages/StudentPayments";
+const AdminDashboard = lazy(() => import("./dashboard/AdminDashboard"));
+const Students = lazy(() => import("./pages/Students"));
+const Courses = lazy(() => import("./pages/Courses"));
+const Teachers = lazy(() => import("./pages/Teachers"));
+const Assignments = lazy(() => import("./pages/Assignments"));
+const Attendance = lazy(() => import("./pages/Attendance"));
+const AdminExams = lazy(() => import("./pages/AdminExams"));
+const OnlineClasses = lazy(() => import("./pages/OnlineClass"));
+const Reports = lazy(() => import("./pages/Reports"));
+const AdminComplaints = lazy(() => import("./pages/AdminComplaints"));
+const AdminWhatsAppLogs = lazy(() => import("./pages/AdminWhatsAppLogs"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const AdminPayments = lazy(() => import("./pages/AdminPayments"));
+const StudentPayments = lazy(() => import("./pages/StudentPayments"));
+
+// ================= NAYI FEATURES =================
+
+const PublicHome = lazy(() => import("./features/PublicHome"));
+const TrialStudents = lazy(() => import("./features/TrialStudents"));
+const Timetable = lazy(() => import("./features/Timetable"));
+const StudyMaterial = lazy(() => import("./features/StudyMaterial"));
+const Certificates = lazy(() => import("./features/Certificates"));
+const Progress = lazy(() => import("./features/Progress"));
+const StaffActivity = lazy(() => import("./features/StaffActivity"));
+
+const FEATURE_ROUTES = [
+  { path: "/trial-students", title: "Trial Students", element: <TrialStudents /> },
+  { path: "/timetable", title: "Timetable", element: <Timetable /> },
+  { path: "/study-material", title: "Study Material", element: <StudyMaterial /> },
+  { path: "/certificates", title: "Certificates", element: <Certificates /> },
+  { path: "/my-progress", title: "My Progress", element: <Progress /> },
+  { path: "/staff", title: "Staff & Activity", element: <StaffActivity /> },
+];
 
 // ================= AUTH PAGES =================
 
@@ -26,24 +46,24 @@ import Register from "./pages/Register";
 
 // ================= INSTRUCTOR PAGES =================
 
-import InstructorDashboard from "./pages/InstructorDashboard";
-import InstructorAttendance from "./pages/InstructorAttendance";
-import InstructorExamReview from "./pages/InstructorExamReview";
-import InstructorExams from "./pages/InstructorExams";
-import InstructorExamExtensions from "./pages/InstructorExamExtensions";
+const InstructorDashboard = lazy(() => import("./pages/InstructorDashboard"));
+const InstructorAttendance = lazy(() => import("./pages/InstructorAttendance"));
+const InstructorExamReview = lazy(() => import("./pages/InstructorExamReview"));
+const InstructorExams = lazy(() => import("./pages/InstructorExams"));
+const InstructorExamExtensions = lazy(() => import("./pages/InstructorExamExtensions"));
 
 // ================= STUDENT PAGES =================
 
-import StudentDashboard from "./pages/StudentDashboard";
-import StudentCourses from "./pages/StudentCourses";
-import StudentAssignments from "./pages/StudentAssignments";
-import StudentAttendance from "./pages/StudentAttendance";
-import StudentResults from "./pages/StudentResults";
-import StudentAnnouncements from "./pages/StudentAnnouncements";
-import StudentProfile from "./pages/StudentProfile";
-import StudentOnlineClasses from "./pages/StudentOnlineClasses";
-import StudentExamAttempt from "./pages/StudentExamAttempt";
-import SubmitComplaint from "./pages/SubmitComplaint";
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const StudentCourses = lazy(() => import("./pages/StudentCourses"));
+const StudentAssignments = lazy(() => import("./pages/StudentAssignments"));
+const StudentAttendance = lazy(() => import("./pages/StudentAttendance"));
+const StudentResults = lazy(() => import("./pages/StudentResults"));
+const StudentAnnouncements = lazy(() => import("./pages/StudentAnnouncements"));
+const StudentProfile = lazy(() => import("./pages/StudentProfile"));
+const StudentOnlineClasses = lazy(() => import("./pages/StudentOnlineClasses"));
+const StudentExamAttempt = lazy(() => import("./pages/StudentExamAttempt"));
+const SubmitComplaint = lazy(() => import("./pages/SubmitComplaint"));
 
 const ADMIN_NAV = [
   { label: "Dashboard", to: "/admin-dashboard" },
@@ -81,7 +101,9 @@ function PortalRoute({
 }) {
   return (
     <Campus95PortalLayout title={title} navItems={navItems} showChrome={chrome}>
-      {children}
+      <Suspense fallback={<p className="py-10 text-center text-slate-500">Loading...</p>}>
+        {children}
+      </Suspense>
     </Campus95PortalLayout>
   );
 }
@@ -94,7 +116,18 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
+          {FEATURE_ROUTES.map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <PortalRoute title={route.title} navItems={ADMIN_NAV}>
+                  {route.element}
+                </PortalRoute>
+              }
+            />
+          ))}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route

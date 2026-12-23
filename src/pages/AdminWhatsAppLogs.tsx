@@ -1,3 +1,4 @@
+import { useTable } from "../components/useTable";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
@@ -121,6 +122,8 @@ export default function AdminWhatsAppLogs() {
     }
   };
 
+  const logTable = useTable(logs, (r) => [Object.values(r)]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -202,7 +205,8 @@ export default function AdminWhatsAppLogs() {
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
+      {logTable.bar}
+<div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
@@ -222,7 +226,7 @@ export default function AdminWhatsAppLogs() {
                 </td>
               </tr>
             ) : (
-              logs.map((row) => (
+              logTable.rows.map((row) => (
                 <tr key={row.id} className="border-t">
                   <td className="p-3">{row.student_name || "-"}</td>
                   <td className="p-3">{row.phone}</td>

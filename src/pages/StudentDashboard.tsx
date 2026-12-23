@@ -1,3 +1,4 @@
+import Notifications from "../features/Notifications";
 import LocalTime from "../components/LocalTime";
 import { BookOpen, ClipboardList, CalendarCheck, Award, Clock3, ChevronRight } from "lucide-react";
 
@@ -224,6 +225,8 @@ function StudentDashboard() {
         {/* CONTENT */}
         <main>
 
+          <Notifications />
+
           {/* WELCOME BANNER */}
           <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl p-7 mb-6">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
@@ -376,7 +379,7 @@ function StudentDashboard() {
                     Upcoming Tests
                   </h2>
                   <p className="text-sm text-slate-500 mt-1">
-                    Published tests in your enrolled batches
+                    Published tests in your courses
                   </p>
                 </div>
 

@@ -36,8 +36,6 @@ type Batch = {
   timing_days: string;
   start_time: string;
   end_time: string;
-  capacity: number;
-  current_enrolled: number;
   start_date: string;
 };
 
@@ -140,7 +138,7 @@ function StudentCourses() {
     e.preventDefault();
 
     if (!studentId || !selectedBatchId) {
-      alert("Please select a batch.");
+      alert("Please select a class timing.");
       return;
     }
 
@@ -191,7 +189,7 @@ function StudentCourses() {
             <ArrowLeft size={20} />
           </Link>
           <h1 className="text-2xl font-bold text-slate-800">
-            Student Course Catalog &amp; Batches
+            My Courses
           </h1>
         </div>
 
@@ -222,7 +220,7 @@ function StudentCourses() {
               : "bg-white border"
           }`}
         >
-          My Enrolled Batches ({enrolledBatches.length})
+          My Enrolled Courses ({enrolledBatches.length})
         </button>
       </div>
 
@@ -323,7 +321,7 @@ function StudentCourses() {
         <div className="space-y-4">
           {enrolledBatches.length === 0 ? (
             <p className="text-slate-500 text-center py-8 bg-white rounded-xl border">
-              You are not enrolled in any batches yet.
+              You are not enrolled in any courses yet.
             </p>
           ) : (
             enrolledBatches.map((eb) => (
@@ -388,7 +386,7 @@ function StudentCourses() {
               <div className="space-y-3">
                 {batches.length === 0 && (
                   <p className="text-sm text-slate-500">
-                    No batches available for this course.
+                    Is course ka timing abhi available nahi. Admin se rabta karein.
                   </p>
                 )}
                 {batches.map((b) => (
@@ -424,10 +422,6 @@ function StudentCourses() {
                             : ""}
                         </p>
                       </div>
-                      <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
-                        Seats Left:{" "}
-                        {Math.max(0, b.capacity - b.current_enrolled)}
-                      </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-2 ml-5">
                       📅 {b.timing_days} | ⏰ <LocalTime start={b.start_time} end={b.end_time} />

@@ -1,4 +1,5 @@
 
+import { useTable } from "../components/useTable";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -329,6 +330,8 @@ function Teachers() {
       .filter(Boolean)
   ).size;
 
+  const teacherTable = useTable(filteredTeachers, (r) => [Object.values(r)]);
+
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="bg-white border-b px-6 py-5">
@@ -527,7 +530,8 @@ function Teachers() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {teacherTable.bar}
+<div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-slate-50 border-b">
                 <tr>
@@ -579,7 +583,7 @@ function Teachers() {
                     </td>
                   </tr>
                 ) : (
-                  filteredTeachers.map((teacher) => (
+                  teacherTable.rows.map((teacher) => (
                     <tr
                       key={teacher.id}
                       className="border-b last:border-b-0 hover:bg-slate-50"

@@ -1,3 +1,4 @@
+import { useTable } from "../components/useTable";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
@@ -169,6 +170,8 @@ function Students() {
   const totalStudents = students.length;
   const activeStudents = students.filter((student) => student.account_status === "Active").length;
 
+  const studentTable = useTable(filteredStudents, (r) => [Object.values(r)]);
+
   return (
     <div className="min-h-screen bg-slate-100">
       {/* HEADER */}
@@ -243,7 +246,8 @@ function Students() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {studentTable.bar}
+<div className="overflow-x-auto">
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead className="bg-slate-50 border-b text-xs uppercase font-semibold text-slate-600">
                 <tr>
@@ -275,7 +279,7 @@ function Students() {
                     </td>
                   </tr>
                 ) : (
-                  filteredStudents.map((student) => (
+                  studentTable.rows.map((student) => (
                     <tr key={student.databaseId} className="hover:bg-slate-50">
                       <td className="p-3.5 font-semibold text-blue-600">{student.id}</td>
                       <td className="p-3.5">

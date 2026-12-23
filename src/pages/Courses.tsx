@@ -1,3 +1,4 @@
+import { useTable } from "../components/useTable";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
@@ -487,6 +488,8 @@ function Courses() {
   // PAGE UI
   // ==========================================
 
+  const courseTable = useTable(courses, (r) => [r.title, r.category, r.status], (r) => String(r.status));
+
   return (
     <div className="min-h-screen bg-slate-100 p-6">
       {/* HEADER */}
@@ -557,7 +560,8 @@ function Courses() {
             Published & Draft Courses
           </h3>
 
-          <div className="overflow-x-auto">
+          {courseTable.bar}
+<div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b bg-slate-50 text-xs text-slate-500 uppercase">
@@ -571,7 +575,7 @@ function Courses() {
               </thead>
 
               <tbody>
-                {courses.map((course) => (
+                {courseTable.rows.map((course) => (
                   <tr
                     key={course.id}
                     className="border-b hover:bg-slate-50 text-sm"

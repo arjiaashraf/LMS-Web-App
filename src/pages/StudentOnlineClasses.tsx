@@ -1,3 +1,4 @@
+import { addToCalendar } from "../features/calendar";
 import LocalTime from "../components/LocalTime";
 import { toLocalSlot } from "../utils/localTime";
 import { useState, useEffect } from "react";
@@ -120,6 +121,15 @@ function StudentOnlineClasses() {
                 </div>
 
                 <div className="mt-5 pt-4 border-t">
+                  {cls.status === "Scheduled" && (
+                    <button
+                      type="button"
+                      onClick={() => addToCalendar("Campus 95 class", cls.session_date, cls.start_time, cls.end_time, cls.meeting_link)}
+                      className="mb-2 w-full rounded-lg border py-2 text-sm font-semibold text-[#002855] hover:bg-slate-50"
+                    >
+                      Add to Calendar
+                    </button>
+                  )}
                   <a
                     href={cls.status === 'Completed' || cls.status === 'Cancelled' ? '#' : cls.meeting_link}
                     target="_blank"

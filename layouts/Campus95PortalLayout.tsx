@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { apiFetch } from "../src/services/api";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardList, CalendarCheck,
   FileText, Video, BarChart3, Headphones, DollarSign, MessageSquare, Wallet,
-  UserRound, Award, Menu, X, LogOut,
+  UserRound, Award, Menu, X, LogOut, UserPlus, CalendarDays, FolderOpen, BadgeCheck, TrendingUp, ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -14,6 +15,7 @@ const NAV: Record<string, Item[]> = {
   admin: [
     ["Dashboard", "/admin-dashboard", LayoutDashboard],
     ["Students", "/students", Users],
+    ["Trial Students", "/trial-students", UserPlus],
     ["Teachers", "/teachers", GraduationCap],
     ["Courses", "/courses", BookOpen],
     ["Payments", "/admin-payments", DollarSign],
@@ -21,15 +23,21 @@ const NAV: Record<string, Item[]> = {
     ["Attendance", "/attendance", CalendarCheck],
     ["Tests & Results", "/exams", FileText],
     ["Online Classes", "/announcements", Video],
+    ["Timetable", "/timetable", CalendarDays],
+    ["Study Material", "/study-material", FolderOpen],
+    ["Certificates", "/certificates", BadgeCheck],
     ["WhatsApp Logs", "/admin/whatsapp", MessageSquare],
     ["Complaints", "/admin/complaints", Headphones],
     ["Reports", "/reports", BarChart3],
+    ["Staff & Activity", "/staff", ShieldCheck],
   ],
   instructor: [
     ["Dashboard", "/instructor-dashboard", LayoutDashboard],
     ["My Courses", "/instructor-dashboard?tab=courses", BookOpen],
     ["Assignments", "/instructor-dashboard?tab=assignments", ClipboardList],
     ["Online Classes", "/instructor-dashboard?tab=classes", Video],
+    ["Timetable", "/timetable", CalendarDays],
+    ["Study Material", "/study-material", FolderOpen],
     ["Attendance", "/instructor-dashboard?tab=attendance", CalendarCheck],
     ["Tests & Results", "/instructor-dashboard?tab=exams", FileText],
     ["Salary Slips", "/instructor-dashboard?tab=salary", Wallet],
@@ -41,6 +49,9 @@ const NAV: Record<string, Item[]> = {
     ["My Courses", "/student-courses", BookOpen],
     ["Assignments", "/student-assignments", ClipboardList],
     ["Online Classes", "/student-classes", Video],
+    ["Study Material", "/study-material", FolderOpen],
+    ["My Progress", "/my-progress", TrendingUp],
+    ["Certificates", "/certificates", BadgeCheck],
     ["Attendance", "/student-attendance", CalendarCheck],
     ["Payments", "/student-payments", DollarSign],
     ["Results", "/student-results", Award],
@@ -76,7 +87,31 @@ export default function Campus95PortalLayout({ showChrome = true, children }: Pr
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const user = currentUser();
-  const items = NAV[user.role || ""];
+  const [staffRole, setStaffRole] = useState("");
+  const accountant = user.role === "admin" && staffRole === "accountant";
+  const items = accountant
+    ? NAV.admin.filter(([, to]) => to === "/admin-payments")
+    : NAV[user.role || ""];
+
+  useEffect(() => {
+    if (user.role !== "admin") return;
+    apiFetch("/api/x/me")
+      .then((r) => r.json())
+      .then((data) => setStaffRole(data.staffRole || ""))
+      .catch(() => undefined);
+  }, [user.role]);
+
+  // Class reminder student ke apne time par bhejne ke liye
+  useEffect(() => {
+    if (user.role !== "student" || sessionStorage.getItem("c95-tz")) return;
+    apiFetch("/api/me/contact", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    })
+      .then((r) => r.ok && sessionStorage.setItem("c95-tz", "1"))
+      .catch(() => undefined);
+  }, [user.role]);
 
   // Login se pehle ke pages aur exam ke dauran koi menu nahi
   if (!showChrome || !items) {
@@ -88,6 +123,8 @@ export default function Campus95PortalLayout({ showChrome = true, children }: Pr
       </div>
     );
   }
+
+  if (accountant && pathname !== "/admin-payments") return <Navigate to="/admin-payments" replace />;
 
   const here =
     ALIASES[pathname.startsWith("/instructor/exams") ? "/instructor/exams" : pathname] ??

@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("crypto");
 const mysql = require("mysql2");
 const router = express.Router();
 
@@ -48,6 +49,16 @@ router.get("/webhook", (req, res) => {
 
 // Meta Webhook Statuses & Replies (POST)
 router.post("/webhook", async (req, res) => {
+  // Sirf Meta ke signed requests qubool hain
+  const secret = process.env.WHATSAPP_APP_SECRET;
+  const given = Buffer.from(String(req.headers["x-hub-signature-256"] || ""));
+  const expected = Buffer.from(
+    `sha256=${crypto.createHmac("sha256", secret || "").update(req.rawBody || "").digest("hex")}`
+  );
+  if (!secret || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    return res.sendStatus(401);
+  }
+
   try {
     const entries = req.body?.entry || [];
 

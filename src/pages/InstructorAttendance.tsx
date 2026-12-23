@@ -323,6 +323,13 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
               <p className="text-center py-10 text-slate-500">No students enrolled in this course.</p>
             ) : (
               <div className="space-y-4">
+                <button
+                  type="button"
+                  onClick={() => students.forEach((s) => handleStatusChange(s.id, "Present"))}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  Sab Present
+                </button>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>

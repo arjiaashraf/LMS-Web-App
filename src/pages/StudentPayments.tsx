@@ -1,3 +1,4 @@
+import { download } from "../features/shared";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -407,6 +408,15 @@ function StudentPayments() {
                             <Eye size={14} /> View / PDF
                           </button>
 
+                          {inv.status === "Paid" && (
+                            <button
+                              type="button"
+                              onClick={() => void download(`/api/x/receipt/${inv.id}`, `receipt-${inv.id}.pdf`)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold"
+                            >
+                              Receipt
+                            </button>
+                          )}
                           {canPay && (
                             <button
                               onClick={() => handleOpenPayModal(inv)}

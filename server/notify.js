@@ -9,7 +9,7 @@ const jwt = require("jsonwebtoken");
 let deps = null;
 
 const LINK_DAYS = 7;
-const KINDS = ["invoice", "salary", "payroll"];
+const KINDS = ["invoice", "reminder", "salary", "payroll"];
 const linkSecret = () => `${process.env.JWT_SECRET}:pdf-link`;
 
 // 03001234567 -> 923001234567. Bahar ke number country code ke sath likhein.
@@ -42,7 +42,7 @@ const dateText = (value) => {
 async function loadDocument(kind, id) {
   const { authQuery, formatSalaryMonthLabel } = deps;
 
-  if (kind === "invoice") {
+  if (kind === "invoice" || kind === "reminder") {
     const [row] = await authQuery(
       `SELECT i.*, u.name AS person_name, u.phone, u.whatsapp, u.country,
               COALESCE(NULLIF(u.student_id, ''), CONCAT('STU-00', u.id)) AS student_code
@@ -60,8 +60,11 @@ async function loadDocument(kind, id) {
       number: row.invoice_number,
       amount: money(row.currency || "USD", row.total_due),
       period: dateText(row.due_date),
-      text:
-        `Assalam-o-Alaikum ${row.person_name},\n\n` +
+      text: kind === "reminder"
+        ? `Assalam-o-Alaikum ${row.person_name},\n\nYaad dahani: invoice ${row.invoice_number} ` +
+          `(${money(row.currency || "USD", row.total_due)}) ki due date ${dateText(row.due_date)} hai. ` +
+          `Meharbani karke fee jama karwa dein.\n\nCampus 95`
+        : `Assalam-o-Alaikum ${row.person_name},\n\n` +
         `Campus 95 fee invoice ${row.invoice_number}\n` +
         `Course: ${row.course_title}\n` +
         `Amount: ${money(row.currency || "USD", row.total_due)}\n` +
@@ -100,7 +103,7 @@ async function loadDocument(kind, id) {
 
 async function buildPdf(kind, doc) {
   const { row } = doc;
-  if (kind === "invoice") {
+  if (kind === "invoice" || kind === "reminder") {
     return deps.buildInvoicePdfBuffer({
       studentName: doc.name,
       studentCode: row.student_code,

@@ -1,3 +1,6 @@
+import * as XLSX from "xlsx";
+import { download } from "../features/shared";
+import { useTable } from "../components/useTable";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import Campus95InvoiceModal, {
@@ -1018,6 +1021,12 @@ function AdminPayments() {
       s.payment_status === "Pending Verification"
   ).length;
 
+  const invoiceTable = useTable(invoices, (r) => [r.invoice_number, r.student_name, r.course_title], (r) => String(r.status));
+
+  const slipTable = useTable(salarySlips, (r) => [r.slip_number, r.teacher_name, r.salary_month], (r) => String(r.status));
+
+  const payrollTable = useTable(payroll, (r) => [r.staff_name, r.salary_month], (r) => String(r.status));
+
   return (
     <div className="min-h-screen bg-slate-100 p-6">
       {/* HEADER */}
@@ -1161,9 +1170,26 @@ function AdminPayments() {
               <FileText size={20} className="text-blue-600" />
               All Invoices
             </h3>
+            <button
+              type="button"
+              onClick={() => {
+                const sheet = XLSX.utils.json_to_sheet(invoices.map((i) => ({
+                  Invoice: i.invoice_number, Student: i.student_name, Course: i.course_title,
+                  Amount: Number(i.total_due), Currency: i.currency,
+                  "Due date": i.due_date?.slice(0, 10), Status: i.status,
+                })));
+                const book = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(book, sheet, "Invoices");
+                XLSX.writeFile(book, "invoices.xlsx");
+              }}
+              className="rounded-lg border px-3 py-1.5 text-sm font-semibold text-[#002855] hover:bg-slate-50"
+            >
+              Excel download
+            </button>
           </div>
 
-          <div className="overflow-x-auto">
+          {invoiceTable.bar}
+<div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
                 <tr>
@@ -1184,7 +1210,7 @@ function AdminPayments() {
                     </td>
                   </tr>
                 ) : (
-                  invoices.map((inv) => (
+                  invoiceTable.rows.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50">
                       <td className="p-3.5 font-semibold text-blue-600">
                         {inv.invoice_number}
@@ -1231,6 +1257,18 @@ function AdminPayments() {
                             <Eye size={13} /> View / PDF
                           </button>
                           <WhatsAppButton kind="invoice" id={inv.id} />
+                          {inv.status === "Paid" && (
+                            <button
+                              type="button"
+                              onClick={() => void download(`/api/x/receipt/${inv.id}`, `receipt-${inv.id}.pdf`)}
+                              className="rounded bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                            >
+                              Receipt
+                            </button>
+                          )}
+                          {inv.status !== "Paid" && inv.due_date && new Date(inv.due_date) < new Date() && (
+                            <WhatsAppButton kind="reminder" id={inv.id} label="Reminder" />
+                          )}
                           {inv.status !== "Paid" && (
                             <>
                               <button
@@ -1675,7 +1713,8 @@ function AdminPayments() {
                 Generated Teacher Salary Slips
               </h4>
             </div>
-            <div className="overflow-x-auto">
+            {slipTable.bar}
+<div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
                   <tr>
@@ -1698,7 +1737,7 @@ function AdminPayments() {
                       </td>
                     </tr>
                   ) : (
-                    salarySlips.map((slip) => (
+                    slipTable.rows.map((slip) => (
                       <tr key={slip.id} className="hover:bg-slate-50">
                         <td className="p-3.5 font-semibold text-[#0b2545]">
                           {slip.slip_number}
@@ -1905,7 +1944,8 @@ function AdminPayments() {
             <div className="p-4 border-b">
               <h4 className="font-bold text-slate-800">All Salary Records</h4>
             </div>
-            <div className="overflow-x-auto">
+            {payrollTable.bar}
+<div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
                   <tr>
@@ -1924,7 +1964,7 @@ function AdminPayments() {
                       </td>
                     </tr>
                   ) : (
-                    payroll.map((p) => (
+                    payrollTable.rows.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="p-3.5 font-medium text-slate-800">
                           {p.staff_name}

@@ -1,3 +1,4 @@
+import { useTable } from "../components/useTable";
 import { apiFetch } from "../services/api";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
@@ -288,6 +289,8 @@ function Attendance() {
   const strokeDashoffset =
     circumference - (summary.percentage / 100) * circumference;
 
+  const recordTable = useTable(filteredRecords, (r) => [Object.values(r)]);
+
   return (
     <div className="min-h-screen bg-slate-100">
       {/* HEADER */}
@@ -462,7 +465,8 @@ function Attendance() {
 
           {error && <p className="px-6 py-4 text-red-600">{error}</p>}
 
-          <div className="overflow-x-auto">
+          {recordTable.bar}
+<div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-blue-600 text-white">
                 <tr>
@@ -505,7 +509,7 @@ function Attendance() {
                     </td>
                   </tr>
                 ) : (
-                  filteredRecords.map((record) => (
+                  recordTable.rows.map((record) => (
                     <tr
                       key={record.id}
                       className="border-b last:border-b-0 hover:bg-slate-50"

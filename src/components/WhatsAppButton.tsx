@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { apiFetch } from "../services/api";
 
-export type ShareKind = "invoice" | "salary" | "payroll";
+export type ShareKind = "invoice" | "reminder" | "salary" | "payroll";
 
 type Props = {
   kind: ShareKind;

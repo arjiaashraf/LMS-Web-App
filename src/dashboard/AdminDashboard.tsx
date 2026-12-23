@@ -1,3 +1,4 @@
+import AdminBoxes from "../features/AdminBoxes";
 import { Users, GraduationCap, BookOpen, ClipboardList, CheckCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
@@ -194,6 +195,8 @@ function AdminDashboard() {
         </div>
 
         <main>
+          <AdminBoxes />
+
           {/* PENDING ACCOUNT APPROVALS */}
           <section className="mb-6 overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
             <div className="flex items-center justify-between gap-3 border-b bg-amber-50 p-6">
