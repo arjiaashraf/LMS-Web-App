@@ -2574,23 +2574,51 @@ app.get('/api/teacher/dashboard/:teacherId', async (req, res) => {
 });
 
 /// 4a. GET /api/teacher/salary-slips
-app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
-  try {
-    const teacherId = req.user?.id ?? req.user?.sub;
-    const rows = await authQuery(
-      `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
-       FROM teacher_salary_slips s
-       JOIN users u ON u.id = s.teacher_id
-       WHERE s.teacher_id = ?
-       ORDER BY s.salary_month DESC, s.id DESC`,
-      [teacherId]
-    );
-    return res.json({ slips: rows });
-  } catch (err) {
-    console.error("Teacher salary slips error:", err);
-    return res.status(500).json({ message: "Failed to load your salary slips." });
+app.get(
+  "/api/teacher/salary-slips",
+  authenticateToken,
+  authorizeRoles("instructor", "teacher"),
+  async (req, res) => {
+    try {
+      const teacherId = req.user?.id ?? req.user?.sub;
+      const rows = await authQuery(
+        `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
+         FROM teacher_salary_slips s
+         JOIN users u ON u.id = s.teacher_id
+         WHERE s.teacher_id = ?
+         ORDER BY s.salary_month DESC, s.id DESC`,
+        [teacherId]
+      );
+
+      // Optional: latest slip ke liye ek baar email (agar abhi tak sent nahi hui)
+      const latest = rows[0];
+      if (latest && latest.teacher_email && !latest.email_sent_at) {
+        const slipPayload = {
+          ...latest,
+          teacher_code: `TCH-${String(latest.teacher_id).padStart(5, "0")}`,
+          month_label: formatSalaryMonthLabel(latest.salary_month),
+        };
+        sendSalarySlipEmail({
+          slip: slipPayload,
+          toEmail: latest.teacher_email,
+          isPaid: latest.status === "Paid",
+        })
+          .then(() =>
+            authQuery(
+              "UPDATE teacher_salary_slips SET email_sent_at = NOW() WHERE id = ?",
+              [latest.id]
+            ).catch(() => {})
+          )
+          .catch((e) => console.error("Dashboard salary email failed:", e.message));
+      }
+
+      return res.json({ slips: rows });
+    } catch (err) {
+      console.error("Teacher salary slips error:", err);
+      return res.status(500).json({ message: "Failed to load your salary slips." });
+    }
   }
-});
+);
 // 4b. GET /api/teacher/salary-slips/:id/pdf
 app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
