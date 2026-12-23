@@ -7,14 +7,28 @@ type Data = {
   courses?: { id: number; title: string }[];
 };
 
+// Photo ko chota square JPG bana dete hain taake database mein halka rahe.
+async function squarePhoto(file: File) {
+  const image = await createImageBitmap(file);
+  const side = Math.min(image.width, image.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 500;
+  canvas.getContext("2d")!.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 500, 500);
+  return canvas.toDataURL("image/jpeg", 0.88);
+}
+
 export default function Certificates() {
   const isAdmin = JSON.parse(localStorage.getItem("user") || "{}").role === "admin";
   const { data, error, reload } = useData<Data>("/api/x/certificates", { certificates: [] });
   const [student, setStudent] = useState("");
   const [course, setCourse] = useState("");
+  const [gender, setGender] = useState("");
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [regNo, setRegNo] = useState("");
+  const [photo, setPhoto] = useState("");
 
   return (
-    <Page title="Certificates" note={isAdmin ? "Issue a certificate when a course is completed." : "Your course certificates."}>
+    <Page title="Certificates" note={isAdmin ? "Quran and Islamic Studies courses only. Issue again to correct the details." : "Your course certificates."}>
       <Problem text={error} />
       {isAdmin && (
         <Card title="Issue certificate">
@@ -31,11 +45,34 @@ export default function Certificates() {
                 {data.courses?.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
             </Label>
-            <button type="button" className={btn} disabled={!student || !course}
-              onClick={() => void run(() => api("/api/x/certificates", "POST", { student_id: student, course_id: course }), reload)}>
+            <Label text="Gender">
+              <select className={field} value={gender} onChange={(e) => setGender(e.target.value)}>
+                <option value="">Select</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </Label>
+            <Label text="Completion date">
+              <input type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} />
+            </Label>
+            <Label text="Reg no (optional)">
+              <input className={field} maxLength={30} value={regNo} onChange={(e) => setRegNo(e.target.value)} />
+            </Label>
+            <Label text="Student photo (optional)">
+              <input type="file" accept="image/jpeg,image/png" className={field}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setPhoto("");
+                  if (file) squarePhoto(file).then(setPhoto).catch(() => alert("This photo could not be read."));
+                }} />
+            </Label>
+            <button type="button" className={btn} disabled={!student || !course || !gender || !date}
+              onClick={() => void run(() => api("/api/x/certificates", "POST",
+                { student_id: student, course_id: course, gender, issued_on: date, reg_no: regNo, photo }), reload)}>
               Issue
             </button>
           </div>
+          {data.courses?.length === 0 && <Empty text="No Quran or Islamic Studies course found. Set the course category to Islamic Studies." />}
         </Card>
       )}
       <Card>

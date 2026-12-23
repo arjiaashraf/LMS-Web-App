@@ -385,6 +385,17 @@ const securityDenied = (res) =>
     message: "Access denied. Insufficient permissions."
   });
 
+// =============== DATABASE CHECK ===============
+// Zaroori columns/tables na hon to pehli request par ban jate hain.
+app.use("/api", async (req, res, next) => {
+  try {
+    await require("./schema")(authQuery);
+  } catch (error) {
+    console.error("Database check error:", error.message);
+  }
+  next();
+});
+
 // =============== ADMIN SECURITY ===============
 
 // Protect all /api/admin/* routes.

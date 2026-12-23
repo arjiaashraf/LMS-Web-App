@@ -5,6 +5,7 @@
    ===================================================== */
 const { rateLimit } = require("express-rate-limit");
 const ensureSchema = require("./schema");
+const certificate = require("./certificate");
 const { normalizePhone, autoSend } = require("./notify");
 
 const TRIAL_DAYS = 3;
@@ -388,17 +389,30 @@ function register(app, deps) {
        ${admin ? "" : "WHERE k.student_id = ?"} ORDER BY k.id DESC`,
       admin ? [] : [req.user.id]);
     if (!admin) return res.json({ certificates });
+    const courses = await query("SELECT id, title, category FROM courses ORDER BY title");
     res.json({
       certificates,
       students: await query("SELECT id, name, email FROM users WHERE role = 'student' AND status = 'approved' AND is_deleted = 0 ORDER BY name"),
-      courses: await query("SELECT id, title FROM courses ORDER BY title"),
+      courses: courses.filter(certificate.isEligible),
     });
   }));
   app.post("/api/x/certificates", only("admin"), run(async (req, res) => {
     const student = Number(req.body?.student_id);
     const course = Number(req.body?.course_id);
+    const gender = req.body?.gender;
+    const date = String(req.body?.issued_on || todayPk());
+    const photo = req.body?.photo || null;
     if (!student || !course) return bad(res, "Select a student and a course.");
-    await query("INSERT IGNORE INTO certificates (student_id, course_id, issued_on) VALUES (?, ?, ?)", [student, course, todayPk()]);
+    if (!["male", "female"].includes(gender)) return bad(res, "Select male or female.");
+    if (!isDate(date)) return bad(res, "Enter a valid completion date.");
+    if (photo && !certificate.isPhoto(photo)) return bad(res, "Use a JPG or PNG photo.");
+    const [found] = await query("SELECT title, category FROM courses WHERE id = ?", [course]);
+    if (!certificate.isEligible(found)) return bad(res, "Certificates are only for Quran and Islamic Studies courses.");
+    await query(
+      `INSERT INTO certificates (student_id, course_id, issued_on, gender, reg_no, photo) VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE issued_on = VALUES(issued_on), gender = VALUES(gender),
+         reg_no = COALESCE(VALUES(reg_no), reg_no), photo = COALESCE(VALUES(photo), photo)`,
+      [student, course, date, gender, text(req.body?.reg_no, 30) || null, photo]);
     res.status(201).json({ message: "Certificate issued." });
   }));
   app.delete("/api/x/certificates/:id", only("admin"), run(async (req, res) => {
@@ -424,20 +438,19 @@ function register(app, deps) {
     if (!row || (req.user.role !== "admin" && row.student_id !== req.user.id)) {
       return res.status(404).json({ message: "Not found." });
     }
-    await sendPdf(res, `certificate-${row.id}`, (doc) => {
-      const { width, height } = doc.page;
-      doc.rect(24, 24, width - 48, height - 48).lineWidth(3).stroke("#002855");
-      doc.rect(34, 34, width - 68, height - 68).lineWidth(1).stroke("#f97316");
-      const line = (value, size, color, y, font = "Helvetica") =>
-        doc.font(font).fontSize(size).fillColor(color).text(value, 60, y, { width: width - 120, align: "center" });
-      doc.image(require("./logo"), (width - 160) / 2, 48, { width: 160 });
-      line("Certificate of Completion", 22, "#f97316", 148);
-      line("This certifies that", 13, "#475569", 200);
-      line(row.name, 34, "#002855", 228, "Helvetica-Bold");
-      line("has successfully completed", 13, "#475569", 290);
-      line(row.title, 22, "#002855", 316, "Helvetica-Bold");
-      line(`Issued on ${row.issued_on}   |   Certificate No. C95-${String(row.id).padStart(5, "0")}`, 11, "#475569", 430);
-    }, { size: "A4", layout: "landscape", margin: 40 });
+    let photo = row.photo;
+    if (!photo) {
+      try {
+        const [student] = await query("SELECT profile_photo FROM users WHERE id = ?", [row.student_id]);
+        photo = student?.profile_photo;
+      } catch (error) {
+        console.error("Profile photo:", error.message);
+      }
+    }
+    await sendPdf(res, `certificate-${row.id}`, (doc) => certificate.draw(doc, {
+      name: row.name, course: row.title, gender: row.gender, date: row.issued_on, photo,
+      regNo: row.reg_no || 9500000 + row.id,
+    }), { size: certificate.PAGE, margin: 0 });
   }));
 
   /* ---------- Fee receipt ---------- */

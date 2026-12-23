@@ -1,5 +1,17 @@
 // Nayi features ki tables. Server start hone par khud ban jati hain.
 const STATEMENTS = [
+  // Fee lock aur finance: code in ko use karta hai, is liye na hon to ban jayen.
+  "ALTER TABLE users ADD COLUMN lms_locked TINYINT NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN lms_lock_reason VARCHAR(255) NULL",
+  "ALTER TABLE users ADD COLUMN lms_locked_at DATETIME NULL",
+  `CREATE TABLE IF NOT EXISTS finance_settings (
+    id INT PRIMARY KEY, auto_lock_enabled TINYINT NOT NULL DEFAULT 0,
+    institute_timezone VARCHAR(64) DEFAULT 'Asia/Karachi', default_due_time VARCHAR(8) DEFAULT '23:59:59',
+    reminder_days_before VARCHAR(50) DEFAULT '3,1')`,
+  "INSERT IGNORE INTO finance_settings (id) VALUES (1)",
+  `CREATE TABLE IF NOT EXISTS finance_audit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY, student_id INT NULL, invoice_id INT NULL, actor_id INT NULL,
+    action VARCHAR(50) NOT NULL, reason VARCHAR(500) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
   "ALTER TABLE users ADD COLUMN timezone VARCHAR(64) NULL",
   "ALTER TABLE users ADD COLUMN staff_role VARCHAR(20) NULL",
   `CREATE TABLE IF NOT EXISTS reminder_log (
@@ -27,6 +39,9 @@ const STATEMENTS = [
     id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, user_name VARCHAR(100) NULL,
     action VARCHAR(200) NOT NULL, detail VARCHAR(600) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+  "ALTER TABLE certificates ADD COLUMN gender VARCHAR(6) NULL",
+  "ALTER TABLE certificates ADD COLUMN reg_no VARCHAR(30) NULL",
+  "ALTER TABLE certificates ADD COLUMN photo MEDIUMTEXT NULL",
 ];
 
 let ready = null;
@@ -34,13 +49,18 @@ let ready = null;
 module.exports = function ensureSchema(query) {
   if (!ready) {
     ready = (async () => {
+      let failed = null;
       for (const sql of STATEMENTS) {
         try {
           await query(sql);
         } catch (error) {
-          if (error.code !== "ER_DUP_FIELDNAME") throw error;
+          if (error.code !== "ER_DUP_FIELDNAME") {
+            console.error("Schema statement failed:", error.message);
+            failed = error;
+          }
         }
       }
+      if (failed) throw failed;
     })().catch((error) => {
       ready = null;
       throw error;
