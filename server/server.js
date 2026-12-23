@@ -12004,13 +12004,14 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
 /// 4a. GET /api/teacher/salary-slips
 app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
+    const teacherId = req.user?.id ?? req.user?.sub;
     const rows = await authQuery(
       `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
        FROM teacher_salary_slips s
        JOIN users u ON u.id = s.teacher_id
        WHERE s.teacher_id = ?
        ORDER BY s.salary_month DESC, s.id DESC`,
-      [req.user.id]
+      [teacherId]
     );
     return res.json({ slips: rows });
   } catch (err) {
@@ -12018,7 +12019,6 @@ app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instruct
     return res.status(500).json({ message: "Failed to load your salary slips." });
   }
 });
-
 // 4b. GET /api/teacher/salary-slips/:id/pdf
 app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
   try {
