@@ -2573,7 +2573,50 @@ app.get('/api/teacher/dashboard/:teacherId', async (req, res) => {
   }
 });
 
+/// 4a. GET /api/teacher/salary-slips
+app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
+  try {
+    const teacherId = req.user?.id ?? req.user?.sub;
+    const rows = await authQuery(
+      `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
+       FROM teacher_salary_slips s
+       JOIN users u ON u.id = s.teacher_id
+       WHERE s.teacher_id = ?
+       ORDER BY s.salary_month DESC, s.id DESC`,
+      [teacherId]
+    );
+    return res.json({ slips: rows });
+  } catch (err) {
+    console.error("Teacher salary slips error:", err);
+    return res.status(500).json({ message: "Failed to load your salary slips." });
+  }
+});
+// 4b. GET /api/teacher/salary-slips/:id/pdf
+app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
+  try {
+    const [slip] = await authQuery(
+      `SELECT s.*, u.name AS teacher_name
+       FROM teacher_salary_slips s
+       JOIN users u ON u.id = s.teacher_id
+       WHERE s.id = ? AND s.teacher_id = ? LIMIT 1`,
+      [req.params.id, req.user.id]
+    );
+    if (!slip) return res.status(404).json({ message: "Salary slip not found." });
 
+    const pdfBuffer = await buildSalarySlipPdfBuffer({
+      ...slip,
+      teacher_code: `TCH-${String(slip.teacher_id).padStart(5, "0")}`,
+      month_label: formatSalaryMonthLabel(slip.salary_month),
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${slip.slip_number}.pdf"`);
+    return res.send(pdfBuffer);
+  } catch (err) {
+    console.error("Salary PDF error:", err);
+    return res.status(500).json({ message: "Failed to generate PDF." });
+  }
+});
 
 // ========== EXISTING TEACHER PROFILE API ==========
 // ISKO BILKUL CHANGE NAHI KARNA
@@ -11998,51 +12041,6 @@ app.patch("/api/admin/salary-slips/:id/pay", authenticateToken, authorizeRoles("
   } catch (err) {
     console.error("Pay salary slip error:", err);
     return res.status(500).json({ message: "Failed to update salary payment." });
-  }
-});
-
-/// 4a. GET /api/teacher/salary-slips
-app.get("/api/teacher/salary-slips", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
-  try {
-    const teacherId = req.user?.id ?? req.user?.sub;
-    const rows = await authQuery(
-      `SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
-       FROM teacher_salary_slips s
-       JOIN users u ON u.id = s.teacher_id
-       WHERE s.teacher_id = ?
-       ORDER BY s.salary_month DESC, s.id DESC`,
-      [teacherId]
-    );
-    return res.json({ slips: rows });
-  } catch (err) {
-    console.error("Teacher salary slips error:", err);
-    return res.status(500).json({ message: "Failed to load your salary slips." });
-  }
-});
-// 4b. GET /api/teacher/salary-slips/:id/pdf
-app.get("/api/teacher/salary-slips/:id/pdf", authenticateToken, authorizeRoles("instructor", "teacher"), async (req, res) => {
-  try {
-    const [slip] = await authQuery(
-      `SELECT s.*, u.name AS teacher_name
-       FROM teacher_salary_slips s
-       JOIN users u ON u.id = s.teacher_id
-       WHERE s.id = ? AND s.teacher_id = ? LIMIT 1`,
-      [req.params.id, req.user.id]
-    );
-    if (!slip) return res.status(404).json({ message: "Salary slip not found." });
-
-    const pdfBuffer = await buildSalarySlipPdfBuffer({
-      ...slip,
-      teacher_code: `TCH-${String(slip.teacher_id).padStart(5, "0")}`,
-      month_label: formatSalaryMonthLabel(slip.salary_month),
-    });
-
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${slip.slip_number}.pdf"`);
-    return res.send(pdfBuffer);
-  } catch (err) {
-    console.error("Salary PDF error:", err);
-    return res.status(500).json({ message: "Failed to generate PDF." });
   }
 });
 
