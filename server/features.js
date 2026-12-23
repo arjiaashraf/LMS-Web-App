@@ -54,7 +54,7 @@ function register(app, deps) {
 
   app.get("/api/public/courses", run(async (req, res) => {
     res.json(await query(
-      `SELECT id, title, description, fee, level, duration, category
+      `SELECT id, title, description, level, duration, category
        FROM courses WHERE status = 'Published' ORDER BY title`
     ));
   }));

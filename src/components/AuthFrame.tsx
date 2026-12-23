@@ -50,14 +50,17 @@ export default function AuthFrame({ badge, headline, subtitle, children }: Props
           95
         </span>
 
-        <a href="/" title="Courses and free trial" className="relative w-fit rounded-2xl bg-white px-4 py-2">
-          <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-12 w-auto object-contain" />
+        <a href="/trial" title="Courses and free trial" className="relative w-fit rounded-2xl bg-white px-5 py-3">
+          <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-20 w-auto object-contain" />
         </a>
 
         <div className="relative max-w-xl space-y-4">
           <p className="text-sm font-semibold text-orange-300">{badge}</p>
           <h2 className="text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl">{headline}</h2>
           <p className="max-w-md text-slate-300">{subtitle}</p>
+          <a href="/trial" className="inline-block rounded-lg bg-[#f97316] px-5 py-3 font-bold text-[#1a0d02] hover:bg-orange-400">
+            Book a free trial
+          </a>
         </div>
 
         <div className="relative hidden sm:block">

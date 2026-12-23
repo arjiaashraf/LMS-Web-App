@@ -15,14 +15,12 @@ Vercel par reminders tabhi jayenge jab koi scheduler har 10 minute par
 `GET /api/public/cron/all` ko header `Authorization: Bearer <CRON_SECRET>` ke sath call kare.
 
 ## Free trial kaise chalta hai
-1. Teacher login karke **Timetable** page par apne free slots dalta hai (Pakistan time).
-   Jab tak slot nahi, teacher trial ki list mein nahi aata.
-2. Student home page par form bharta hai (apne time mein).
-3. Admin **Trial Students** mein record kholta hai, free teacher aur Zoom/Meet link deta hai, Save karta hai.
-   Student ko email jata hai; WhatsApp button se message bhi bhej sakte hain.
-4. Student agree ho: usi record mein fee aur due date dal kar "Account aur invoice banayein".
+1. Login page par "Book a free trial" button se student `/trial` page kholta hai aur form bharta hai (apne time mein).
+2. Admin **Trial Students** mein record kholta hai, koi bhi teacher aur Zoom/Meet link deta hai, Save karta hai.
+   "busy at this time" sirf ishara hai. Student ko email jata hai; WhatsApp button se bhi bhej sakte hain.
+3. Student agree ho: usi record mein fee aur due date dal kar "Create account and invoice".
    Student login page par "Forgot Password" se password banata hai.
-5. Agree na ho: status "Join nahi kiya", wajah aur follow-up date dalein. Record delete nahi hota.
+4. Agree na ho: status "Did not join", wajah aur follow-up date dalein. Record delete nahi hota.
 
 ## Menu mein naya kya hai
 - Admin: Trial Students, Timetable, Study Material, Certificates, Staff & Activity

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { viewerZone } from "../utils/localTime";
 import { api, btn, field, Label, localToPk, Problem, useData } from "./shared";
 
-type Course = { id: number; title: string; description: string | null; fee: string | null; level: string | null; duration: string | null };
+type Course = { id: number; title: string; description: string | null; level: string | null; duration: string | null };
 
 const blank = { name: "", email: "", phone: "", age: "", country: "", course: "", date: "", time: "", heard: "", message: "" };
 
@@ -47,7 +47,7 @@ export default function PublicHome() {
       <div className="c95-sidebar text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4">
           <div className="rounded-xl bg-white px-3 py-1.5">
-            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-10 w-auto" />
+            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" />
           </div>
           <Link to="/login" className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold hover:bg-white/10">
             Login
@@ -78,7 +78,6 @@ export default function PublicHome() {
                   <p className="mt-1 text-xs text-slate-500">{[c.level, c.duration].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="text-right">
-                  {Number(c.fee) > 0 && <p className="font-bold">Fee ${Number(c.fee)}</p>}
                   <a href="#trial" onClick={() => setForm((old) => ({ ...old, course: String(c.id) }))}
                      className="text-sm font-semibold text-orange-600">Try free</a>
                 </div>

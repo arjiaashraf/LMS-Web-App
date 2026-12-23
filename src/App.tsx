@@ -116,7 +116,8 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
-          <Route path="/" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
+          <Route path="/" element={<Login />} />
+          <Route path="/trial" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
           {FEATURE_ROUTES.map((route) => (
             <Route
               key={route.path}
