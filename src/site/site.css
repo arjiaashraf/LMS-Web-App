@@ -1,0 +1,37 @@
+/* Website ki animations. Jis user ne motion band ki ho uske liye sab ruk jata hai. */
+.s-hero { background: linear-gradient(120deg, #001b3a, #002855, #0a3d7a, #002855); background-size: 300% 300%; animation: s-sky 14s ease infinite; }
+.s-blob { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .45; animation: s-drift 11s ease-in-out infinite alternate; pointer-events: none; }
+.s-dot { position: absolute; border-radius: 9999px; background: #fdba74; opacity: .7; animation: s-float 6s ease-in-out infinite; pointer-events: none; }
+.s-rise { opacity: 0; animation: s-rise .8s cubic-bezier(.2,.7,.2,1) forwards; }
+.s-word { display: inline-block; background: linear-gradient(90deg, #fb923c, #fde047); -webkit-background-clip: text; background-clip: text; color: transparent; animation: s-word .55s cubic-bezier(.2,.8,.2,1); }
+.s-float { animation: s-float 5s ease-in-out infinite; }
+.s-photo { animation: s-float 7s ease-in-out infinite; }
+.s-shine { position: relative; overflow: hidden; }
+.s-shine::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%) skewX(-20deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: s-shine 3.5s ease-in-out infinite; }
+.s-marquee { display: flex; width: max-content; animation: s-marquee 28s linear infinite; }
+.s-marquee:hover { animation-play-state: paused; }
+.s-reveal { opacity: 0; transform: translateY(32px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.s-reveal.is-in { opacity: 1; transform: none; }
+.s-lift { transition: transform .3s ease, box-shadow .3s ease; }
+.s-lift:hover { transform: translateY(-8px); box-shadow: 0 20px 40px -18px rgba(0,40,85,.45); }
+.s-lift:hover .s-icon { transform: rotate(-8deg) scale(1.12); }
+.s-icon { transition: transform .3s ease; }
+.s-page { animation: s-page .5s ease both; }
+.s-ping { animation: s-ping 2.4s ease-out infinite; }
+
+@keyframes s-sky { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes s-drift { to { transform: translate(60px, -40px) scale(1.25); } }
+@keyframes s-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes s-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes s-word { from { opacity: 0; transform: translateY(60%) rotate(3deg); } to { opacity: 1; transform: none; } }
+@keyframes s-shine { 0%, 60% { transform: translateX(-120%) skewX(-20deg); } 100% { transform: translateX(120%) skewX(-20deg); } }
+@keyframes s-marquee { to { transform: translateX(-50%); } }
+@keyframes s-page { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; } }
+@keyframes s-ping { 0% { box-shadow: 0 0 0 0 rgba(18,140,74,.6); } 100% { box-shadow: 0 0 0 18px rgba(18,140,74,0); } }
+
+@media (prefers-reduced-motion: reduce), print {
+  .s-hero, .s-blob, .s-dot, .s-word, .s-float, .s-photo, .s-shine::after, .s-marquee, .s-page, .s-ping { animation: none; }
+  .s-rise { animation: none; opacity: 1; }
+  .s-reveal { opacity: 1; transform: none; transition: none; }
+  .s-marquee { flex-wrap: wrap; width: auto; }
+}

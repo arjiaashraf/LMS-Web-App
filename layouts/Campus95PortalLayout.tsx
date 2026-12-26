@@ -5,7 +5,7 @@ import { apiFetch } from "../src/services/api";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardList, CalendarCheck,
   FileText, Video, BarChart3, Headphones, DollarSign, MessageSquare, Wallet,
-  UserRound, Award, Menu, X, LogOut, UserPlus, CalendarDays, FolderOpen, BadgeCheck, TrendingUp, ShieldCheck,
+  UserRound, Award, Menu, X, LogOut, UserPlus, CalendarDays, FolderOpen, BadgeCheck, TrendingUp, ShieldCheck, Globe,
   type LucideIcon,
 } from "lucide-react";
 
@@ -203,6 +203,9 @@ export default function Campus95PortalLayout({ showChrome = true, children }: Pr
               <p className="text-xs capitalize text-slate-300">{user.role}</p>
             </div>
           </div>
+          <Link to="/" className="c95-nav-link w-full">
+            <Globe size={18} /> Visit website
+          </Link>
           <button type="button" onClick={handleLogout} className="c95-nav-link w-full">
             <LogOut size={18} /> Logout
           </button>

@@ -39,7 +39,10 @@ function Clocks() {
 
 export default function AuthFrame({ badge, headline, subtitle, children }: Props) {
   return (
-    <div className="c95-app grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <div className="c95-app relative grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <a href="/" className="absolute right-3 top-3 z-10 rounded-full border border-[#002855]/30 bg-white px-3 py-1.5 text-xs sm:right-4 sm:top-4 sm:px-4 sm:py-2 sm:text-sm font-bold text-[#002855] shadow-sm hover:bg-orange-50">
+        ← Back to website
+      </a>
       <section className="c95-sidebar relative flex flex-col justify-between gap-8 overflow-hidden px-6 py-8 text-white sm:px-12 lg:py-12">
         {/* Bara "95" brand ka nishaan */}
         <span

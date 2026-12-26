@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { CONTACT, whatsappLink } from "./data";
+import "./site.css";
 
 const LINKS = [["Home", "/"], ["Courses", "/our-courses"], ["Our Team", "/our-team"], ["About Us", "/about-us"], ["Contact Us", "/contact-us"]];
 const PORTALS: Record<string, string> = { admin: "/admin-dashboard", instructor: "/instructor-dashboard", student: "/student-dashboard" };
@@ -53,7 +54,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main>{children}</main>
+      <main key={pathname} className="s-page">{children}</main>
 
       <footer className="bg-[#001b3a] text-sm text-slate-300">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
@@ -76,7 +77,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       </footer>
 
       <a href={whatsappLink("Assalam o Alaikum, I would like to know about your courses.")} target="_blank" rel="noopener noreferrer"
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#128c4a] px-4 py-3 text-sm font-bold text-white shadow-lg">
+        className="s-ping fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-[#128c4a] px-4 py-3 text-sm font-bold text-white shadow-lg">
         <MessageCircle size={20} /><span className="hidden sm:inline">Chat with us</span>
       </a>
     </div>

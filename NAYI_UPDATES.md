@@ -51,3 +51,5 @@ Month filter, report, Excel aur PDF (print) usi page par. Yeh purane "Online Cla
 
 ## Expenses aur Trial form
 Expenses page par manual kharche. Trial form mein student aur parent/guardian ki maloomat alag hain.
+
+Website ki animations `src/site/site.css` aur `src/site/Motion.tsx` mein hain.
