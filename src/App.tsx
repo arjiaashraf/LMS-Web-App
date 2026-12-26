@@ -28,9 +28,19 @@ const Timetable = lazy(() => import("./features/Timetable"));
 const StudyMaterial = lazy(() => import("./features/StudyMaterial"));
 const Certificates = lazy(() => import("./features/Certificates"));
 const Progress = lazy(() => import("./features/Progress"));
+const Home = lazy(() => import("./site/Home"));
+const CourseList = lazy(() => import("./site/CoursePages"));
+const CourseDetail = lazy(() => import("./site/CoursePages").then((m) => ({ default: m.CourseDetail })));
+const Team = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.Team })));
+const About = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.About })));
+const Contact = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.Contact })));
+const Classes = lazy(() => import("./features/Classes"));
+const Expenses = lazy(() => import("./features/Expenses"));
 const StaffActivity = lazy(() => import("./features/StaffActivity"));
 
 const FEATURE_ROUTES = [
+  { path: "/class-schedule", title: "Class Schedule", element: <Classes /> },
+  { path: "/expenses", title: "Expenses", element: <Expenses /> },
   { path: "/trial-students", title: "Trial Students", element: <TrialStudents /> },
   { path: "/timetable", title: "Timetable", element: <Timetable /> },
   { path: "/study-material", title: "Study Material", element: <StudyMaterial /> },
@@ -116,7 +126,10 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
-          <Route path="/" element={<Login />} />
+          {[["/", <Home />], ["/our-courses", <CourseList />], ["/our-courses/:id", <CourseDetail />], ["/our-team", <Team />],
+            ["/about-us", <About />], ["/contact-us", <Contact />]].map(([path, page]) => (
+            <Route key={path as string} path={path as string} element={<Suspense fallback={null}>{page}</Suspense>} />
+          ))}
           <Route path="/trial" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
           {FEATURE_ROUTES.map((route) => (
             <Route

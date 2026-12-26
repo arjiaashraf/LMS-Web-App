@@ -50,7 +50,7 @@ export default function AuthFrame({ badge, headline, subtitle, children }: Props
           95
         </span>
 
-        <a href="/trial" title="Courses and free trial" className="relative w-fit rounded-2xl bg-white px-5 py-3">
+        <a href="/" title="Campus 95 website" className="relative w-fit rounded-2xl bg-white px-5 py-3">
           <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-20 w-auto object-contain" />
         </a>
 

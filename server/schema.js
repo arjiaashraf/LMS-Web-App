@@ -28,6 +28,9 @@ const STATEMENTS = [
     teacher_id INT NULL, meeting_link VARCHAR(500) NULL,
     reason VARCHAR(200) NULL, admin_notes TEXT NULL, follow_up DATE NULL,
     student_id INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS contact_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL, email VARCHAR(150) NOT NULL,
+    message VARCHAR(2000) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS study_materials (
     id INT AUTO_INCREMENT PRIMARY KEY, course_id INT NOT NULL, title VARCHAR(200) NOT NULL,
     url VARCHAR(500) NOT NULL, note VARCHAR(500) NULL, created_by INT NOT NULL,
@@ -42,6 +45,41 @@ const STATEMENTS = [
   "ALTER TABLE certificates ADD COLUMN gender VARCHAR(6) NULL",
   "ALTER TABLE certificates ADD COLUMN reg_no VARCHAR(30) NULL",
   "ALTER TABLE certificates ADD COLUMN photo MEDIUMTEXT NULL",
+  "ALTER TABLE trial_requests ADD COLUMN grade VARCHAR(40) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN gender VARCHAR(10) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN state VARCHAR(60) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN city VARCHAR(60) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN parent_name VARCHAR(100) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN student_email VARCHAR(150) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN student_phone VARCHAR(30) NULL",
+  "ALTER TABLE trial_requests ADD COLUMN is_adult TINYINT NULL",
+  "ALTER TABLE users ADD COLUMN parent_name VARCHAR(100) NULL",
+  "ALTER TABLE users ADD COLUMN parent_email VARCHAR(150) NULL",
+  "ALTER TABLE users ADD COLUMN parent_phone VARCHAR(30) NULL",
+  "ALTER TABLE users ADD COLUMN age INT NULL",
+  "ALTER TABLE users ADD COLUMN grade VARCHAR(40) NULL",
+  "ALTER TABLE users ADD COLUMN gender VARCHAR(10) NULL",
+  "ALTER TABLE users ADD COLUMN state VARCHAR(60) NULL",
+  "ALTER TABLE users ADD COLUMN city VARCHAR(60) NULL",
+  `CREATE TABLE IF NOT EXISTS class_plans (
+    id INT AUTO_INCREMENT PRIMARY KEY, student_id INT NOT NULL, teacher_id INT NOT NULL, course_id INT NOT NULL,
+    days VARCHAR(20) NOT NULL, start_time VARCHAR(8) NOT NULL, duration INT NOT NULL, meeting_link VARCHAR(500) NULL,
+    start_date DATE NOT NULL, end_date DATE NOT NULL, active TINYINT NOT NULL DEFAULT 1)`,
+  `CREATE TABLE IF NOT EXISTS class_sessions (
+    id INT AUTO_INCREMENT PRIMARY KEY, plan_id INT NULL, student_id INT NOT NULL, teacher_id INT NOT NULL,
+    course_id INT NOT NULL, course_type VARCHAR(10) NOT NULL, session_date DATE NOT NULL, start_time VARCHAR(8) NOT NULL,
+    duration INT NOT NULL, meeting_link VARCHAR(500) NULL, status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    actual_minutes INT NULL, lesson VARCHAR(300) NULL, progress VARCHAR(300) NULL, homework VARCHAR(500) NULL,
+    remarks VARCHAR(500) NULL, replacement_of INT NULL, created_by INT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY by_date (session_date), KEY by_student (student_id), KEY by_teacher (teacher_id))`,
+  `CREATE TABLE IF NOT EXISTS expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY, category VARCHAR(80) NULL, description VARCHAR(500) NULL,
+    amount DECIMAL(12,2) NOT NULL, currency VARCHAR(5) NOT NULL DEFAULT 'PKR', payment_date DATE NOT NULL,
+    payment_method VARCHAR(40) NULL, created_by INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
+  "ALTER TABLE expenses ADD COLUMN category VARCHAR(80) NULL",
+  "ALTER TABLE expenses ADD COLUMN description VARCHAR(500) NULL",
+  "ALTER TABLE expenses ADD COLUMN payment_method VARCHAR(40) NULL",
+  "ALTER TABLE expenses ADD COLUMN created_by INT NULL",
 ];
 
 let ready = null;

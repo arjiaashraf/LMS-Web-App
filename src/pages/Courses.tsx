@@ -326,6 +326,19 @@ function Courses() {
       const data = await response.json();
 
       if (response.ok) {
+        const details = await fetch(`/api/x/courses/${editingCourse.id}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            title: editingCourse.title,
+            category: editingCourse.category,
+            description: editingCourse.description,
+            thumbnail: editingCourse.thumbnail,
+          }),
+        });
+        if (!details.ok) alert((await details.json()).message || "Course details were not saved.");
+      }
+
+      if (response.ok) {
         alert(data.message);
         setShowEditModal(false);
         setEditingCourse(null);
@@ -930,7 +943,37 @@ function Courses() {
               </button>
             </div>
 
-            <form onSubmit={handleUpdateCourse} className="space-y-4">
+            <form onSubmit={handleUpdateCourse} className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+              <label className="block text-sm font-medium text-slate-700">
+                Course name
+                <input required value={editingCourse.title} className="mt-1 w-full border p-2.5 rounded-lg"
+                  onChange={(e) => setEditingCourse({ ...editingCourse, title: e.target.value })} />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Category
+                <select value={editingCourse.category} className="mt-1 w-full border p-2.5 rounded-lg bg-white"
+                  onChange={(e) => setEditingCourse({ ...editingCourse, category: e.target.value })}>
+                  {[...new Set([editingCourse.category, "Quran", "Islamic Studies", "Islamic Courses", "Academics", "IT Courses", "Language Courses", "Subject Tutoring", "Test Preparation"])]
+                    .filter(Boolean).map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                Description
+                <textarea rows={4} value={editingCourse.description || ""} className="mt-1 w-full border p-2.5 rounded-lg"
+                  onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })} />
+              </label>
+              <label className="block text-sm font-medium text-slate-700">
+                New picture (optional, max 1 MB)
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 w-full text-sm"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 1024 * 1024) { alert("Choose a picture under 1 MB."); e.target.value = ""; return; }
+                    const reader = new FileReader();
+                    reader.onload = () => setEditingCourse((old) => old && { ...old, thumbnail: reader.result as string });
+                    reader.readAsDataURL(file);
+                  }} />
+              </label>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
                   Course Fee ($)
@@ -1169,6 +1212,10 @@ function Courses() {
                     <option value="Quran">Quran</option>
                     <option value="Islamic Studies">Islamic Studies</option>
                     <option value="Academics">Academics</option>
+                    <option value="IT Courses">IT Courses</option>
+                    <option value="Language Courses">Language Courses</option>
+                    <option value="Subject Tutoring">Subject Tutoring</option>
+                    <option value="Test Preparation">Test Preparation</option>
                   </select>
                 </div>
 

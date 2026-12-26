@@ -6,6 +6,7 @@
 const { rateLimit } = require("express-rate-limit");
 const ensureSchema = require("./schema");
 const certificate = require("./certificate");
+const registerClasses = require("./classes");
 const { normalizePhone, autoSend } = require("./notify");
 
 const TRIAL_DAYS = 3;
@@ -55,9 +56,54 @@ function register(app, deps) {
 
   app.get("/api/public/courses", run(async (req, res) => {
     res.json(await query(
-      `SELECT id, title, description, level, duration, category
-       FROM courses WHERE status = 'Published' ORDER BY title`
+      `SELECT id, title, description, level, duration, category, fee,
+              CASE WHEN thumbnail LIKE 'data:%' THEN 'upload' ELSE thumbnail END AS thumbnail
+       FROM courses WHERE status = 'Published' ORDER BY id DESC`
     ));
+  }));
+
+  // Admin ki upload ki hui course tasveer (database mein base64) website ke liye.
+  app.get("/api/public/courses/:id/image", run(async (req, res) => {
+    const [row] = await query("SELECT thumbnail FROM courses WHERE id = ? AND status = 'Published'", [req.params.id]);
+    const found = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/s.exec(row?.thumbnail || "");
+    if (!found) return res.status(404).end();
+    res.set({ "Content-Type": found[1], "Cache-Control": "public, max-age=300", "Cross-Origin-Resource-Policy": "cross-origin" });
+    res.send(Buffer.from(found[2], "base64"));
+  }));
+
+  /* ---------- Website: contact form, purane courses ---------- */
+
+  app.post("/api/public/contact", rateLimit({ windowMs: 60 * 60 * 1000, limit: 6 }), run(async (req, res) => {
+    const name = text(req.body?.name, 100);
+    const email = text(req.body?.email, 150);
+    const message = text(req.body?.message, 2000);
+    if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, "Enter your name, email and message.");
+    await query("INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)", [name, email, message]);
+    const to = process.env.EMAIL_FROM || process.env.SMTP_USER;
+    if (to) await sendMail(to, "New website message", `${name} <${email}>\n\n${message}`);
+    res.status(201).json({ message: "Thank you! Your message has been sent." });
+  }));
+  app.get("/api/x/messages", only("admin"), run(async (req, res) => {
+    res.json(await query("SELECT id, name, email, message, created_at FROM contact_messages ORDER BY id DESC LIMIT 200"));
+  }));
+  app.delete("/api/x/messages/:id", only("admin"), run(async (req, res) => {
+    await query("DELETE FROM contact_messages WHERE id = ?", [req.params.id]);
+    res.json({ message: "Deleted." });
+  }));
+  app.post("/api/x/import-website-courses", only("admin"), run(async (req, res) => {
+    const existing = await query("SELECT title, category FROM courses");
+    const key = (c) => `${c.title}|${c.category}`.trim().toLowerCase();
+    const have = new Set(existing.map(key));
+    let added = 0;
+    for (const [index, c] of require("./websiteCourses.json").entries()) {
+      if (have.has(key(c))) continue;
+      await query(
+        `INSERT INTO courses (title, code, description, learning_objectives, schedule, thumbnail, fee, category, level, duration, status, proposed_by)
+         VALUES (?, ?, ?, '', '', ?, ?, ?, 'Beginner', '4 Weeks', 'Published', NULL)`,
+        [c.title, `WEB-${101 + index}`, c.description, c.thumbnail, c.fee, c.category]);
+      added += 1;
+    }
+    res.json({ message: added ? `${added} courses added.` : "All website courses are already there." });
   }));
 
   const formLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 });
@@ -76,12 +122,18 @@ function register(app, deps) {
     if (b.consent !== true) return bad(res, "Please tick the permission box so we can contact you.");
 
     const done = { message: "Thank you! Our team will contact you soon." };
+    const adult = b.is_adult === true;
+    const parentName = adult ? null : text(b.parent_name, 100);
+    const studentEmail = adult ? "" : text(b.student_email, 150).toLowerCase();
+    if (!adult && parentName.length < 2) return bad(res, "Enter the parent / guardian name.");
+    if (studentEmail && !/^\S+@\S+\.\S+$/.test(studentEmail)) return bad(res, "Check the student email.");
     const digits = phone.replace(/\D/g, "").slice(-10);
     const [old] = await query(
       `SELECT id FROM trial_requests
-       WHERE email = ? OR RIGHT(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), 10) = ?
+       WHERE (email = ? OR RIGHT(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), 10) = ?)
+         AND LOWER(name) = LOWER(?)
        LIMIT 1`,
-      [email, digits]
+      [email, digits, name]
     );
     // Ek student ek free trial: purana record hi khulta hai
     if (old) {
@@ -101,6 +153,12 @@ function register(app, deps) {
        text(b.country, 60) || null, text(b.timezone, 64) || null, Number(b.course_id) || null,
        courseTitle, date, time, text(b.heard_from, 100) || null, text(b.message, 500) || null]
     );
+    await query(
+      `UPDATE trial_requests SET grade = ?, gender = ?, state = ?, city = ?, parent_name = ?,
+         student_email = ?, student_phone = ?, is_adult = ? WHERE email = ? AND name = ? AND grade IS NULL`,
+      [text(b.grade, 40), ["male", "female"].includes(b.gender) ? b.gender : null, text(b.state, 60) || null,
+       text(b.city, 60) || null, parentName, studentEmail || null, adult ? null : text(b.student_phone, 30) || null,
+       adult ? 1 : 0, email, name]);
     res.status(201).json(done);
   }));
 
@@ -158,6 +216,7 @@ function register(app, deps) {
       reason: b.reason !== undefined ? text(b.reason, 200) || null : trial.reason,
       admin_notes: b.admin_notes !== undefined ? text(b.admin_notes, 4000) || null : trial.admin_notes,
       follow_up: b.follow_up !== undefined ? (isDate(b.follow_up) ? b.follow_up : null) : trial.follow_up,
+      student_email: b.student_email !== undefined ? text(b.student_email, 150).toLowerCase() || null : trial.student_email,
     };
     if (next.meeting_link && !/^https:\/\//i.test(next.meeting_link)) return bad(res, "The meeting link must start with https://");
     if (next.status === "Assigned") {
@@ -204,7 +263,12 @@ function register(app, deps) {
     const due = text(req.body?.due_date, 10);
     if (!(fee > 0) || !/^[A-Z]{3}$/.test(currency) || !isDate(due)) return bad(res, "Enter fee, currency and due date.");
 
-    let [user] = await query("SELECT id, role FROM users WHERE email = ?", [trial.email]);
+    const login = trial.student_email || trial.email;
+    let [user] = await query("SELECT id, role, name FROM users WHERE email = ?", [login]);
+    // Ek parent ke do bachche: har student ka login email alag hona chahiye
+    if (user && user.role === "student" && user.name.trim().toLowerCase() !== trial.name.trim().toLowerCase()) {
+      return res.status(409).json({ message: `${login} is already the login of ${user.name}. Add a different "Student login email", save, then try again.` });
+    }
     if (user && user.role !== "student") return res.status(409).json({ message: "This email belongs to a staff account." });
     if (user) {
       await query("UPDATE users SET status = 'approved', is_deleted = 0 WHERE id = ?", [user.id]);
@@ -214,12 +278,18 @@ function register(app, deps) {
       const created = await query(
         `INSERT INTO users (name, email, password, role, status, email_verified)
          VALUES (?, ?, ?, 'student', 'approved', 1)`,
-        [trial.name, trial.email, hash]
+        [trial.name, login, hash]
       );
       user = { id: created.insertId };
       await query("UPDATE users SET whatsapp = ?, country = ?, timezone = ? WHERE id = ?",
         [trial.phone, trial.country, trial.timezone, user.id]);
     }
+
+    await query(
+      `UPDATE users SET age = ?, grade = ?, gender = ?, state = ?, city = ?, parent_name = ?, parent_email = ?, parent_phone = ?
+       WHERE id = ?`,
+      [trial.age, trial.grade, trial.gender, trial.state, trial.city, trial.parent_name,
+       trial.is_adult ? null : trial.email, trial.is_adult ? null : trial.phone, user.id]);
 
     await query(
       "UPDATE users SET student_id = CONCAT('STD-', LPAD(id, 4, '0')) WHERE id = ? AND (student_id IS NULL OR student_id = '')",
@@ -252,7 +322,7 @@ function register(app, deps) {
     await autoSend("invoice", invoice.insertId, req);
     const site = process.env.FRONTEND_URL || "";
     const emailed = await sendMail(trial.email, "Welcome to Campus 95",
-      `Dear ${trial.name},\n\nYour account is ready.\nSet your password using "Forgot Password" at ${site}/login\n\nCampus 95`);
+      `Dear ${trial.parent_name || trial.name},\n\nThe account for ${trial.name} is ready.\nLogin email: ${login}\nSet the password using "Forgot Password" at ${site}/login\n\nCampus 95`);
     res.json({ message: "Student account and invoice created.", emailed, invoice_id: invoice.insertId });
   }));
 
@@ -297,6 +367,37 @@ function register(app, deps) {
         other.date === row.date && overlaps(String(other.time), String(row.time)));
     }
     res.json(rows);
+  }));
+
+  registerClasses(app, { query, only, run, bad, sendMail });
+
+  /* ---------- Expenses (manual): edit / delete ---------- */
+
+  app.put("/api/x/expenses/:id", only("admin"), run(async (req, res) => {
+    const b = req.body || {};
+    const amount = Number(b.amount);
+    if (!(amount > 0) || !isDate(b.payment_date || "")) return bad(res, "Enter amount and date.");
+    await query("UPDATE expenses SET category = ?, description = ?, amount = ?, currency = ?, payment_date = ?, payment_method = ? WHERE id = ?",
+      [text(b.category, 80), text(b.description, 500), amount, text(b.currency, 5) || "PKR", b.payment_date, text(b.payment_method, 40), req.params.id]);
+    res.json({ message: "Saved." });
+  }));
+  app.delete("/api/x/expenses/:id", only("admin"), run(async (req, res) => {
+    await query("DELETE FROM expenses WHERE id = ?", [req.params.id]);
+    res.json({ message: "Deleted." });
+  }));
+
+  /* ---------- Course edit (naam, category, tafseel, tasveer) ---------- */
+
+  app.put("/api/x/courses/:id", only("admin"), run(async (req, res) => {
+    const b = req.body || {};
+    const title = text(b.title, 200);
+    if (!title) return bad(res, "Enter the course name.");
+    await query("UPDATE courses SET title = ?, category = ?, description = ? WHERE id = ?",
+      [title, text(b.category, 60) || "Academics", String(b.description ?? "").trim().slice(0, 8000), req.params.id]);
+    if (/^(data:image\/(jpeg|png|webp);base64,|https:\/\/|\/site\/)/.test(b.thumbnail || "")) {
+      await query("UPDATE courses SET thumbnail = ? WHERE id = ?", [b.thumbnail, req.params.id]);
+    }
+    res.json({ message: "Course details saved." });
   }));
 
   /* ---------- Study material (links) ---------- */

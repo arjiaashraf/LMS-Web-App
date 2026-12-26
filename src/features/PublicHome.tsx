@@ -1,17 +1,20 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import SiteLayout, { PageHead } from "../site/SiteLayout";
 import { viewerZone } from "../utils/localTime";
 import { api, btn, field, Label, localToPk, Problem, useData } from "./shared";
 
 type Course = { id: number; title: string; description: string | null; level: string | null; duration: string | null };
 
-const blank = { name: "", email: "", phone: "", age: "", country: "", course: "", date: "", time: "", heard: "", message: "" };
+const blank = { name: "", grade: "", gender: "", state: "", city: "", parent: "", studentEmail: "", studentPhone: "", email: "", phone: "", age: "", country: "", course: "", date: "", time: "", heard: "", message: "" };
 
 export default function PublicHome() {
-  const { data: courses, error: coursesError } = useData<Course[]>("/api/public/courses", []);
-  const [form, setForm] = useState(blank);
+  const { data: courses } = useData<Course[]>("/api/public/courses", []);
+  const [params] = useSearchParams();
+  const [form, setForm] = useState({ ...blank, course: params.get("course") || "" });
   const [consent, setConsent] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
@@ -33,6 +36,8 @@ export default function PublicHome() {
         course_id: course?.id, course_title: course?.title ?? form.course,
         preferred_date: pk.date, preferred_time: pk.time, timezone: viewerZone(),
         heard_from: form.heard, message: form.message, consent,
+        grade: form.grade, gender: form.gender, state: form.state, city: form.city, is_adult: adult,
+        parent_name: form.parent, student_email: form.studentEmail, student_phone: form.studentPhone,
       });
       setDone(result.message || "Thank you!");
     } catch (e) {
@@ -43,49 +48,9 @@ export default function PublicHome() {
   };
 
   return (
-    <div className="c95-app min-h-screen">
-      <div className="c95-sidebar text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4">
-          <div className="rounded-xl bg-white px-3 py-1.5">
-            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" />
-          </div>
-          <Link to="/login" className="rounded-lg border border-white/30 px-4 py-2 text-sm font-semibold hover:bg-white/10">
-            Login
-          </Link>
-        </div>
-        <div className="mx-auto max-w-6xl px-4 pb-14 pt-8">
-          <h1 className="max-w-2xl text-4xl font-black leading-tight sm:text-5xl">Live online classes, one to one.</h1>
-          <p className="mt-3 max-w-xl text-slate-300">
-            Take a 3-day free trial. Pick a day and time in your own timezone and we will assign your teacher.
-          </p>
-          <a href="#trial" className="mt-6 inline-block rounded-lg bg-[#f97316] px-5 py-3 font-bold text-[#1a0d02]">
-            Book a free trial
-          </a>
-        </div>
-      </div>
-
-      <main className="mx-auto grid max-w-6xl gap-8 px-4 py-10 lg:grid-cols-[1.2fr_1fr]">
-        <section>
-          <h2 className="mb-4 text-2xl font-bold text-[#002855]">Courses</h2>
-          <Problem text={coursesError} />
-          {!coursesError && courses.length === 0 && <p className="text-sm text-slate-500">Courses are coming soon.</p>}
-          <ul className="divide-y border-y bg-white">
-            {courses.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-4">
-                <div className="min-w-0">
-                  <h3 className="font-bold text-[#002855]">{c.title}</h3>
-                  <p className="max-w-md text-sm text-slate-500">{c.description}</p>
-                  <p className="mt-1 text-xs text-slate-500">{[c.level, c.duration].filter(Boolean).join(" · ")}</p>
-                </div>
-                <div className="text-right">
-                  <a href="#trial" onClick={() => setForm((old) => ({ ...old, course: String(c.id) }))}
-                     className="text-sm font-semibold text-orange-600">Try free</a>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
+    <SiteLayout>
+      <PageHead title="Free trial" note="3 days, one to one. Pick a day and time in your own timezone and we will assign your teacher." />
+      <div className="mx-auto max-w-2xl px-4 py-10">
         <section id="trial" className="h-fit rounded-2xl border bg-white p-5 shadow-sm">
           <h2 className="text-2xl font-bold text-[#002855]">Free trial (3 days)</h2>
           {done ? (
@@ -93,15 +58,40 @@ export default function PublicHome() {
           ) : (
             <form onSubmit={submit} className="mt-4 space-y-3">
               <Problem text={error} />
-              <Label text="Student name"><input required className={field} value={form.name} onChange={set("name")} /></Label>
+              <h3 className="font-bold text-[#002855]">Student information</h3>
+              <Label text="Student full name"><input required className={field} value={form.name} onChange={set("name")} /></Label>
               <div className="grid grid-cols-2 gap-3">
-                <Label text="Age"><input type="number" min="3" max="99" className={field} value={form.age} onChange={set("age")} /></Label>
-                <Label text="Country"><input className={field} value={form.country} onChange={set("country")} /></Label>
+                <Label text="Age">
+                  <input required type="number" min="3" max="99" className={field} value={form.age}
+                    onChange={(e) => { set("age")(e); setAdult(Number(e.target.value) >= 18); }} />
+                </Label>
+                <Label text="Grade"><input required placeholder="e.g. Grade 5" className={field} value={form.grade} onChange={set("grade")} /></Label>
+                <Label text="Gender">
+                  <select required className={field} value={form.gender} onChange={set("gender")}>
+                    <option value="">Select</option><option value="male">Male</option><option value="female">Female</option>
+                  </select>
+                </Label>
+                <Label text="Country"><input required className={field} value={form.country} onChange={set("country")} /></Label>
+                <Label text="State / Province"><input required className={field} value={form.state} onChange={set("state")} /></Label>
+                <Label text="City"><input required className={field} value={form.city} onChange={set("city")} /></Label>
               </div>
-              <Label text="WhatsApp number (with country code)">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+                The student is an adult and will be the contact person
+              </label>
+
+              <h3 className="font-bold text-[#002855]">{adult ? "Your contact details" : "Parent / Guardian contact"}</h3>
+              {!adult && <Label text="Parent / Guardian full name"><input required className={field} value={form.parent} onChange={set("parent")} /></Label>}
+              <Label text={adult ? "Email" : "Parent / Guardian email"}><input required type="email" className={field} value={form.email} onChange={set("email")} /></Label>
+              <Label text={`${adult ? "" : "Parent / Guardian "}WhatsApp number (with country code)`}>
                 <input required type="tel" placeholder="+447700900123" className={field} value={form.phone} onChange={set("phone")} />
               </Label>
-              <Label text="Email"><input required type="email" className={field} value={form.email} onChange={set("email")} /></Label>
+              {!adult && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Label text="Student email (optional)"><input type="email" className={field} value={form.studentEmail} onChange={set("studentEmail")} /></Label>
+                  <Label text="Student WhatsApp (optional)"><input type="tel" className={field} value={form.studentPhone} onChange={set("studentPhone")} /></Label>
+                </div>
+              )}
               <Label text="Course">
                 <select required className={field} value={form.course} onChange={set("course")}>
                   <option value="">Select a course</option>
@@ -131,7 +121,7 @@ export default function PublicHome() {
             </form>
           )}
         </section>
-      </main>
-    </div>
+      </div>
+    </SiteLayout>
   );
 }

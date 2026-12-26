@@ -9,6 +9,8 @@ type Trial = {
   preferred_time: string; heard_from: string | null; message: string | null; consent: number; status: string;
   teacher_id: number | null; teacher_name: string | null; meeting_link: string | null; reason: string | null;
   admin_notes: string | null; follow_up: string | null; created_at: string;
+  grade: string | null; gender: string | null; state: string | null; city: string | null;
+  parent_name: string | null; student_email: string | null; student_phone: string | null; is_adult: number | null;
 };
 type Teacher = { id: number; name: string; status: string; busy: boolean };
 type Batch = { id: number; timing_days: string; start_time: string; instructor_name: string };
@@ -36,7 +38,8 @@ const theirTime = (t: Trial) => {
 
 function waLink(t: Trial) {
   const lines = [
-    `Dear ${t.name},`,
+    `Dear ${t.parent_name || t.name},`,
+    t.parent_name ? `Student: ${t.name}` : "",
     `Campus 95: your 3-day free trial for ${t.course_title}.`,
     t.status === "Assigned" ? `First class: ${theirTime(t)} (${t.timezone || "Pakistan"}), same time every day.` : "",
     t.status === "Assigned" && t.meeting_link ? `Link: ${t.meeting_link}` : "",
@@ -44,11 +47,26 @@ function waLink(t: Trial) {
   return `https://wa.me/${t.phone.replace(/\D/g, "")}?text=${encodeURIComponent(lines.filter(Boolean).join("\n"))}`;
 }
 
+type Row = [string, string | number | null];
+const Info = ({ title, rows }: { title: string; rows: Row[] }) => (
+  <section className="rounded-xl border bg-slate-50 p-3">
+    <h3 className="mb-2 text-sm font-bold text-[#002855]">{title}</h3>
+    <dl className="space-y-1 text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3">
+          <dt className="text-slate-500">{label}</dt>
+          <dd className="break-all text-right font-medium">{value || "-"}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+);
+
 function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = useState({
     preferred_date: trial.preferred_date, preferred_time: trial.preferred_time.slice(0, 5),
     teacher_id: trial.teacher_id ? String(trial.teacher_id) : "", meeting_link: trial.meeting_link ?? "",
-    status: trial.status, reason: trial.reason ?? "", admin_notes: trial.admin_notes ?? "", follow_up: trial.follow_up ?? "",
+    status: trial.status, student_email: trial.student_email ?? "", reason: trial.reason ?? "", admin_notes: trial.admin_notes ?? "", follow_up: trial.follow_up ?? "",
   });
   const [join, setJoin] = useState({ fee: "", currency: "USD", due_date: "", course_batch_id: "" });
   const free = useData<Teacher[]>(`/api/x/trials/${trial.id}/teachers`, []);
@@ -66,13 +84,29 @@ function Editor({ trial, onClose, onSaved }: { trial: Trial; onClose: () => void
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-[#002855]">{trial.name}</h2>
-            <p className="text-sm text-slate-500">{trial.email} · {trial.phone} · {trial.country || "-"} · Age {trial.age ?? "-"}</p>
             <p className="text-sm text-slate-500">{trial.course_title} · Student's time: {theirTime(trial)}</p>
             {trial.heard_from && <p className="text-xs text-slate-500">Heard from: {trial.heard_from}</p>}
             {trial.message && <p className="text-xs text-slate-500">Question: {trial.message}</p>}
           </div>
           <button type="button" onClick={onClose} className={btnLight}>Close</button>
         </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Info title="Student information" rows={[
+            ["Full name", trial.name], ["Age", trial.age], ["Grade", trial.grade], ["Gender", trial.gender],
+            ["Country", trial.country], ["State / Province", trial.state], ["City", trial.city],
+            ...(trial.parent_name ? ([["Student email", trial.student_email], ["Student WhatsApp", trial.student_phone]] as Row[]) : []),
+          ]} />
+          <Info title={trial.parent_name ? "Parent / Guardian (primary contact)" : "Primary contact (student)"} rows={[
+            ...(trial.parent_name ? ([["Full name", trial.parent_name]] as Row[]) : []),
+            ["Email", trial.email], ["WhatsApp", trial.phone],
+          ]} />
+        </div>
+        {trial.parent_name && trial.status !== "Joined" && (
+          <Label text="Student login email (only if different from the parent email)">
+            <input type="email" className={field} value={form.student_email} onChange={set("student_email")} />
+          </Label>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Label text="Date (Pakistan)"><input type="date" className={field} value={form.preferred_date} onChange={set("preferred_date")} /></Label>
@@ -161,7 +195,9 @@ export default function TrialStudents() {
 
   const exportExcel = () => {
     const sheet = XLSX.utils.json_to_sheet(data.map((t) => ({
-      Name: t.name, Age: t.age, Country: t.country, WhatsApp: t.phone, Email: t.email, Course: t.course_title,
+      Name: t.name, Age: t.age, Grade: t.grade, Gender: t.gender, Country: t.country, State: t.state, City: t.city,
+      "Parent / Guardian": t.parent_name, "Primary WhatsApp": t.phone, "Primary Email": t.email,
+      "Student Email": t.student_email, "Student WhatsApp": t.student_phone, Course: t.course_title,
       "Date (PK)": t.preferred_date, "Time (PK)": t.preferred_time, Timezone: t.timezone, Teacher: t.teacher_name,
       Status: stage(t), Reason: t.reason, "Follow-up": t.follow_up, Notes: t.admin_notes,
       "Heard from": t.heard_from, "Requested on": t.created_at,

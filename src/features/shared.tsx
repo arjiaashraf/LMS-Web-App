@@ -13,6 +13,7 @@ export function useData<T>(path: string, initial: T) {
   const [data, setData] = useState<T>(initial);
   const [error, setError] = useState("");
   const reload = useCallback(() => {
+    if (!path) return; // is role ke liye yeh data nahi chahiye
     api<T>(path)
       .then((next) => { setData(next); setError(""); })
       .catch((e: Error) => setError(e.message));

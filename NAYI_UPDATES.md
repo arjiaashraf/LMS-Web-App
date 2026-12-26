@@ -34,3 +34,20 @@ Vercel par reminders tabhi jayenge jab koi scheduler har 10 minute par
 - Study material mein sirf links hain (Google Drive, YouTube waghera).
 - Mobile par "Add to Home screen" hosting (https) ke baad theek chalega.
 - Abhi nahi bana: LMS ke andar video class, aur WhatsApp Cloud API setup.
+
+## Certificate (sirf Quran / Islamic Studies courses)
+Admin **Certificates** mein student, course, Male/Female, completion date chunein. Reg no aur photo optional hain
+(photo na dein to student ki profile photo lagti hai). Course ke title ya category mein Quran, Tajweed, Hifz,
+Nazra, Qaida, Tafseer, Islamic, Hadith, Fiqh, Seerah ya Deeniyat hona chahiye.
+
+## Website (isi project mein)
+`/` website, `/our-courses`, `/our-team`, `/about-us`, `/contact-us`, `/trial`; portal `/login`.
+Courses wahi dikhte hain jo admin mein **Published** hain. Purane 25 courses: **Staff & Activity** -> "Import old website courses".
+Contact form ke messages bhi usi page par. Fee chhupani ho to `src/site/data.ts` mein `SHOW_FEES = false`.
+
+## Class Schedule
+Islamic courses: hafta-war schedule; Subject classes: ek ek class. Teacher attendance, lesson, homework aur actual minutes bharta hai.
+Month filter, report, Excel aur PDF (print) usi page par. Yeh purane "Online Classes" se alag record hai.
+
+## Expenses aur Trial form
+Expenses page par manual kharche. Trial form mein student aur parent/guardian ki maloomat alag hain.

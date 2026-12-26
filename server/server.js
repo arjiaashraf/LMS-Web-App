@@ -385,6 +385,21 @@ const securityDenied = (res) =>
     message: "Access denied. Insufficient permissions."
   });
 
+// Server errors mein database ki andar ki tafseel user ko na bheji jaye.
+app.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 500 && body && typeof body === "object" && body.error) {
+      console.error(`${req.method} ${req.path}:`, body.error);
+      const safe = { ...body };
+      delete safe.error;
+      return json(safe);
+    }
+    return json(body);
+  };
+  next();
+});
+
 // =============== DATABASE CHECK ===============
 // Zaroori columns/tables na hon to pehli request par ban jate hain.
 app.use("/api", async (req, res, next) => {

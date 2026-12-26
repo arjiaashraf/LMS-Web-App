@@ -5,6 +5,35 @@ import { api, btn, btnLight, Card, field, Label, Page, Problem, run, useData } f
 type Staff = { id: number; name: string; email: string; staff_role: string | null };
 type Entry = { id: number; user_name: string; action: string; detail: string; created_at: string };
 
+// Website ke purane courses aur contact form ke messages.
+function WebsiteBox() {
+  const { data, error, reload } = useData<{ id: number; name: string; email: string; message: string }[]>("/api/x/messages", []);
+  return (
+    <Card title="Website">
+      <button type="button" className={btn} onClick={() => void run(() => api("/api/x/import-website-courses", "POST"))}>
+        Import old website courses
+      </button>
+      <h3 className="mb-1 mt-4 text-sm font-bold text-[#002855]">Contact form messages</h3>
+      <Problem text={error} />
+      {!error && data.length === 0 && <p className="text-sm text-slate-500">No messages yet.</p>}
+      <ul className="divide-y">
+        {data.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-start gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{m.name} · <a className="text-orange-600" href={`mailto:${m.email}`}>{m.email}</a></p>
+              <p className="whitespace-pre-line text-sm text-slate-600">{m.message}</p>
+            </div>
+            <button type="button" className={btnLight}
+              onClick={() => { if (window.confirm("Delete this message?")) void run(() => api(`/api/x/messages/${m.id}`, "DELETE"), reload); }}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function StaffActivity() {
   const staff = useData<Staff[]>("/api/x/staff", []);
   const log = useData<Entry[]>("/api/x/activity", []);
@@ -14,6 +43,7 @@ export default function StaffActivity() {
 
   return (
     <Page title="Staff & Activity Log" note="Who can do what, and who did what.">
+      <WebsiteBox />
       <Card title="Add accountant">
         <p className="mb-3 text-sm text-slate-500">An accountant can only see the Payments page and payment data.</p>
         <div className="flex flex-wrap items-end gap-3">
