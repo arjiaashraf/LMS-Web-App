@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Plus } from "lucide-react";
-import { Reveal } from "./Motion";
-import { CLASS_STAGES, FAQ, WORLDS } from "./content";
+import { CLASS_STAGES, FAQ } from "./content";
 import { whatsappLink } from "./data";
 
 export const Heading = ({ title, note, center = false }: { title: string; note?: string; center?: boolean }) => (
@@ -11,28 +10,6 @@ export const Heading = ({ title, note, center = false }: { title: string; note?:
     {note && <p className="mt-3 text-lg">{note}</p>}
   </div>
 );
-
-export function Worlds() {
-  return (
-    <section className="s-wrap s-section">
-      <Heading title="What would you like to learn?" note="Five kinds of courses, each taught one to one." />
-      <div className="mt-10 grid gap-4 md:grid-cols-6">
-        {WORLDS.map((w, i) => (
-          <Reveal key={w.category} delay={(i % 3) * 90} className={i < 2 ? "md:col-span-3" : "md:col-span-2"}>
-            <Link to={`/our-courses?category=${encodeURIComponent(w.category)}`} className="s-zoomer relative block h-80 rounded-md">
-              <img src={w.image} alt="" loading="lazy" className="h-full w-full object-cover" />
-              <span className="absolute inset-0 bg-gradient-to-t from-[#07121f] via-[#07121f]/55 to-transparent" />
-              <span className="absolute inset-x-6 bottom-6 text-white">
-                <span className="s-display flex items-center justify-between gap-3 text-2xl font-semibold">{w.title}<ArrowUpRight className="shrink-0 text-orange-400" /></span>
-                <span className="mt-1 block text-sm text-slate-200">{w.text}</span>
-              </span>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 export function ClassStages() {
   const [active, setActive] = useState(1);

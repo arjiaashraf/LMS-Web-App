@@ -101,13 +101,14 @@ export default function SiteLayout({ children, overlay = false }: { children: Re
 
 export function PageHead({ title, note, image = "/site/hero/class.jpg" }: { title: string; note: string; image?: string }) {
   return (
-    <div className="relative overflow-hidden bg-[#07121f] text-white">
-      <img src={image} alt="" className="s-head-img absolute inset-0 h-full w-full object-cover" />
-      <div className="s-shade" />
-      <div className="s-wrap s-copy relative py-20 sm:py-28">
-        <p className="text-sm text-slate-300"><Link to="/" className="hover:underline">Home</Link> / {title}</p>
-        <h1 className="mt-3 text-4xl font-bold sm:text-6xl">{title}</h1>
-        <p className="mt-4 max-w-xl text-lg text-slate-200">{note}</p>
+    <div className="s-hero">
+      <div className="s-wrap relative grid items-center gap-10 py-14 md:grid-cols-[1fr_1fr] lg:py-20">
+        <div className="s-copy">
+          <p className="text-sm text-slate-300"><Link to="/" className="hover:underline">Home</Link> / {title}</p>
+          <h1 className="mt-3 text-4xl font-bold sm:text-5xl">{title}</h1>
+          <p className="mt-4 max-w-xl text-lg text-slate-200">{note}</p>
+        </div>
+        <img src={image} alt="" className="s-frame mx-auto hidden aspect-[16/10] w-full max-w-[30rem] rounded-lg object-cover md:block" />
       </div>
     </div>
   );

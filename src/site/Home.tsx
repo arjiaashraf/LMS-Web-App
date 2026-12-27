@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import SiteLayout from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import Slider from "./Slider";
-import Mosaic from "./Mosaic";
+import Showcase from "./Showcase";
 import { Reveal } from "./Motion";
-import { ClassStages, CtaBand, Faq, Heading, Worlds } from "./blocks";
+import { ClassStages, CtaBand, Faq, Heading } from "./blocks";
 import { FAQ, INCLUDED, STEPS } from "./content";
 import { TEAM, type SiteCourse } from "./data";
 import { useData } from "../features/shared";
@@ -42,8 +42,7 @@ export default function Home() {
         </div>
       </section>
 
-      <Mosaic />
-      <Worlds />
+      <Showcase />
 
       {data.length > 0 && (
         <section className="s-wrap pb-24">
