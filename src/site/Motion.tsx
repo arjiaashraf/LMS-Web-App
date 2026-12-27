@@ -16,13 +16,3 @@ export function Reveal({ children, delay = 0, className = "" }: { children: Reac
   const style: CSSProperties = { transitionDelay: `${delay}ms` };
   return <div ref={ref} style={style} className={`s-reveal ${shown ? "is-in" : ""} ${className}`}>{children}</div>;
 }
-
-export function RotatingWord({ words }: { words: string[] }) {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex((i) => (i + 1) % words.length), 2400);
-    return () => window.clearInterval(timer);
-  }, [words.length]);
-  return <span key={index} className="s-word">{words[index]}</span>;
-}

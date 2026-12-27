@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import SiteLayout, { PageHead } from "../site/SiteLayout";
+import { Faq } from "../site/blocks";
+import { FAQ } from "../site/content";
 import { viewerZone } from "../utils/localTime";
 import { api, btn, field, Label, localToPk, Problem, useData } from "./shared";
 
@@ -49,9 +51,9 @@ export default function PublicHome() {
 
   return (
     <SiteLayout>
-      <PageHead title="Free trial" note="3 days, one to one. Pick a day and time in your own timezone and we will assign your teacher." />
-      <div className="mx-auto max-w-2xl px-4 py-10">
-        <section id="trial" className="h-fit rounded-2xl border bg-white p-5 shadow-sm">
+      <PageHead title="Free trial" note="3 days, one to one. Pick a day and time in your own timezone and we will assign your teacher." image="/site/hero/study.jpg" />
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 lg:grid-cols-[1.4fr_1fr]">
+        <section id="trial" className="h-fit rounded-md border bg-white p-5 shadow-sm">
           <h2 className="text-2xl font-bold text-[#002855]">Free trial (3 days)</h2>
           {done ? (
             <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-4 text-emerald-800">{done}</p>
@@ -121,7 +123,27 @@ export default function PublicHome() {
             </form>
           )}
         </section>
+        <aside className="h-fit space-y-4 lg:sticky lg:top-28">
+          <div className="rounded-md bg-[#f4f2ee] p-6">
+            <img src="/site/about.jpg" alt="" className="h-48 w-full rounded-md object-cover" />
+            <h2 className="mt-3 text-2xl font-extrabold text-[#002855]">After you send this form</h2>
+            <ol className="mt-3 list-decimal space-y-2 pl-5">
+              <li>We assign a teacher for your course.</li>
+              <li>The class link is sent to the parent or contact person.</li>
+              <li>You attend 3 days free.</li>
+            </ol>
+          </div>
+          <div className="rounded-md bg-[#f4f2ee] p-6">
+            <h2 className="text-2xl font-extrabold text-[#002855]">Keep ready for class</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5">
+              <li>A phone, tablet or computer with internet</li>
+              <li>Headphones, in a quiet place</li>
+              <li>A notebook, or your Qaida for Quran classes</li>
+            </ul>
+          </div>
+        </aside>
       </div>
+      <Faq items={FAQ.slice(0, 4)} />
     </SiteLayout>
   );
 }

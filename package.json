@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/outfit": "^6.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
