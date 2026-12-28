@@ -91,19 +91,28 @@ function register(app, deps) {
     res.json({ message: "Deleted." });
   }));
   app.post("/api/x/import-website-courses", only("admin"), run(async (req, res) => {
-    const existing = await query("SELECT title, category FROM courses");
+    const existing = await query("SELECT id, title, category, thumbnail FROM courses");
     const key = (c) => `${c.title}|${c.category}`.trim().toLowerCase();
-    const have = new Set(existing.map(key));
+    const have = new Map(existing.map((c) => [key(c), c]));
     let added = 0;
+    let updated = 0;
     for (const [index, c] of require("./websiteCourses.json").entries()) {
-      if (have.has(key(c))) continue;
+      const old = have.get(key(c));
+      if (old) {
+        // Description aur fee taza hoti hai; admin ki apni upload ki hui tasveer nahi badalti.
+        const picture = !old.thumbnail || String(old.thumbnail).startsWith("/site/") ? c.thumbnail : old.thumbnail;
+        await query("UPDATE courses SET description = ?, thumbnail = ?, fee = IF(? > 0, ?, fee) WHERE id = ?",
+          [c.description, picture, c.fee, c.fee, old.id]);
+        updated += 1;
+        continue;
+      }
       await query(
         `INSERT INTO courses (title, code, description, learning_objectives, schedule, thumbnail, fee, category, level, duration, status, proposed_by)
          VALUES (?, ?, ?, '', '', ?, ?, ?, 'Beginner', '4 Weeks', 'Published', NULL)`,
         [c.title, `WEB-${101 + index}`, c.description, c.thumbnail, c.fee, c.category]);
       added += 1;
     }
-    res.json({ message: added ? `${added} courses added.` : "All website courses are already there." });
+    res.json({ message: `${added} course(s) added, ${updated} updated.` });
   }));
 
   const formLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 8 });
@@ -446,7 +455,11 @@ function register(app, deps) {
   app.get("/api/x/progress", only("student"), run(async (req, res) => {
     const id = req.user.id;
     const [attendance] = await query(
-      "SELECT COUNT(*) AS total, SUM(status = 'Present') AS present FROM attendance_records WHERE student_id = ?", [id]);
+      `SELECT COUNT(*) AS total, SUM(mark) AS present FROM (
+         SELECT status IN ('Present','Late') AS mark FROM attendance_records WHERE student_id = ? AND status <> 'Holiday'
+         UNION ALL
+         SELECT status = 'Completed' AS mark FROM class_sessions WHERE student_id = ? AND status IN ('Completed','Student Absent')
+       ) marks`, [id, id]);
     const assignments = await query(
       `SELECT a.title, s.marks_obtained AS marks, a.total_marks AS total
        FROM assignment_submissions s JOIN assignments a ON a.id = s.assignment_id

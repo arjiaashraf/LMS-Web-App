@@ -5121,6 +5121,7 @@ app.get("/api/teacher/attendance/:sessionId", (req, res) => {
     SELECT
       ar.student_id,
       ar.status,
+      ar.actual_minutes,
       COALESCE(ar.lesson_topic, cs.lesson_topic, '') AS lesson_topic
     FROM attendance_records ar
     JOIN class_schedules cs ON cs.id = ar.class_session_id
@@ -5268,28 +5269,53 @@ app.post("/api/teacher/attendance", (req, res) => {
           ];
         });
 
-        const saveQuery = `
-          INSERT INTO attendance_records
-            (class_session_id, student_id, status, marked_by, lesson_topic)
-          VALUES ?
-          ON DUPLICATE KEY UPDATE
-            status = VALUES(status),
-            marked_by = VALUES(marked_by),
-            lesson_topic = VALUES(lesson_topic),
-            updated_at = CURRENT_TIMESTAMP
-        `;
+        // Pehle se saved row UPDATE hoti hai, warna INSERT. Is se lesson dobara
+        // save karne par naya hi dikhta hai, chahe table mein unique key na ho.
+        const minutes = new Map(attendance_data.map((record) => {
+          const n = Math.round(Number(record.actual_minutes));
+          return [Number(record.student_id), n > 0 && n <= 300 ? n : null];
+        }));
 
-        db.query(saveQuery, [values], (saveErr) => {
-          if (saveErr) {
-            console.error("Save attendance error:", saveErr);
-            return res.status(500).json({
-              message: "Failed to save attendance",
-            });
+        const failed = (error) => {
+          console.error("Save attendance error:", error);
+          return res.status(500).json({
+            message: "Failed to save attendance",
+          });
+        };
+
+        const run = (sql, params) =>
+          new Promise((resolve, reject) => {
+            db.query(sql, params, (e, rows) => (e ? reject(e) : resolve(rows)));
+          });
+
+        (async () => {
+          const saved = await run(
+            "SELECT student_id FROM attendance_records WHERE class_session_id = ?",
+            [sessionId]
+          );
+          const have = new Set(saved.map((row) => Number(row.student_id)));
+
+          for (const [, studentId, status, markedBy, topic] of values) {
+            if (have.has(studentId)) {
+              await run(
+                `UPDATE attendance_records
+                 SET status = ?, marked_by = ?, lesson_topic = ?, actual_minutes = ?
+                 WHERE class_session_id = ? AND student_id = ?`,
+                [status, markedBy, topic, minutes.get(studentId), sessionId, studentId]
+              );
+            } else {
+              await run(
+                `INSERT INTO attendance_records
+                   (class_session_id, student_id, status, marked_by, lesson_topic, actual_minutes)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [sessionId, studentId, status, markedBy, topic, minutes.get(studentId)]
+              );
+            }
           }
 
           if (cleanSessionTopic) {
-            db.query(
-              `UPDATE class_schedules SET lesson_topic = ? WHERE id = ?`,
+            await run(
+              "UPDATE class_schedules SET lesson_topic = ? WHERE id = ?",
               [cleanSessionTopic, sessionId]
             );
           }
@@ -5297,7 +5323,7 @@ app.post("/api/teacher/attendance", (req, res) => {
           res.json({
             message: "Attendance and lesson saved successfully",
           });
-        });
+        })().catch(failed);
       }
     );
   });

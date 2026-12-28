@@ -44,7 +44,7 @@ export default function AuthFrame({ badge, headline, subtitle, children }: Props
         ← Back to website
       </a>
       <section className="c95-sidebar relative flex flex-col justify-between gap-8 overflow-hidden px-6 py-8 text-white sm:px-12 lg:py-12">
-        <img src="/site/hero/quran.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src="/site/img/about-values.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#07121f]/95 via-[#002855]/88 to-[#07121f]/70" />
         {/* Bara "95" brand ka nishaan */}
         <span

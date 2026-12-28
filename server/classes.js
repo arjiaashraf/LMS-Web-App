@@ -45,6 +45,9 @@ function report(sessions) {
   };
 }
 
+// Online Classes + Attendance page wali classes bhi isi report mein aati hain.
+const ONLINE_STATUS = { Present: "Completed", Late: "Completed", Absent: "Student Absent", Leave: "Student Absent", Excused: "Student Absent", Holiday: "Holiday" };
+
 module.exports = function registerClasses(app, { query, only, run, bad, sendMail }) {
   const studentsOfTeacher = (teacherId) => query(
     `SELECT DISTINCT u.id, u.name, b.course_id FROM course_enrollments e
@@ -76,6 +79,42 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
     });
   }));
 
+  async function onlineClasses(from, to, { student, teacher, course }) {
+    const where = ["cs.session_date BETWEEN ? AND ?"];
+    const values = [from, to];
+    if (student) { where.push("css.student_id = ?"); values.push(student); }
+    if (teacher) { where.push("cs.instructor_id = ?"); values.push(teacher); }
+    if (course) { where.push("cs.course_id = ?"); values.push(course); }
+    const rows = await query(
+      `SELECT cs.id AS schedule_id, css.student_id, cs.instructor_id AS teacher_id, cs.course_id,
+              DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS session_date, cs.start_time, cs.end_time,
+              cs.meeting_link, cs.status AS class_status, cs.lesson_topic AS class_topic,
+              ar.status AS mark, ar.lesson_topic, ar.actual_minutes,
+              st.name AS student_name, t.name AS teacher_name, c.title AS course_title, c.category,
+              COALESCE(st.lms_locked, 0) AS locked
+       FROM class_schedules cs
+       JOIN class_schedule_students css ON css.class_schedule_id = cs.id
+       JOIN users st ON st.id = css.student_id JOIN users t ON t.id = cs.instructor_id
+       JOIN courses c ON c.id = cs.course_id
+       LEFT JOIN attendance_records ar ON ar.class_session_id = cs.id AND ar.student_id = css.student_id
+       WHERE ${where.join(" AND ")}`, values);
+    const unique = new Map(rows.map((r) => [`${r.schedule_id}-${r.student_id}`, r]));
+    return [...unique.values()].map((r) => {
+      const start = String(r.start_time).slice(0, 5);
+      const length = r.end_time ? Math.max(0, minutesOf(String(r.end_time)) - minutesOf(start)) : 30;
+      const status = ONLINE_STATUS[r.mark] || (r.class_status === "Cancelled" ? "Cancelled" : "Pending");
+      return {
+        id: `online-${r.schedule_id}-${r.student_id}`, source: "online", schedule_id: r.schedule_id, plan_id: null,
+        student_id: r.student_id, student_name: r.student_name, teacher_id: r.teacher_id, teacher_name: r.teacher_name,
+        course_id: r.course_id, course_title: r.course_title, course_type: isEligible({ title: r.course_title, category: r.category }) ? "islamic" : "subject",
+        session_date: r.session_date, start_time: start, duration: length, meeting_link: r.meeting_link, status,
+        actual_minutes: status === "Completed" ? r.actual_minutes || length : null,
+        lesson: r.lesson_topic || (r.mark ? r.class_topic : null), progress: null, homework: null, remarks: null,
+        replacement_of: null, locked: r.locked,
+      };
+    });
+  }
+
   app.get("/api/x/classes", only("admin", "instructor", "student"), run(async (req, res) => {
     const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today().slice(0, 7);
     const [y, m] = month.split("-").map(Number);
@@ -88,13 +127,26 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
     else filter("teacher_id", Number(req.query.teacher_id));
     filter("course_id", Number(req.query.course_id));
     filter("course_type", ["islamic", "subject"].includes(req.query.type) ? req.query.type : "");
-    const sessions = await query(
+    let sessions = await query(
       `SELECT s.*, st.name AS student_name, t.name AS teacher_name, c.title AS course_title,
               COALESCE(st.lms_locked, 0) AS locked
        FROM class_sessions s
        JOIN users st ON st.id = s.student_id JOIN users t ON t.id = s.teacher_id
        JOIN courses c ON c.id = s.course_id
        WHERE ${where.join(" AND ")} ORDER BY s.session_date, s.start_time, st.name`, values);
+    let online = await onlineClasses(values[0], values[1], {
+      student: req.user.role === "student" ? req.user.id : Number(req.query.student_id),
+      teacher: req.user.role === "instructor" ? req.user.id : Number(req.query.teacher_id),
+      course: Number(req.query.course_id),
+    });
+    if (req.query.type) online = online.filter((s) => s.course_type === req.query.type);
+    // Ek hi class dono jagah bani ho to wohi dikhayen jis par attendance lag chuki hai.
+    const slot = (s) => `${s.student_id}|${s.session_date}|${String(s.start_time).slice(0, 5)}`;
+    const marked = new Set(online.filter((s) => s.status !== "Pending").map(slot));
+    sessions = sessions.filter((s) => !(s.status === "Pending" && marked.has(slot(s))));
+    const taken = new Set(sessions.map(slot));
+    sessions = [...sessions, ...online.filter((s) => !taken.has(slot(s)))]
+      .sort((a, b) => `${a.session_date} ${a.start_time}`.localeCompare(`${b.session_date} ${b.start_time}`));
     if (req.user.role === "student") {
       for (const s of sessions) if (Number(s.locked)) s.meeting_link = null;
     }
@@ -109,7 +161,10 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
     const time = text(b.start_time, 5);
     const duration = Number(b.duration);
     const link = text(b.meeting_link, 500);
-    const start = text(b.start_date, 10);
+    const picked = b.mode === "dates"
+      ? [...new Set((Array.isArray(b.dates) ? b.dates : []).map((d) => text(d, 10)).filter(isDate))].sort()
+      : [];
+    const start = picked[0] || text(b.start_date, 10);
     if (!teacherId || !courseId || !students.length) return bad(res, "Select teacher, course and at least one student.");
     if (!isTime(time) || !(duration >= 10 && duration <= 240) || !isDate(start)) return bad(res, "Enter date, time and duration.");
     if (!isLink(link)) return bad(res, "The meeting link must start with https://");
@@ -124,7 +179,10 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
 
     let dates = [start];
     let planDays = null;
-    if (b.mode === "recurring") {
+    if (b.mode === "dates") {
+      if (!picked.length || picked.length > 370) return bad(res, "Pick the class days.");
+      dates = picked;
+    } else if (b.mode === "recurring") {
       const days = (Array.isArray(b.days) ? b.days : []).map(Number).filter((d) => d >= 0 && d <= 6);
       const end = text(b.end_date, 10);
       if (!days.length || !isDate(end) || end < start) return bad(res, "Select class days and an end date.");
@@ -180,6 +238,32 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
     }
     return row;
   };
+
+  // Online Classes wali class ki attendance isi page se bhi lag sakti hai.
+  app.put("/api/x/classes/online/:scheduleId/:studentId", only("admin", "instructor"), run(async (req, res) => {
+    const schedule = Number(req.params.scheduleId);
+    const student = Number(req.params.studentId);
+    const [row] = await query(
+      `SELECT cs.instructor_id, DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS session_date FROM class_schedules cs
+       JOIN class_schedule_students css ON css.class_schedule_id = cs.id WHERE cs.id = ? AND css.student_id = ?`, [schedule, student]);
+    if (!row || (req.user.role === "instructor" && row.instructor_id !== req.user.id)) return res.status(404).json({ message: "Class not found." });
+    const b = req.body || {};
+    const mark = { Completed: "Present", "Student Absent": "Absent", Holiday: "Holiday" }[b.status];
+    if (!mark) return bad(res, "Choose Present, Student Absent or Holiday.");
+    if (mark !== "Holiday" && row.session_date > today()) return bad(res, "Attendance can be marked on or after the class date.");
+    const minutes = mark === "Present" ? Math.max(0, Math.min(300, Math.round(Number(b.actual_minutes)) || 0)) : null;
+    if (mark === "Present" && !minutes) return bad(res, "Enter the actual class duration in minutes.");
+    const lesson = text(b.lesson, 255) || null;
+    const saved = await query("SELECT 1 FROM attendance_records WHERE class_session_id = ? AND student_id = ?", [schedule, student]);
+    if (saved.length) {
+      await query("UPDATE attendance_records SET status = ?, marked_by = ?, lesson_topic = ?, actual_minutes = ? WHERE class_session_id = ? AND student_id = ?",
+        [mark, req.user.id, lesson, minutes, schedule, student]);
+    } else {
+      await query("INSERT INTO attendance_records (class_session_id, student_id, status, marked_by, lesson_topic, actual_minutes) VALUES (?, ?, ?, ?, ?, ?)",
+        [schedule, student, mark, req.user.id, lesson, minutes]);
+    }
+    res.json({ message: "Saved." });
+  }));
 
   app.put("/api/x/classes/:id", only("admin", "instructor"), run(async (req, res) => {
     const row = await load(req, res);

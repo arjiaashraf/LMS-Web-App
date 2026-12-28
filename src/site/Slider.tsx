@@ -1,58 +1,46 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties, PointerEvent } from "react";
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Pause, Play } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { SLIDES } from "./content";
 
-const SECONDS = 5;
+const SECONDS = 6;
 
 export default function Slider() {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
   const slide = SLIDES[index];
 
   useEffect(() => {
-    if (paused) return;
     const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), SECONDS * 1000);
     return () => window.clearTimeout(timer);
-  }, [index, paused]);
-
-  // Mouse ke saath photos halka sa ghoomti hain
-  const tilt = (e: PointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--x", ((e.clientX - box.left) / box.width - 0.5).toFixed(3));
-    e.currentTarget.style.setProperty("--y", ((e.clientY - box.top) / box.height - 0.5).toFixed(3));
-  };
+  }, [index]);
 
   return (
-    <section className={`s-hero ${paused ? "is-paused" : ""}`} aria-label="Highlights">
-      <div className="s-wrap relative grid items-center gap-14 pb-20 pt-32 lg:min-h-[max(100svh,40rem)] lg:grid-cols-[1fr_1.15fr]">
-        <div>
-          <div key={index} className="s-copy lg:min-h-[21rem]">
-            <h1 className="text-4xl font-bold sm:text-6xl">{slide.title}<span className="block text-orange-400">{slide.accent}</span></h1>
-            <p className="mt-5 max-w-lg text-lg text-slate-200">{slide.text}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
-              <Link to={slide.to} className="s-btn s-btn-line">{slide.link}</Link>
-            </div>
-          </div>
-          <div className="mt-8 flex items-center gap-3" style={{ "--time": `${SECONDS}s` } as CSSProperties}>
-            {SLIDES.map((s, i) => (
-              <button key={s.image} type="button" aria-label={`Show slide ${i + 1}`} aria-current={i === index} onClick={() => setIndex(i)} className="py-3">
-                <span className={`s-bar block ${i === index ? "is-on" : ""}`} />
-              </button>
-            ))}
-            <button type="button" aria-label={paused ? "Play slides" : "Pause slides"} onClick={() => setPaused(!paused)} className="ml-2 rounded border border-white/30 p-2">
-              {paused ? <Play size={14} /> : <Pause size={14} />}
-            </button>
+    <section className="s-hero s-hero-home" aria-label="Highlights" style={{ "--time": `${SECONDS}s` } as CSSProperties}>
+      {SLIDES.map((s, i) => (
+        <img key={s.image} src={s.image} alt="" className={`s-slide ${i === index ? "is-on" : i === (index + SLIDES.length - 1) % SLIDES.length ? "was-on" : ""}`} />
+      ))}
+      <div className="s-shade" />
+      <div className="s-wrap relative flex grow flex-col justify-end pb-8 pt-36">
+        <div key={index} className="s-copy max-w-2xl sm:min-h-[20rem]">
+          <h1 className="text-4xl font-semibold sm:text-6xl">{slide.title}</h1>
+          <p className="mt-5 max-w-lg text-lg text-slate-100">{slide.text}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
+            <Link to={slide.to} className="s-btn s-btn-line">{slide.link}</Link>
           </div>
         </div>
-        <div className="s-deck" onPointerMove={tilt}>
+        <div className="mt-10 grid grid-cols-4 gap-3">
           {SLIDES.map((s, i) => (
-            <img key={s.image} src={s.image} alt="" data-pos={(i - index + SLIDES.length) % SLIDES.length} />
+            <button key={s.tab} type="button" aria-current={i === index} onClick={() => setIndex(i)} className="s-tab">
+              <span className={`s-bar ${i === index ? "is-on" : ""}`} />
+              <span className="hidden pt-3 sm:block">{s.tab}</span>
+              <span className="sr-only sm:hidden">{s.tab}</span>
+            </button>
           ))}
         </div>
       </div>
+      <a href="#intro" aria-label="Scroll down" className="s-down"><ArrowDown size={18} /></a>
     </section>
   );
 }

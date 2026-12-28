@@ -52,4 +52,26 @@ Month filter, report, Excel aur PDF (print) usi page par. Yeh purane "Online Cla
 ## Expenses aur Trial form
 Expenses page par manual kharche. Trial form mein student aur parent/guardian ki maloomat alag hain.
 
-Website ki animations `src/site/site.css` aur `src/site/Motion.tsx` mein hain.
+Website design `src/site/` mein hai. Slider aur page text `src/site/content.ts` se badlein. Apni bari photos (1920px chori) `public/site/hero/` mein `class.jpg`, `quran.jpg`, `study.jpg`, `code.jpg` naam se rakhein. Naye packages ke liye `npm install` chalayen.
+
+## Update: student-wise schedule, progress report, naya website design
+
+### Deploy ke baad zaroor karein
+1. Website (frontend) aur `campus95-api` (server folder) dono dobara deploy karein.
+2. Admin > Staff & Activity mein **Add / update website courses** dabayein. Is se naye courses (AP Exam),
+   nayi tasveerein, nayi description aur fee (Islamic $60, Subjects $120) lag jati hain.
+   Note: jin courses ke naam website wali list se milte hain, un ki purani description badal jati hai.
+3. LMS invoice ki fee bhi isi ke mutabiq rakhein.
+
+### Lesson report wala masla
+"Attendance" page par likha hua lesson aur duration ab student ki monthly report mein bhi aata hai.
+1-on-1 class mein teacher ko sirf usi class ka student dikhta hai.
+
+### Class Schedule
+Student ka naam kholne par sirf usi student ka calendar aur progress sheet. Classes 1 din, kai din ya
+poore mahine ki lagayi ja sakti hain.
+
+### Website badalne ki jagah
+- Likha hua text: `src/site/content.ts`
+- Fee: `src/site/data.ts` mein `PLANS`
+- Tasveerein: `public/site/img/` aur `public/site/courses/`

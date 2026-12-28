@@ -82,6 +82,15 @@ const STATEMENTS = [
   "ALTER TABLE expenses ADD COLUMN created_by INT NULL",
 ];
 
+// Purane Attendance module ke liye: lesson, duration aur Leave/Holiday status.
+// Ye na chalein to sirf log hota hai, baqi LMS band nahi hota.
+const OPTIONAL = [
+  "ALTER TABLE class_schedules ADD COLUMN lesson_topic VARCHAR(255) NULL",
+  "ALTER TABLE attendance_records ADD COLUMN lesson_topic VARCHAR(255) NULL",
+  "ALTER TABLE attendance_records ADD COLUMN actual_minutes INT NULL",
+  "ALTER TABLE attendance_records MODIFY COLUMN status VARCHAR(20) NOT NULL",
+];
+
 let ready = null;
 
 module.exports = function ensureSchema(query) {
@@ -96,6 +105,13 @@ module.exports = function ensureSchema(query) {
             console.error("Schema statement failed:", error.message);
             failed = error;
           }
+        }
+      }
+      for (const sql of OPTIONAL) {
+        try {
+          await query(sql);
+        } catch (error) {
+          if (error.code !== "ER_DUP_FIELDNAME") console.error("Optional schema change skipped:", error.message);
         }
       }
       if (failed) throw failed;

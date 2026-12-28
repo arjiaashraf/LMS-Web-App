@@ -11,7 +11,7 @@ function WebsiteBox() {
   return (
     <Card title="Website">
       <button type="button" className={btn} onClick={() => void run(() => api("/api/x/import-website-courses", "POST"))}>
-        Import old website courses
+        Add / update website courses
       </button>
       <h3 className="mb-1 mt-4 text-sm font-bold text-[#002855]">Contact form messages</h3>
       <Problem text={error} />

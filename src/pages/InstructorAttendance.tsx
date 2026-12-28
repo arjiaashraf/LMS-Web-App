@@ -21,6 +21,14 @@ type ClassSession = {
   status: string;
   course_batch_id: number | null;
   lesson_topic?: string | null;
+  student_id?: number | null;
+  student_name?: string | null;
+};
+
+const scheduledMinutes = (session: ClassSession) => {
+  const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const length = toMinutes(session.end_time || "") - toMinutes(session.start_time || "");
+  return length > 0 ? length : 30;
 };
 
 type Student = {
@@ -41,6 +49,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
   const [students, setStudents] = useState<Student[]>([]);
   const [attendance, setAttendance] = useState<{ [studentId: number]: AttendanceStatus }>({});
   const [sessionLesson, setSessionLesson] = useState("");
+  const [minutes, setMinutes] = useState("30");
   const [studentLessons, setStudentLessons] = useState<{ [studentId: number]: string }>({});
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +100,11 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
         throw new Error("Failed to fetch batch students");
       }
 
-      const studentsData: Student[] = await studentsRes.json();
+      // 1-on-1 class mein sirf usi class ka student, poora batch nahi.
+      const batchStudents: Student[] = await studentsRes.json();
+      const studentsData = session.student_id
+        ? batchStudents.filter((student) => student.id === session.student_id)
+        : batchStudents;
 
       const attendanceRes = await fetch(`/api/teacher/attendance/${session.id}`);
 
@@ -99,6 +112,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
         student_id: number;
         status: string;
         lesson_topic?: string;
+        actual_minutes?: number | null;
       }[] = [];
 
       if (attendanceRes.ok) {
@@ -110,6 +124,8 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
       const initialAttendance: { [studentId: number]: AttendanceStatus } = {};
       const initialStudentLessons: { [studentId: number]: string } = {};
       let detectedTopic = session.lesson_topic || "";
+
+      setMinutes(String(attendanceData.find((r) => r.actual_minutes)?.actual_minutes ?? scheduledMinutes(session)));
 
       studentsData.forEach((student) => {
         const existingRecord = attendanceData.find(
@@ -170,6 +186,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
         student_id: id,
         status,
         lesson_topic: finalTopic,
+        actual_minutes: status === "Present" ? Number(minutes) || null : null,
       };
     });
 
@@ -243,7 +260,7 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {sessions.map((session) => (
                   <div
-                    key={session.id}
+                    key={`${session.id}-${session.student_id ?? ""}`}
                     className="border border-slate-200 rounded-xl p-5 hover:border-blue-500 transition flex flex-col justify-between space-y-4 bg-slate-50/50"
                   >
                     <div className="space-y-2">
@@ -258,6 +275,9 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                       <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
                         <BookOpen size={18} className="text-blue-600" /> {session.course_title}
                       </h3>
+                      {session.student_name && (
+                        <p className="text-sm font-semibold text-slate-800">Student: {session.student_name}</p>
+                      )}
                       <p className="text-xs text-slate-500">
                         Date: {session.session_date.split("T")[0]}
                       </p>
@@ -316,6 +336,18 @@ function InstructorAttendance({ onBack }: InstructorAttendanceProps) {
                 This topic will appear automatically on the Student &amp; Admin Attendance report for all Present students (or customize per student below).
               </p>
             </div>
+
+            <label className="block max-w-xs text-sm font-semibold text-slate-800">
+              Class duration (minutes)
+              <input
+                type="number"
+                min="1"
+                max="300"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                className="mt-1 w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-sm font-normal outline-none focus:border-blue-600"
+              />
+            </label>
 
             {loading ? (
               <p className="text-center py-10 text-slate-500">Loading enrolled students...</p>

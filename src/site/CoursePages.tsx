@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import SiteLayout, { PageHead } from "./SiteLayout";
 import CourseCard from "./CourseCard";
-import { ClassStages, CtaBand, Faq, Heading } from "./blocks";
-import { FAQ, WORLDS } from "./content";
-import { categoryName, courseImage, SHOW_FEES, type SiteCourse } from "./data";
+import { CtaBand, Faq, Split, Steps } from "./blocks";
+import { FAQ, img, WORLDS } from "./content";
+import Photo from "./Photo";
+import { categoryName, courseImage, monthlyFee, type SiteCourse } from "./data";
 import { Problem, useData } from "../features/shared";
 
 export default function CourseList() {
@@ -16,11 +17,11 @@ export default function CourseList() {
 
   return (
     <SiteLayout>
-      <PageHead title="Courses" note="Pick a course and try it free for 3 days." image="/site/hero/code.jpg" />
+      <PageHead title="Courses" note="Pick a course and try it free for 3 days." image={img("courses-hero")} />
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pt-14 md:grid-cols-5">
         {WORLDS.map((w) => (
           <button key={w.category} type="button" aria-pressed={active === w.category} onClick={() => setParams({ category: w.category })}
-            className={`s-zoomer relative h-32 rounded-md border-4 ${active === w.category ? "border-[#f97316]" : "border-transparent"}`}>
+            className={`s-zoomer relative h-36 rounded-xl border-4 ${active === w.category ? "border-[#f97316]" : "border-transparent"}`}>
             <img src={w.image} alt="" className="h-full w-full object-cover" />
             <span className="absolute inset-0 flex items-end bg-gradient-to-t from-[#07121f]/90 to-transparent p-3 text-left text-sm font-bold text-white">{w.title}</span>
           </button>
@@ -39,15 +40,12 @@ export default function CourseList() {
         {!error && shown.length === 0 && <p className="py-12 text-center text-slate-500">No courses to show yet.</p>}
         <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((c) => <CourseCard key={c.id} course={c} />)}</div>
       </div>
-      <section className="bg-[#f4f2ee] s-section">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
-          <img src="/site/kid.jpg" alt="" loading="lazy" className="mx-auto max-h-[24rem] rounded-md object-cover" />
-          <div>
-            <Heading title="Not sure which course to pick?" note="Tell us the age, level and goal. We will suggest where to start." />
-            <Link to="/contact-us" className="mt-6 inline-block rounded bg-[#002855] px-6 py-3 font-bold text-white">Ask us</Link>
-          </div>
-        </div>
-      </section>
+      <Split image={img("courses-help")} title="Not sure which course to pick?" note="Tell us the age, level and goal. We will suggest where to start." tone="bg-[#f3f5f8]">
+        <Link to="/contact-us" className="s-btn s-btn-navy">Ask us</Link>
+        <Link to="/fees" className="s-btn s-btn-main">See fee plans</Link>
+      </Split>
+      <Split image={img("courses-teacher")} title="A teacher who has time for you" note="Every class is live, with one student." flip
+        points={["The teacher starts where you stopped last time", "Mistakes are corrected on the spot", "Lesson and homework are saved in your portal"]} />
       <Faq items={FAQ.slice(0, 4)} />
       <CtaBand />
     </SiteLayout>
@@ -61,27 +59,27 @@ export function CourseDetail() {
 
   return (
     <SiteLayout>
-      <PageHead title={course?.title ?? "Course"} note={course ? categoryName(course) : ""} image={WORLDS.find((w) => course && w.category === categoryName(course))?.image} />
+      <PageHead title={course?.title ?? "Course"} note={course ? categoryName(course) : ""} image={(course && courseImage(course)) || img("courses-hero")} />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-[1.6fr_1fr]">
         <div>
           <Problem text={error} />
-          {course && courseImage(course) && <img src={courseImage(course)} alt="" className="w-full rounded-md object-cover" />}
+          {course && courseImage(course) && <Photo src={courseImage(course)} alt={course.title} className="aspect-[16/10] w-full" />}
           <p className="mt-6 whitespace-pre-line leading-relaxed">{course?.description}</p>
           {!course && data.length > 0 && <p>This course is not available. <Link to="/our-courses" className="text-[#f97316]">See all courses</Link></p>}
         </div>
         {course && (
           <aside className="h-fit space-y-3 rounded-md border p-6 shadow-sm">
-            {SHOW_FEES && Number(course.fee) > 0 && <p className="text-3xl font-black text-[#002855]">${Number(course.fee)}</p>}
+            <p className="text-3xl font-semibold text-[#002855]">{monthlyFee(course) ? <>${monthlyFee(course)}<span className="text-base font-normal text-slate-500"> / month</span></> : "Ask us for the fee"}</p>
             <p className="text-sm">{[course.level, course.duration].filter(Boolean).join(" · ")}</p>
             <Link to={`/trial?course=${course.id}`} className="block rounded bg-[#f97316] py-3 text-center font-bold text-[#1a0d02]">Book a free trial</Link>
             <Link to="/register" className="block rounded bg-[#002855] py-3 text-center font-bold text-white">Register</Link>
           </aside>
         )}
       </div>
-      <ClassStages />
+      <Steps />
       {course && data.filter((c) => c.id !== course.id && categoryName(c) === categoryName(course)).length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-20">
-          <Heading title="Similar courses" />
+        <section className="mx-auto max-w-6xl px-4 pt-4">
+          <h2 className="s-h2">Similar courses</h2>
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {data.filter((c) => c.id !== course.id && categoryName(c) === categoryName(course)).slice(0, 3).map((c) => <CourseCard key={c.id} course={c} />)}
           </div>

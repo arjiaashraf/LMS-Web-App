@@ -20,3 +20,7 @@ export const categoryName = (c: SiteCourse) =>
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 export const courseImage = (c: SiteCourse) =>
   c.thumbnail === "upload" ? `${API_URL}/api/public/courses/${c.id}/image` : c.thumbnail || "";
+
+// Monthly fee (US dollar, fi student). Fee badalni ho to sirf yahan badlein.
+export const PLANS: Record<string, number> = { "Islamic Courses": 60, "Subject Tutoring": 120 };
+export const monthlyFee = (c: SiteCourse) => (SHOW_FEES ? PLANS[categoryName(c)] ?? 0 : 0);

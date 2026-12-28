@@ -34,6 +34,8 @@ const CourseDetail = lazy(() => import("./site/CoursePages").then((m) => ({ defa
 const Team = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.Team })));
 const About = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.About })));
 const Contact = lazy(() => import("./site/InfoPages").then((m) => ({ default: m.Contact })));
+const HowItWorks = lazy(() => import("./site/MorePages").then((m) => ({ default: m.HowItWorks })));
+const Fees = lazy(() => import("./site/MorePages").then((m) => ({ default: m.Fees })));
 const Classes = lazy(() => import("./features/Classes"));
 const Expenses = lazy(() => import("./features/Expenses"));
 const StaffActivity = lazy(() => import("./features/StaffActivity"));
@@ -127,7 +129,7 @@ function App() {
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
           {[["/", <Home />], ["/our-courses", <CourseList />], ["/our-courses/:id", <CourseDetail />], ["/our-team", <Team />],
-            ["/about-us", <About />], ["/contact-us", <Contact />]].map(([path, page]) => (
+            ["/about-us", <About />], ["/contact-us", <Contact />], ["/how-it-works", <HowItWorks />], ["/fees", <Fees />]].map(([path, page]) => (
             <Route key={path as string} path={path as string} element={<Suspense fallback={null}>{page}</Suspense>} />
           ))}
           <Route path="/trial" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
