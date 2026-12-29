@@ -29,7 +29,7 @@ export default function Slider() {
             <Link to="/our-courses" className="s-btn s-btn-line">See our courses</Link>
           </div>
         </div>
-        <div className="mt-10 grid grid-cols-4 gap-3">
+        <div className="mt-10 grid grid-cols-6 gap-2 sm:gap-3">
           {SLIDES.map((s, i) => (
             <button key={s.tab} type="button" aria-current={i === index} onClick={() => setIndex(i)} className="s-tab">
               <span className={`s-bar ${i === index ? "is-on" : ""}`} />

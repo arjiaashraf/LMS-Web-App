@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUpRight, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { CONTACT, whatsappLink } from "./data";
 import Loader from "./Loader";
 import "@fontsource-variable/outfit";
@@ -11,6 +11,25 @@ import "./site.css";
 const LINKS = [["Home", "/"], ["Courses", "/our-courses"], ["How it works", "/how-it-works"], ["Fees", "/fees"], ["Our Team", "/our-team"], ["About Us", "/about-us"], ["Contact Us", "/contact-us"]];
 const PORTALS: Record<string, string> = { admin: "/admin-dashboard", instructor: "/instructor-dashboard", student: "/student-dashboard" };
 
+// Link dabane par page narmi se upar jata hai. Visitor khud scroll kare to ruk jata hai.
+let gliding = 0;
+const stopGlide = () => { cancelAnimationFrame(gliding); gliding = 0; };
+function glideTop() {
+  stopGlide();
+  const from = window.scrollY;
+  if (!from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return window.scrollTo({ top: 0, behavior: "instant" });
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, Math.max(0, (now - start) / 900));
+    const eased = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    window.scrollTo({ top: from * (1 - eased), behavior: "instant" });
+    gliding = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  gliding = requestAnimationFrame(step);
+}
+window.addEventListener("wheel", stopGlide, { passive: true });
+window.addEventListener("touchstart", stopGlide, { passive: true });
+
 // Logo har jagah apne asli rangon mein; gehre hisse par sirf bareek safed kinara lagta hai.
 export default function SiteLayout({ children, overlay = true }: { children: ReactNode; overlay?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -18,10 +37,10 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
   const { pathname } = useLocation();
   const user = (() => { try { return JSON.parse(localStorage.getItem("user") || "{}"); } catch { return {}; } })();
   const portal = user.token ? PORTALS[user.role] : "";
-  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
+  useEffect(() => { if (!gliding) window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
   // Usi page ka link dobara dabane par bhi upar le jao (warna lagta hai link kaam nahi kar raha)
   const toTop = (e: MouseEvent) => {
-    if ((e.target as Element).closest('a[href^="/"]')) window.scrollTo({ top: 0, behavior: "instant" });
+    if ((e.target as Element).closest('a[href^="/"]')) glideTop();
   };
   useEffect(() => {
     const update = () => {
@@ -102,7 +121,10 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
             <Link to="/contact-us" className="s-btn s-btn-main mt-4 !py-2.5">Ask us<ArrowRight size={15} /></Link>
           </div>
         </div>
-        <p className="s-wrap border-t border-white/10 py-6 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
+        <div className="s-wrap flex flex-wrap items-center justify-between gap-3 border-t border-white/10 py-6 pr-20 text-xs">
+          <p>© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
+          <button type="button" onClick={glideTop} className="s-foot-link !inline-flex items-center gap-2 whitespace-nowrap text-sm">Back to top<ArrowUp size={15} /></button>
+        </div>
       </footer>
 
       <a href={whatsappLink("Assalam o Alaikum, I would like to know about your courses.")} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp"

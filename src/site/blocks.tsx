@@ -84,9 +84,9 @@ export function PortalCards() {
 
 const STEP_ICONS = [CalendarDays, MessageCircle, Video, GraduationCap];
 
-export function Steps() {
+export function Steps({ tone = "s-dark" }: { tone?: string }) {
   return (
-    <section className="s-dark s-section">
+    <section className={`${tone} s-section`}>
       <div className="s-wrap">
       <Heading title="From first message to first class" />
       <ol className="s-steps mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

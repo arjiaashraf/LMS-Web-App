@@ -4,6 +4,9 @@ const img = (name: string) => `/site/img/${name}.jpg`;
 export { img };
 
 export const SLIDES = [
+  { tab: "Live classes", image: img("home-live") },
+  { tab: "From home", image: img("home-sofa") },
+  { tab: "Young learners", image: img("home-kids") },
   { tab: "Quran", image: img("home-quran") },
   { tab: "School subjects", image: img("home-study") },
   { tab: "Computer and IT", image: img("study-together") },

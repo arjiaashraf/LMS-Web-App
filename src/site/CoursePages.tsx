@@ -49,7 +49,7 @@ export default function CourseList() {
         <Link to="/contact-us" className="s-btn s-btn-navy">Ask us</Link>
         <Link to="/fees" className="s-btn s-btn-main">See fee plans</Link>
       </Split>
-      <Split image={img("courses-teacher")} title="A teacher who has time for you" note="Every class is live, with one student." flip
+      <Split image={img("learn-together")} title="A teacher who has time for you" note="Every class is live, with one student." flip
         points={["The teacher starts where you stopped last time", "Mistakes are corrected on the spot", "Lesson and homework are saved in your portal"]} />
       <Faq items={FAQ.slice(0, 4)} />
       <CtaBand />
