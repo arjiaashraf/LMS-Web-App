@@ -1,18 +1,18 @@
 /* Website ka design. Jis user ne motion band ki ho uske liye harkat ruk jati hai. */
-.s-site { --ink: #0a1424; --navy: #002855; --orange: #f97316; font-family: "Outfit Variable", system-ui, sans-serif; line-height: 1.65; color: #44505f; }
+.s-site { --ink: #081421; --navy: #002855; --orange: #f97316; font-family: "Outfit Variable", system-ui, sans-serif; line-height: 1.65; color: #44505f; }
 .s-site h1, .s-site h2, .s-site h3, .s-site .s-display { font-family: "Outfit Variable", system-ui, sans-serif; line-height: 1.12; letter-spacing: -0.02em; }
 .s-site :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 .s-wrap { width: 100%; max-width: 78rem; margin: 0 auto; padding-inline: 1.25rem; }
-.s-section { padding-block: 6rem; }
+.s-section { padding-block: 4.5rem; }
 .s-h2 { font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 600; color: var(--navy); }
 .s-dark { background: var(--ink); color: #c7d0dc; }
 .s-dark h2, .s-dark h3 { color: #fff; }
-.s-btn { display: inline-flex; align-items: center; gap: .6rem; border-radius: 999px; padding: .85rem 1.6rem; font-weight: 600; font-size: .95rem; transition: background-color .25s, color .25s, gap .25s; }
+.s-btn { display: inline-flex; align-items: center; gap: .6rem; border-radius: 6px; padding: .85rem 1.5rem; font-weight: 600; font-size: .95rem; transition: background-color .25s, color .25s, gap .25s; }
 .s-btn:hover { gap: 1rem; }
 .s-btn-main { background: var(--orange); color: #1a0d02; }
 .s-btn-main:hover { background: #fb8a3c; }
 .s-btn-white { background: #fff; color: var(--ink); }
-.s-btn-line { border: 1px solid rgb(255 255 255 / .55); color: #fff; }
+.s-btn-line { border: 1px solid rgb(255 255 255 / .28); background: rgb(255 255 255 / .04); color: #fff; }
 .s-btn-line:hover { background: #fff; color: var(--ink); }
 .s-btn-navy { background: var(--navy); color: #fff; }
 .s-link { display: inline-flex; align-items: center; gap: .4rem; border-bottom: 2px solid var(--orange); font-weight: 700; color: var(--navy); transition: gap .25s; }
@@ -34,7 +34,7 @@
 .s-hero { position: relative; display: flex; flex-direction: column; overflow: hidden; color: #fff; background: var(--ink); }
 .s-hero h1 { color: #fff; }
 .s-hero-home { min-height: max(100svh, 42rem); }
-.s-hero-page { min-height: max(68svh, 30rem); }
+.s-hero-page { min-height: max(76svh, 32rem); }
 .s-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(7 14 27 / .85), rgb(7 14 27 / .35) 55%, rgb(7 14 27 / .05)), linear-gradient(0deg, rgb(7 14 27 / .8), transparent 45%), linear-gradient(180deg, rgb(7 14 27 / .5), transparent 22%); }
 .s-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 65% center; clip-path: inset(0 0 0 100%); }
 .s-slide.was-on { clip-path: inset(0); z-index: 0; }
@@ -79,14 +79,32 @@
 .s-flip-back { justify-content: center; padding: 1.25rem; text-align: left; background: var(--ink); color: #c7d0dc; transform: rotateY(180deg); }
 
 /* Header, CTA box aur gehra footer */
-.s-bar-solid { background: #fbfaf8; border-bottom: 1px solid #e6e2db; }
 .s-hero-plain { min-height: 22rem; background: linear-gradient(120deg, #00132b, #002855 60%, #0b4a86); }
 .s-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; border-radius: 28px; background: linear-gradient(120deg, #fff1e4, #fff9f3); padding: clamp(1.8rem, 5vw, 3.5rem); }
-.s-footer { border-top: 2px solid var(--orange); background: repeating-linear-gradient(135deg, rgb(255 255 255 / .018) 0 2px, transparent 2px 9px), var(--ink); color: #b9c4d2; }
-.s-footer h2.s-foot-title { color: var(--orange); font-size: .78rem !important; letter-spacing: .16em !important; text-transform: uppercase; }
+.s-footer { border-top: 2px solid var(--orange); background: repeating-linear-gradient(135deg, rgb(255 255 255 / .016) 0 2px, transparent 2px 9px), var(--ink); color: #aab6c6; }
+.s-footer h2.s-foot-title { color: var(--orange); font-size: .72rem !important; font-weight: 700; letter-spacing: .18em !important; text-transform: uppercase; }
+.s-foot-link { border-bottom: 1px solid transparent; padding-bottom: 2px; transition: color .2s, border-color .2s; }
+.s-foot-link:hover { color: var(--orange); border-color: var(--orange); }
+.s-round { display: inline-flex; width: 2.6rem; height: 2.6rem; align-items: center; justify-content: center; border: 1px solid rgb(255 255 255 / .18); border-radius: 999px; color: #fff; transition: background-color .25s, border-color .25s, color .25s; }
+.s-round:hover { background: var(--orange); border-color: var(--orange); color: #1a0d02; }
+
+/* Header */
+.s-header { inset-inline: 0; top: 0; z-index: 40; border-bottom: 1px solid transparent; transition: background-color .35s, border-color .35s; }
+.s-header.is-solid { background: rgb(250 250 248 / .9); border-color: rgb(8 20 33 / .08); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.s-navlink { border-bottom: 2px solid transparent; padding-block: .3rem; font-size: .95rem; font-weight: 500; color: rgb(255 255 255 / .78); transition: color .25s, border-color .25s; }
+.s-navlink:hover, .s-navlink.is-active { color: #fff; }
+.s-navlink.is-active, .s-navlink:hover { border-color: var(--orange); }
+.s-header.is-solid .s-navlink { color: #4c5765; }
+.s-header.is-solid .s-navlink:hover, .s-header.is-solid .s-navlink.is-active { color: var(--ink); }
+/* Logo ke rang wohi rehte hain; gehre pas-manzar par bareek safed kinara */
+.s-header:not(.is-solid) .s-logo img, .s-footer .s-logo img { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+
+/* Page ke naam ke sath chhoti lakeer */
+.s-eyebrow { display: flex; align-items: center; gap: .9rem; font-size: .75rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--orange); }
+.s-eyebrow::before { content: ""; width: 2.5rem; height: 1px; background: currentColor; }
 
 /* Safed, halke aur gehre hisse */
-.s-soft { background: #f3f5f8; }
+.s-soft { background: #f1efea; }
 .s-dark .s-card, .s-dark .s-flip-front { background: #131f33; border-color: rgb(255 255 255 / .1); color: #c7d0dc; }
 .s-dark .s-card h3, .s-dark .s-card .s-display, .s-dark .s-flip-front .s-display { color: #fff; }
 .s-dark .s-card .text-slate-200 { color: rgb(255 255 255 / .16); }
@@ -115,7 +133,7 @@ html { scroll-behavior: smooth; }
 @keyframes s-bob { 50% { transform: translateY(8px); } }
 
 @media (max-width: 767px) {
-  .s-section { padding-block: 4rem; }
+  .s-section { padding-block: 3rem; }
 }
 
 /* Motion kam karne wali setting: harkat band, sirf narm fade rehta hai */

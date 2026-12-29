@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowUpRight, Mail, Menu, MessageCircle, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { CONTACT, whatsappLink } from "./data";
-import { WORLDS } from "./content";
 import Loader from "./Loader";
 import "@fontsource-variable/outfit";
 import "@fontsource-variable/figtree";
@@ -12,15 +11,21 @@ import "./site.css";
 const LINKS = [["Home", "/"], ["Courses", "/our-courses"], ["How it works", "/how-it-works"], ["Fees", "/fees"], ["Our Team", "/our-team"], ["About Us", "/about-us"], ["Contact Us", "/contact-us"]];
 const PORTALS: Record<string, string> = { admin: "/admin-dashboard", instructor: "/instructor-dashboard", student: "/student-dashboard" };
 
-// Header hamesha halka rehta hai taake logo apne asli rangon mein saaf dikhe.
+// Logo har jagah apne asli rangon mein; gehre hisse par sirf bareek safed kinara lagta hai.
 export default function SiteLayout({ children, overlay = true }: { children: ReactNode; overlay?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const user = (() => { try { return JSON.parse(localStorage.getItem("user") || "{}"); } catch { return {}; } })();
   const portal = user.token ? PORTALS[user.role] : "";
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [pathname]);
+  // Usi page ka link dobara dabane par bhi upar le jao (warna lagta hai link kaam nahi kar raha)
+  const toTop = (e: MouseEvent) => {
+    if ((e.target as Element).closest('a[href^="/"]')) window.scrollTo({ top: 0, behavior: "instant" });
+  };
   useEffect(() => {
     const update = () => {
+      setScrolled(window.scrollY > 30);
       const room = document.documentElement.scrollHeight - window.innerHeight;
       document.documentElement.style.setProperty("--read", room > 0 ? String(window.scrollY / room) : "0");
     };
@@ -29,12 +34,13 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
     return () => window.removeEventListener("scroll", update);
   }, []);
 
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `border-b-2 py-1 text-sm font-semibold transition-colors ${isActive ? "border-[#f97316]" : "border-transparent hover:border-[#f97316]/60"} text-[#002855]`;
+  // Upar: header shaffaf. Scroll par: halka dhundla safed (reference website jaisa).
+  const solid = !overlay || scrolled || open;
+  const link = ({ isActive }: { isActive: boolean }) => `s-navlink ${isActive ? "is-active" : ""}`;
   const account = (
     <>
-      {!portal && <Link to="/login" className="px-3 text-sm font-bold text-[#002855]">Login</Link>}
-      <Link to={portal || "/register"} className="s-btn s-btn-navy !py-2.5">{portal ? "My portal" : "Register"}<ArrowUpRight size={15} /></Link>
+      {!portal && <Link to="/login" className="s-navlink">Login</Link>}
+      <Link to={portal || "/register"} className="s-btn s-btn-main !px-4 !py-2">{portal ? "My portal" : "Register"}<ArrowUpRight size={15} /></Link>
     </>
   );
 
@@ -42,56 +48,61 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
     <div className="s-site min-h-screen bg-white">
       <Loader />
       <div className="s-progress" aria-hidden="true" />
-      <header className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 s-bar-solid`}>
-        <div className="s-wrap flex items-center justify-between gap-4 py-3">
-          <Link to="/"><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></Link>
-          <nav className="hidden items-center gap-6 xl:flex">
+      <header onClick={toTop} className={`s-header ${overlay ? "fixed" : "sticky"} ${solid ? "is-solid" : ""}`}>
+        <div className="s-wrap flex items-center gap-4 py-4">
+          <Link to="/" className="s-logo"><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></Link>
+          <nav className="ml-auto hidden items-center gap-7 xl:flex">
             {LINKS.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"} className={link}>{label}</NavLink>)}
           </nav>
-          <div className="hidden items-center gap-2 xl:flex">{account}</div>
-          <button type="button" className="text-[#002855] xl:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <div className="ml-4 hidden items-center gap-4 xl:flex">{account}</div>
+          <button type="button" className="s-navlink ml-auto xl:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>
         </div>
         {open && (
-          <nav className="flex flex-col items-start gap-3 border-t bg-white px-5 py-4 xl:hidden" onClick={() => setOpen(false)}>
+          <nav className="flex flex-col items-start gap-3 border-t border-slate-200 px-5 py-4 xl:hidden" onClick={() => setOpen(false)}>
             {LINKS.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"} className={link}>{label}</NavLink>)}
-            <div className="flex items-center gap-2">{account}</div>
+            <div className="flex items-center gap-4">{account}</div>
           </nav>
         )}
       </header>
 
       <main>{children}</main>
 
-      <footer className="s-footer text-sm">
-        <div className="s-wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
+      <footer className="s-footer text-sm" onClick={toTop}>
+        <div className="s-wrap grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
           <div>
-            <span className="inline-block rounded-xl px-4 py-2" style={{ background: "#fff" }}><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></span>
-            <p className="mt-4 max-w-xs">Live, one to one online classes in Quran, school subjects, languages and IT.</p>
-            <Link to="/trial" className="s-btn s-btn-main mt-5">Start a free trial<ArrowUpRight size={16} /></Link>
+            <Link to="/" className="s-logo inline-block"><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-20 w-auto" /></Link>
+            <p className="mt-5 max-w-xs">Your own teacher, one to one, from your home.</p>
+            <h2 className="s-foot-title mt-7">Office</h2>
+            <p className="mt-2">{CONTACT.address}</p>
+            <p className="mt-4"><a href={`mailto:${CONTACT.email}`} className="text-white">{CONTACT.email}</a></p>
+            <p className="mt-1"><a href={`tel:${CONTACT.phone.replace(/[^+\d]/g, "")}`}>{CONTACT.phone}</a></p>
           </div>
           {[
-            ["Explore", LINKS],
-            ["Courses", WORLDS.map((w) => [w.title, `/our-courses?category=${encodeURIComponent(w.category)}`])],
-            ["Your account", [["Student and staff login", "/login"], ["Register", "/register"], ["Free trial", "/trial"]]],
+            ["For students", [["Book a free trial", "/trial"], ["Student and staff login", "/login"], ["Register", "/register"], ["Fees", "/fees"], ["How it works", "/how-it-works"]]],
+            ["Explore", [["Home", "/"], ["Courses", "/our-courses"], ["Our Team", "/our-team"], ["About Us", "/about-us"], ["Contact Us", "/contact-us"]]],
           ].map(([title, items]) => (
             <div key={title as string}>
-              <h2 className="!text-base s-foot-title">{title as string}</h2>
-              <ul className="mt-4 space-y-3">
-                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="hover:text-white hover:underline">{label}</Link></li>)}
+              <h2 className="s-foot-title">{title as string}</h2>
+              <ul className="mt-5 space-y-3">
+                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="s-foot-link">{label}</Link></li>)}
               </ul>
             </div>
           ))}
           <div>
-            <h2 className="!text-base s-foot-title">Contact</h2>
-            <ul className="mt-4 space-y-3">
-              <li>{CONTACT.phone}</li>
-              <li><a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-white"><Mail size={15} />{CONTACT.email}</a></li>
-              <li>{CONTACT.address}</li>
-            </ul>
+            <h2 className="s-foot-title">Get in touch</h2>
+            <div className="mt-5 flex gap-3">
+              <a className="s-round" href={whatsappLink("Assalam o Alaikum, I have a question.")} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"><MessageCircle size={17} /></a>
+              <a className="s-round" href={`mailto:${CONTACT.email}`} aria-label="Email"><Mail size={17} /></a>
+              <a className="s-round" href={`tel:${CONTACT.phone.replace(/[^+\d]/g, "")}`} aria-label="Call"><Phone size={17} /></a>
+            </div>
+            <h2 className="s-foot-title mt-8">Not sure where to start?</h2>
+            <p className="mt-3">Tell us the age, level and goal. We will suggest a course.</p>
+            <Link to="/contact-us" className="s-btn s-btn-main mt-4 !py-2.5">Ask us<ArrowRight size={15} /></Link>
           </div>
         </div>
-        <p className="s-wrap border-t border-white/10 py-5 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
+        <p className="s-wrap border-t border-white/10 py-6 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
       </footer>
 
       <a href={whatsappLink("Assalam o Alaikum, I would like to know about your courses.")} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp"
@@ -102,14 +113,14 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
   );
 }
 
-export function PageHead({ title, note, image }: { title: string; note: string; image?: string }) {
+export function PageHead({ title, headline, note, image }: { title: string; headline?: string; note: string; image?: string }) {
   return (
     <div className={`s-hero s-hero-page ${image ? "" : "s-hero-plain"}`}>
       {image && <><img src={image} alt="" className="s-slide is-on" /><div className="s-shade" /></>}
-      <div className="s-wrap s-copy relative flex grow flex-col justify-end pb-14 pt-36">
-        <p className="text-sm text-slate-200"><Link to="/" className="hover:underline">Home</Link> / {title}</p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold sm:text-6xl">{title}</h1>
-        <p className="mt-4 max-w-xl text-lg text-slate-100">{note}</p>
+      <div className="s-wrap relative flex grow flex-col justify-end pb-16 pt-36">
+        <p className="s-eyebrow">{title}</p>
+        <h1 className="mt-5 max-w-3xl text-4xl font-semibold sm:text-6xl">{headline ?? title}</h1>
+        <p className="mt-5 max-w-xl text-lg text-slate-200">{note}</p>
       </div>
     </div>
   );

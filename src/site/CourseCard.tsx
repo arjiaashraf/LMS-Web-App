@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { categoryName, courseImage, monthlyFee, type SiteCourse } from "./data";
+import { categoryName, courseImage, feeLabel, type SiteCourse } from "./data";
 
 export default function CourseCard({ course }: { course: SiteCourse }) {
   const image = courseImage(course);
@@ -14,7 +14,7 @@ export default function CourseCard({ course }: { course: SiteCourse }) {
         <p className="text-sm font-semibold text-[#c2560c]">{categoryName(course)}</p>
         <h3 className="mt-1 text-xl font-semibold text-[#002855]">{course.title}</h3>
         <p className="mt-auto flex items-center justify-between pt-4 font-bold text-[#002855]">
-          <span>{monthlyFee(course) ? `$${monthlyFee(course)} / month` : "View course"}</span>
+          <span>{feeLabel(course) || "View course"}</span>
           <ArrowUpRight className="text-[#f97316] transition group-hover:translate-x-1" />
         </p>
       </div>

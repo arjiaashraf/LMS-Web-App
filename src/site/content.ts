@@ -7,7 +7,6 @@ export const SLIDES = [
   { tab: "Quran", image: img("home-quran") },
   { tab: "School subjects", image: img("home-study") },
   { tab: "Computer and IT", image: img("study-together") },
-  { tab: "Learn at home", image: img("home-girl") },
 ];
 
 export const WORLDS = [

@@ -3,13 +3,13 @@ import { ArrowUpRight } from "lucide-react";
 import SiteLayout, { PageHead } from "./SiteLayout";
 import { CtaBand, Faq, Heading, Plans, Split, Steps } from "./blocks";
 import { FAQ, img, MODULES } from "./content";
-import { categoryName, monthlyFee, type SiteCourse } from "./data";
+import { categoryName, feeLabel, type SiteCourse } from "./data";
 import { useData } from "../features/shared";
 
 export function HowItWorks() {
   return (
     <SiteLayout>
-      <PageHead title="How it works" note="From booking a class to reading the monthly report." image={img("how-hero")} />
+      <PageHead title="How it works" headline="From booking to your monthly report" note="From booking a class to reading the monthly report." image={img("how-hero")} />
       <nav aria-label="On this page" className="border-b border-slate-200 bg-white">
         <div className="s-wrap flex gap-6 overflow-x-auto py-4 text-sm font-semibold text-[#002855]">
           {MODULES.map((m) => <a key={m.id} href={`#${m.id}`} className="whitespace-nowrap border-b-2 border-transparent hover:border-[#f97316]">{m.name}</a>)}
@@ -32,9 +32,9 @@ export function Fees() {
   const groups = [...new Set(data.map(categoryName))];
   return (
     <SiteLayout>
-      <PageHead title="Fees and plans" note="Simple monthly fees, with 3 free days before you decide." image={img("headphones")} />
+      <PageHead title="Fees and plans" headline="Simple monthly fees" note="Simple monthly fees, with 3 free days before you decide." image={img("headphones")} />
       <section className="s-wrap s-section">
-        <Heading center title="Choose your plan" note="Fee is in US dollars, per student, per month." />
+        <Heading center title="Choose your plan" note="Fee is in US dollars, per student, per month. Pick how many classes you want each week." />
         <div className="mt-10"><Plans /></div>
       </section>
       {groups.length > 0 && (
@@ -49,7 +49,7 @@ export function Fees() {
                     {data.filter((c) => categoryName(c) === group).map((c) => (
                       <li key={c.id} className="border-t border-slate-100">
                         <Link to={`/our-courses/${c.id}`} className="flex justify-between gap-3 py-2.5 hover:text-[#f97316]">
-                          <span>{c.title}</span><b className="whitespace-nowrap text-[#002855]">{monthlyFee(c) ? `$${monthlyFee(c)} / month` : "Ask us"}</b>
+                          <span>{c.title}</span><b className="whitespace-nowrap text-[#002855]">{feeLabel(c) || "Ask us"}</b>
                         </Link>
                       </li>
                     ))}

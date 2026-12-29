@@ -86,6 +86,10 @@ const STATEMENTS = [
 // Ye na chalein to sirf log hota hai, baqi LMS band nahi hota.
 const OPTIONAL = [
   "ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL",
+  // Testing ke 4 courses hata do (soft delete; id aur title dono milein tab hi)
+  `UPDATE courses SET deleted_at = NOW(), status = 'Draft' WHERE deleted_at IS NULL AND (
+     (id = 210010 AND title = 'temp') OR (id = 180010 AND title = 'temporary') OR
+     (id = 150010 AND title = 'Math') OR (id = 120010 AND title = 'Tajweed Of Holy Quran Course'))`,
   "ALTER TABLE class_schedules ADD COLUMN lesson_topic VARCHAR(255) NULL",
   "ALTER TABLE attendance_records ADD COLUMN lesson_topic VARCHAR(255) NULL",
   "ALTER TABLE attendance_records ADD COLUMN actual_minutes INT NULL",

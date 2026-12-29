@@ -1,9 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BookOpen, CalendarCheck, Gift, UserRound } from "lucide-react";
 import Worlds from "./Worlds";
-import TeamGrid from "./TeamGrid";
 import SiteLayout from "./SiteLayout";
-import CourseCard from "./CourseCard";
 import Slider from "./Slider";
 import { Reveal } from "./Motion";
 import { CtaBand, Faq, Heading, Plans, PortalCards, Split, Steps } from "./blocks";
@@ -58,26 +56,6 @@ export default function Home() {
       </section>
 
       <Steps />
-
-      {data.length > 0 && (
-        <section className="s-wrap s-section">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <Heading title="Popular courses" />
-            <Link to="/our-courses" className="s-link">See all {data.length} courses<ArrowUpRight size={16} /></Link>
-          </div>
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{data.slice(0, 6).map((c, i) => <Reveal key={c.id} delay={(i % 3) * 100} className="grid"><CourseCard course={c} /></Reveal>)}</div>
-        </section>
-      )}
-
-      <section className="s-dark s-section">
-        <div className="s-wrap">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-4xl font-semibold">The people you will meet</h2>
-            <Link to="/our-team" className="s-link !text-white">Meet the team<ArrowUpRight size={16} /></Link>
-          </div>
-          <TeamGrid dark />
-        </div>
-      </section>
 
       <Faq items={FAQ.slice(0, 5)} />
       <CtaBand />

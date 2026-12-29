@@ -21,7 +21,7 @@ const DUTIES = [
 export function Team() {
   return (
     <SiteLayout>
-      <PageHead title="Our Team" note="The people behind Campus 95." image={img("team-hero")} />
+      <PageHead title="Our Team" headline="The people behind Campus 95" note="Teachers and staff who look after every class." image={img("team-hero")} />
       <section className="s-wrap s-section">
         <TeamGrid />
       </section>
@@ -46,7 +46,7 @@ export function Team() {
 export function About() {
   return (
     <SiteLayout>
-      <PageHead title="About Us" note="Online education that fits around family life." image={img("about-hero")} />
+      <PageHead title="About Us" headline="Online learning around family life" note="One teacher, one student, at a time that suits you." image={img("about-hero")} />
       <section className="s-wrap s-section grid gap-10 lg:grid-cols-2">
         <Heading title="Why we teach one to one" note="In a crowded class a quiet learner can fall behind without anyone noticing. At Campus 95 the teacher has one student at a time, so questions get answered and the pace can change." />
         <div className="lg:pt-4">
@@ -110,7 +110,7 @@ export function Contact() {
   };
   return (
     <SiteLayout>
-      <PageHead title="Contact Us" note="Ask about courses, timings or fees." image={img("contact-hero")} />
+      <PageHead title="Contact Us" headline="Talk to us" note="Ask about courses, timings or fees." image={img("contact-hero")} />
       <section className="mx-auto grid max-w-6xl gap-5 px-4 pt-20 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["WhatsApp", CONTACT.phone, whatsappLink("Assalam o Alaikum, I have a question."), "#f3f5f8"],

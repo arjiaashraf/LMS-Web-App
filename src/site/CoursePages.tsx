@@ -1,28 +1,35 @@
-import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import SiteLayout, { PageHead } from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import { CtaBand, Faq, Split, Steps } from "./blocks";
 import { FAQ, img } from "./content";
 import Worlds from "./Worlds";
 import Photo from "./Photo";
-import { categoryName, courseImage, monthlyFee, type SiteCourse } from "./data";
+import { categoryName, courseImage, coursePlan, type SiteCourse } from "./data";
 import { Problem, useData } from "../features/shared";
 
 export default function CourseList() {
   const { data, error } = useData<SiteCourse[]>("/api/public/courses", []);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const { hash, key } = useLocation();
+  const loaded = data.length > 0;
+  useEffect(() => {
+    if (hash !== "#list") return;
+    const timer = setTimeout(() => document.getElementById("course-list")?.scrollIntoView(), 80);
+    return () => clearTimeout(timer);
+  }, [hash, key, loaded]);
   const active = params.get("category") || "All";
   const shown = data.filter((c) => (active === "All" || categoryName(c) === active) && c.title.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <SiteLayout>
-      <PageHead title="Courses" note="Pick a course and try it free for 3 days." image={img("courses-hero")} />
+      <PageHead title="Courses" headline="Find the right course" note="Pick a course and try it free for 3 days." />
       <div className="s-wrap pt-6">
         <Worlds active={active} onPick={(category) => setParams({ category })} />
       </div>
-      <div className="mx-auto max-w-6xl px-4 py-10">
+      <div id="course-list" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
           {["All", ...new Set(data.map(categoryName))].map((name) => (
             <button key={name} type="button" onClick={() => setParams(name === "All" ? {} : { category: name })}
@@ -64,7 +71,20 @@ export function CourseDetail() {
         </div>
         {course && (
           <aside className="h-fit space-y-3 rounded-md border p-6 shadow-sm">
-            <p className="text-3xl font-semibold text-[#002855]">{monthlyFee(course) ? <>${monthlyFee(course)}<span className="text-base font-normal text-slate-500"> / month</span></> : "Ask us for the fee"}</p>
+            {coursePlan(course) ? (
+              <div>
+                <h2 className="text-lg font-semibold text-[#002855]">Monthly fee</h2>
+                <p className="text-sm text-slate-500">Live one to one, {coursePlan(course)!.length} each class</p>
+                <ul className="mt-2">
+                  {coursePlan(course)!.options.map((o) => (
+                    <li key={o.days} className="flex items-baseline justify-between gap-3 border-t py-2.5">
+                      <span>{o.days} sessions a week</span>
+                      <b className="whitespace-nowrap text-xl text-[#002855]">${o.price}</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : <p className="text-3xl font-semibold text-[#002855]">Ask us for the fee</p>}
             <p className="text-sm">{[course.level, course.duration].filter(Boolean).join(" · ")}</p>
             <Link to={`/trial?course=${course.id}`} className="block rounded bg-[#f97316] py-3 text-center font-bold text-[#1a0d02]">Book a free trial</Link>
             <Link to="/register" className="block rounded bg-[#002855] py-3 text-center font-bold text-white">Register</Link>

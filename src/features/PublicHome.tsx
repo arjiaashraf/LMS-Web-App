@@ -52,7 +52,7 @@ export default function PublicHome() {
 
   return (
     <SiteLayout>
-      <PageHead title="Free trial" note="3 days, one to one. Pick a day and time in your own timezone and we will assign your teacher." image={img("trial-hero")} />
+      <PageHead title="Free trial" headline="Try 3 days free" note="3 days, one to one. Pick a day and time in your own timezone and we will assign your teacher." image={img("trial-hero")} />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 lg:grid-cols-[1.4fr_1fr]">
         <section id="trial" className="h-fit rounded-md border bg-white p-5 shadow-sm">
           <h2 className="text-2xl font-bold text-[#002855]">Free trial (3 days)</h2>

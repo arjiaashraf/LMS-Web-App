@@ -117,33 +117,39 @@ export function Steps() {
 }
 
 export function Plans() {
-  const plans = [
-    { name: "Quran and Islamic studies", price: PLANS["Islamic Courses"], note: "Noorani Qaida, Nazra, Tajweed, Hifz, translation, Tafseer, Hadith and Islamic studies.", to: "Islamic Courses" },
-    { name: "School subjects", price: PLANS["Subject Tutoring"], note: "English, Maths, Science, Physics, Chemistry and Biology.", to: "Subject Tutoring", best: true },
-    { name: "IT, languages and exams", price: 0, note: "Programming, web design, Arabic, Urdu, English, GCSE, IGCSE, SAT, AP and NAPLAN.", to: "IT Courses" },
-  ];
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      {plans.map((p, i) => (
-        <Reveal key={p.name} delay={i * 100} className="grid">
-          <div className={`s-plan flex flex-col rounded-2xl p-8 ${p.best ? "s-dark" : "border border-slate-200 bg-white"}`}>
-            <h3 className={`text-2xl font-semibold ${p.best ? "" : "text-[#002855]"}`}>{p.name}</h3>
-            <p className="mt-2 text-sm">{p.note}</p>
-            <p className={`s-display mt-6 text-5xl font-semibold ${p.best ? "text-white" : "text-[#002855]"}`}>
-              {p.price ? <>${p.price}<span className="text-base font-normal opacity-70"> / month</span></> : <span className="text-3xl">Ask for fee</span>}
-            </p>
-            <ul className="mt-6 space-y-3 text-sm">
-              {["Live one to one classes", "Your own monthly timetable", "Attendance and lesson record", "Monthly progress report"].map((line) => (
-                <li key={line} className="flex gap-2"><Check size={16} className="mt-1 shrink-0 text-[#f97316]" />{line}</li>
-              ))}
-            </ul>
-            <div className="mt-8 flex flex-wrap gap-3 pt-2">
-              {p.price ? <Link to="/trial" className="s-btn s-btn-main">Start free trial<ArrowUpRight size={16} /></Link>
-                : <a className="s-btn s-btn-navy" target="_blank" rel="noopener noreferrer" href={whatsappLink("Assalam o Alaikum, please tell me the fee for your IT, language or exam preparation courses.")}>Ask on WhatsApp</a>}
-              <Link to={`/our-courses?category=${encodeURIComponent(p.to)}`} className="s-link self-center">Courses</Link>
-            </div>
+    <div className="space-y-12">
+      {Object.entries(PLANS).map(([category, plan], row) => (
+        <div key={category}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-2xl font-semibold text-[#002855]">{plan.title}</h3>
+            <Link to={`/our-courses?category=${encodeURIComponent(category)}#list`} className="s-link">See courses</Link>
           </div>
-        </Reveal>
+          <div className="mt-5 grid gap-5 md:grid-cols-3">
+            {plan.options.map((option) => (
+              <div key={option.days} className={`s-plan flex flex-col rounded-2xl p-7 ${row ? "s-dark" : "border border-slate-200 bg-white"}`}>
+                <h4 className={`text-lg font-semibold ${row ? "text-white" : "text-[#002855]"}`}>{option.days} sessions a week</h4>
+                <p className={`s-display mt-3 text-5xl font-semibold ${row ? "text-white" : "text-[#002855]"}`}>
+                  ${option.price}<span className="text-base font-normal opacity-70"> / month</span>
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  {[`${option.days * 4} sessions per month`, `${plan.length} per session`, "1 to 1 live session", "Flexible timings", "Attendance and monthly progress report"].map((line) => (
+                    <li key={line} className="flex gap-2"><Check size={16} className="mt-1 shrink-0 text-[#f97316]" />{line}</li>
+                  ))}
+                </ul>
+                <Link to="/trial" className="s-btn s-btn-main mt-6 justify-center">Start free trial<ArrowUpRight size={16} /></Link>
+              </div>
+            ))}
+            {row === 1 && (
+              <div className="s-plan flex flex-col rounded-2xl border border-slate-200 bg-white p-7">
+                <h4 className="text-lg font-semibold text-[#002855]">IT, languages and exams</h4>
+                <p className="s-display mt-3 text-4xl font-semibold text-[#002855]">Ask for fee</p>
+                <p className="mt-5 text-sm">Programming, web design, Arabic, Urdu, English, GCSE, IGCSE, SAT, AP and NAPLAN.</p>
+                <a className="s-btn s-btn-navy mt-auto justify-center" target="_blank" rel="noopener noreferrer" href={whatsappLink("Assalam o Alaikum, please tell me the fee for your IT, language or exam preparation courses.")}>Ask on WhatsApp</a>
+              </div>
+            )}
+          </div>
+        </div>
       ))}
     </div>
   );

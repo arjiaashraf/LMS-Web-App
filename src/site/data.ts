@@ -24,6 +24,13 @@ const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replac
 export const courseImage = (c: SiteCourse) =>
   c.thumbnail === "upload" ? `${API_URL}/api/public/courses/${c.id}/image` : c.thumbnail || "";
 
-// Monthly fee (US dollar, fi student). Fee badalni ho to sirf yahan badlein.
-export const PLANS: Record<string, number> = { "Islamic Courses": 60, "Subject Tutoring": 120 };
-export const monthlyFee = (c: SiteCourse) => (SHOW_FEES ? PLANS[categoryName(c)] ?? 0 : 0);
+// Monthly fee plans (US dollar, per student). Fee badalni ho to sirf yahan badlein.
+export const PLANS: Record<string, { title: string; length: string; options: { days: number; price: number }[] }> = {
+  "Islamic Courses": { title: "Quran and Islamic studies", length: "30 minutes", options: [{ days: 2, price: 35 }, { days: 3, price: 45 }, { days: 5, price: 60 }] },
+  "Subject Tutoring": { title: "Academic courses", length: "1 hour", options: [{ days: 2, price: 120 }, { days: 3, price: 160 }] },
+};
+export const coursePlan = (c: SiteCourse) => (SHOW_FEES ? PLANS[categoryName(c)] : undefined);
+export const feeLabel = (c: SiteCourse) => {
+  const plan = coursePlan(c);
+  return plan ? `From $${plan.options[0].price} / month` : "";
+};

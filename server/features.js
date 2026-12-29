@@ -55,7 +55,7 @@ function register(app, deps) {
   /* ---------- PUBLIC: courses + free trial form ---------- */
 
   // Deploy check: ye number batata hai ke live server par konsa code chal raha hai.
-  app.get("/api/public/version", (req, res) => res.json({ version: "v7" }));
+  app.get("/api/public/version", (req, res) => res.json({ version: "v9" }));
 
   app.get("/api/public/courses", run(async (req, res) => {
     res.json(await query(
