@@ -67,7 +67,7 @@ function FlipCard({ id, name, title, points }: { id: string; name: string; title
 
 export function PortalCards() {
   return (
-    <section className="s-section bg-[#f3f5f8]">
+    <section className="s-dark s-section">
       <div className="s-wrap">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <Heading title="Everything around your class, in one portal" note="Tap a card to turn it over." />
@@ -89,7 +89,8 @@ const STEP_ICONS = [CalendarDays, MessageCircle, Video, GraduationCap];
 
 export function Steps() {
   return (
-    <section className="s-wrap s-section">
+    <section className="s-dark s-section">
+      <div className="s-wrap">
       <Heading title="From first message to first class" />
       <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((step, i) => {
@@ -110,6 +111,7 @@ export function Steps() {
           );
         })}
       </ol>
+      </div>
     </section>
   );
 }

@@ -18,7 +18,7 @@ export function HowItWorks() {
       <Steps />
       {MODULES.map((m, i) => (
         <div key={m.id} id={m.id} className="scroll-mt-24">
-          <Split image={m.image} title={m.title} note={m.text} points={m.points} flip={i % 2 === 1} tone={i % 2 === 0 ? "bg-[#f3f5f8]" : ""} />
+          <Split image={m.image} title={m.title} note={m.text} points={m.points} flip={i % 2 === 1} tone={i % 2 === 0 ? "" : "s-dark s-on-dark"} />
         </div>
       ))}
       <Faq />
@@ -38,7 +38,7 @@ export function Fees() {
         <div className="mt-10"><Plans /></div>
       </section>
       {groups.length > 0 && (
-        <section className="s-section bg-[#f3f5f8]">
+        <section className="s-dark s-section">
           <div className="s-wrap">
             <Heading title="Fee for every course" />
             <div className="mt-8 grid gap-5 md:grid-cols-2">

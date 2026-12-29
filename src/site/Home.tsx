@@ -5,7 +5,7 @@ import TeamGrid from "./TeamGrid";
 import SiteLayout from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import Slider from "./Slider";
-import { CountUp, Reveal } from "./Motion";
+import { Reveal } from "./Motion";
 import { CtaBand, Faq, Heading, Plans, PortalCards, Split, Steps } from "./blocks";
 import { FAQ, img, WORLDS } from "./content";
 import { type SiteCourse } from "./data";
@@ -30,7 +30,7 @@ export default function Home() {
             <div key={label} className="border-white/10 px-4 py-10 text-center lg:border-l lg:first:border-l-0">
               <Reveal delay={i * 100}>
                 <Icon className="mx-auto text-[#f97316]" size={30} />
-                <p className="s-display mt-3 text-5xl font-semibold text-white"><CountUp to={value} /></p>
+                <p className="s-display mt-3 text-5xl font-semibold text-white">{value}</p>
                 <p className="mt-1 text-sm">{label}</p>
               </Reveal>
             </div>
@@ -50,23 +50,17 @@ export default function Home() {
         <Link to="/about-us" className="s-btn s-btn-navy">About Campus 95<ArrowUpRight size={16} /></Link>
       </Split>
 
-      {data.length > 0 && (
-        <div className="s-marquee" aria-hidden="true">
-          <div>
-            {[...data, ...data].map((c, i) => <Link key={i} to={`/our-courses/${c.id}`} tabIndex={-1}>{c.title}</Link>)}
-          </div>
-        </div>
-      )}
-
-      <section className="s-wrap s-section">
+      <section className="s-soft s-section">
+        <div className="s-wrap">
         <Heading center title="Monthly fee plans" note="Fee is per student. Your first 3 days are free." />
         <div className="mt-10"><Plans /></div>
+        </div>
       </section>
 
       <Steps />
 
       {data.length > 0 && (
-        <section className="s-wrap pb-24">
+        <section className="s-wrap s-section">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <Heading title="Popular courses" />
             <Link to="/our-courses" className="s-link">See all {data.length} courses<ArrowUpRight size={16} /></Link>

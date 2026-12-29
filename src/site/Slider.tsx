@@ -8,7 +8,6 @@ const SECONDS = 6;
 
 export default function Slider() {
   const [index, setIndex] = useState(0);
-  const slide = SLIDES[index];
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), SECONDS * 1000);
@@ -22,12 +21,12 @@ export default function Slider() {
       ))}
       <div className="s-shade" />
       <div className="s-wrap relative flex grow flex-col justify-end pb-8 pt-36">
-        <div key={index} className="s-copy max-w-2xl sm:min-h-[20rem]">
-          <h1 className="text-4xl font-semibold sm:text-6xl">{slide.title}</h1>
-          <p className="mt-5 max-w-lg text-lg text-slate-100">{slide.text}</p>
+        <div className="max-w-2xl">
+          <h1 className="text-4xl font-semibold sm:text-6xl">Live one to one classes from your home</h1>
+          <p className="mt-5 max-w-lg text-lg text-slate-100">Quran, school subjects, languages and IT, with your own teacher at a time that suits your family.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
-            <Link to={slide.to} className="s-btn s-btn-line">{slide.link}</Link>
+            <Link to="/our-courses" className="s-btn s-btn-line">See our courses</Link>
           </div>
         </div>
         <div className="mt-10 grid grid-cols-4 gap-3">

@@ -445,7 +445,7 @@ function Courses() {
 
   const handleDeleteCourse = async (courseId: number) => {
     const confirmed = window.confirm(
-      "Are you sure you want to permanently delete this course and its related batches and enrollments?"
+      "Delete this course? It will be removed from the website and course lists. Past classes and invoices stay on record."
     );
 
     if (!confirmed) return;

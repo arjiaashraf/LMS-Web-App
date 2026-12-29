@@ -25,7 +25,7 @@ export function Team() {
       <section className="s-wrap s-section">
         <TeamGrid />
       </section>
-      <Split image={img("teacher-desk")} title="What your teacher does for every class" tone="bg-[#f3f5f8]">
+      <Split image={img("teacher-desk")} title="What your teacher does for every class" tone="s-dark s-on-dark">
         <ol className="w-full space-y-5">
           {DUTIES.map(([title, body], i) => (
             <li key={title} className="flex gap-4">
@@ -54,7 +54,7 @@ export function About() {
           <Link to="/register" className="s-btn s-btn-navy">Register now</Link>
         </div>
       </section>
-      <section className="bg-[#f3f5f8] s-section">
+      <section className="s-dark s-section">
         <div className="mx-auto grid max-w-6xl gap-6 px-4 md:grid-cols-2">
           {[["Our mission", "Make good teaching reachable from any home, in any timezone."], ["Our vision", "Learners who are confident in their faith, their studies and their skills."]].map(([title, body]) => (
             <div key={title} className="rounded-md bg-white p-8"><h2 className="text-3xl font-extrabold text-[#002855]">{title}</h2><p className="mt-3 text-lg">{body}</p></div>
@@ -75,12 +75,14 @@ export function About() {
           })}
         </div>
       </section>
-      <section className="s-wrap pb-24">
+      <section className="s-dark s-section">
+        <div className="s-wrap">
         <Heading center title="What we care about" />
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {VALUES.map(([title, body]) => (
             <div key={title} className="border-t-2 border-[#f97316] pt-4"><h3 className="text-xl font-semibold text-[#002855]">{title}</h3><p className="mt-1 text-sm">{body}</p></div>
           ))}
+        </div>
         </div>
       </section>
       <PortalCards />
@@ -137,7 +139,7 @@ export function Contact() {
         )}
         </div>
       </div>
-      <div className="bg-[#f3f5f8]"><Faq /></div>
+      <div className="s-dark"><Faq /></div>
       <CtaBand />
     </SiteLayout>
   );

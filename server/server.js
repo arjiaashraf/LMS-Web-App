@@ -3534,6 +3534,7 @@ app.get('/api/admin/courses', (req, res) => {
     LEFT JOIN course_batches cb ON cb.course_id = c.id
     LEFT JOIN batch_instructors bi ON bi.batch_id = cb.id
     LEFT JOIN users inst ON inst.id = bi.instructor_id OR inst.id = cb.instructor_id
+    WHERE c.deleted_at IS NULL
     GROUP BY c.id
     ORDER BY c.id DESC
   `;
@@ -3653,30 +3654,21 @@ app.post('/api/admin/course-batches', (req, res) => {
 });
 
 // ADMIN - Delete Course
-app.delete('/api/admin/courses/:id', (req, res) => {
-  const courseId = req.params.id;
-
-  const query = "DELETE FROM courses WHERE id = ?";
-
-  db.query(query, [courseId], (err, result) => {
-    if (err) {
-      console.error("Course deletion error:", err);
-      return res.status(500).json({
-        message: "Failed to delete course",
-        error: err.message
-      });
-    }
-
+// Course ko lists aur website se hata dete hain. Us se judi classes, fees aur invoices ka record mehfooz rehta hai,
+// is liye database ki rukawat (foreign key) se delete fail nahi hota.
+app.delete('/api/admin/courses/:id', async (req, res) => {
+  const courseId = Number(req.params.id);
+  try {
+    const result = await authQuery("UPDATE courses SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL", [courseId]);
     if (result.affectedRows === 0) {
-      return res.status(404).json({
-        message: "Course not found"
-      });
+      return res.status(404).json({ message: "Course not found" });
     }
-
-    res.json({
-      message: "Course deleted successfully!"
-    });
-  });
+    await authQuery("UPDATE courses SET status = 'Draft' WHERE id = ?", [courseId]);
+    res.json({ message: "Course deleted successfully!" });
+  } catch (error) {
+    console.error("Course deletion error:", error);
+    res.status(500).json({ message: "Failed to delete course" });
+  }
 });
 
 

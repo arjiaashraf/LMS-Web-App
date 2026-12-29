@@ -66,7 +66,7 @@ module.exports = function registerClasses(app, { query, only, run, bad, sendMail
   }
 
   app.get("/api/x/classes/options", only("admin", "instructor"), run(async (req, res) => {
-    const courses = await query("SELECT id, title, category FROM courses ORDER BY title");
+    const courses = await query("SELECT id, title, category FROM courses WHERE deleted_at IS NULL ORDER BY title");
     const typed = courses.map((c) => ({ id: c.id, title: c.title, type: isEligible(c) ? "islamic" : "subject" }));
     if (req.user.role === "instructor") {
       const mine = await studentsOfTeacher(req.user.id);

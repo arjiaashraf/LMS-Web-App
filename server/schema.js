@@ -85,6 +85,7 @@ const STATEMENTS = [
 // Purane Attendance module ke liye: lesson, duration aur Leave/Holiday status.
 // Ye na chalein to sirf log hota hai, baqi LMS band nahi hota.
 const OPTIONAL = [
+  "ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL",
   "ALTER TABLE class_schedules ADD COLUMN lesson_topic VARCHAR(255) NULL",
   "ALTER TABLE attendance_records ADD COLUMN lesson_topic VARCHAR(255) NULL",
   "ALTER TABLE attendance_records ADD COLUMN actual_minutes INT NULL",

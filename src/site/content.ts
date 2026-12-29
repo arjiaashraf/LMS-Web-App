@@ -4,10 +4,10 @@ const img = (name: string) => `/site/img/${name}.jpg`;
 export { img };
 
 export const SLIDES = [
-  { tab: "Quran", image: img("home-quran"), title: "Read the Quran with your own teacher", text: "Noorani Qaida, Nazra, Tajweed and Hifz, taught one to one from your home.", to: "/our-courses?category=Islamic%20Courses", link: "Quran courses" },
-  { tab: "School subjects", image: img("home-study"), title: "School subjects, explained until they click", text: "English, Maths, Science, Physics, Chemistry and Biology with a teacher who has time for you.", to: "/our-courses?category=Subject%20Tutoring", link: "Subject tutoring" },
-  { tab: "Computer and IT", image: img("study-together"), title: "Skills that start with your first project", text: "Computer basics, programming, web design and game development.", to: "/our-courses?category=IT%20Courses", link: "IT courses" },
-  { tab: "Learn at home", image: img("home-girl"), title: "Live classes at a time that suits your family", text: "For children and adults, in your own timezone, wherever you live.", to: "/how-it-works", link: "How it works" },
+  { tab: "Quran", image: img("home-quran") },
+  { tab: "School subjects", image: img("home-study") },
+  { tab: "Computer and IT", image: img("study-together") },
+  { tab: "Learn at home", image: img("home-girl") },
 ];
 
 export const WORLDS = [

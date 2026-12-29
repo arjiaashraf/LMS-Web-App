@@ -55,7 +55,7 @@ function register(app, deps) {
   /* ---------- PUBLIC: courses + free trial form ---------- */
 
   // Deploy check: ye number batata hai ke live server par konsa code chal raha hai.
-  app.get("/api/public/version", (req, res) => res.json({ version: "v6" }));
+  app.get("/api/public/version", (req, res) => res.json({ version: "v7" }));
 
   app.get("/api/public/courses", run(async (req, res) => {
     res.json(await query(
@@ -94,7 +94,7 @@ function register(app, deps) {
     res.json({ message: "Deleted." });
   }));
   app.post("/api/x/import-website-courses", only("admin"), run(async (req, res) => {
-    const existing = await query("SELECT id, title, category, thumbnail FROM courses");
+    const existing = await query("SELECT id, title, category, thumbnail FROM courses WHERE deleted_at IS NULL");
     const key = (c) => `${c.title}|${c.category}`.trim().toLowerCase();
     const have = new Map(existing.map((c) => [key(c), c]));
     let added = 0;
@@ -424,7 +424,7 @@ function register(app, deps) {
                  JOIN course_enrollments e ON e.course_batch_id = b.id
                  WHERE e.student_id = ? AND e.status = 'Active'
                    AND NOT EXISTS (SELECT 1 FROM users l WHERE l.id = e.student_id AND l.lms_locked = 1)`, [user.id])
-        : query("SELECT id, title FROM courses ORDER BY title");
+        : query("SELECT id, title FROM courses WHERE deleted_at IS NULL ORDER BY title");
 
   app.get("/api/x/materials", only("admin", "instructor", "student"), run(async (req, res) => {
     const courses = await coursesOf(req.user);
@@ -506,7 +506,7 @@ function register(app, deps) {
        ${admin ? "" : "WHERE k.student_id = ?"} ORDER BY k.id DESC`,
       admin ? [] : [req.user.id]);
     if (!admin) return res.json({ certificates });
-    const courses = await query("SELECT id, title, category FROM courses ORDER BY title");
+    const courses = await query("SELECT id, title, category FROM courses WHERE deleted_at IS NULL ORDER BY title");
     res.json({
       certificates,
       students: await query("SELECT id, name, email FROM users WHERE role = 'student' AND status = 'approved' AND is_deleted = 0 ORDER BY name"),

@@ -12,17 +12,15 @@ import "./site.css";
 const LINKS = [["Home", "/"], ["Courses", "/our-courses"], ["How it works", "/how-it-works"], ["Fees", "/fees"], ["Our Team", "/our-team"], ["About Us", "/about-us"], ["Contact Us", "/contact-us"]];
 const PORTALS: Record<string, string> = { admin: "/admin-dashboard", instructor: "/instructor-dashboard", student: "/student-dashboard" };
 
-// Har page ki pehli cheez bari photo hai: header us ke upar shaffaf, scroll par safed.
+// Header hamesha halka rehta hai taake logo apne asli rangon mein saaf dikhe.
 export default function SiteLayout({ children, overlay = true }: { children: ReactNode; overlay?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
   const user = (() => { try { return JSON.parse(localStorage.getItem("user") || "{}"); } catch { return {}; } })();
   const portal = user.token ? PORTALS[user.role] : "";
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   useEffect(() => {
     const update = () => {
-      setScrolled(window.scrollY > 30);
       const room = document.documentElement.scrollHeight - window.innerHeight;
       document.documentElement.style.setProperty("--read", room > 0 ? String(window.scrollY / room) : "0");
     };
@@ -30,14 +28,13 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
   }, []);
-  const solid = !overlay || scrolled || open;
 
   const link = ({ isActive }: { isActive: boolean }) =>
-    `border-b-2 py-1 text-sm font-semibold transition-colors ${isActive ? "border-[#f97316]" : "border-transparent hover:border-[#f97316]/60"} ${solid ? "text-[#002855]" : "text-white"}`;
+    `border-b-2 py-1 text-sm font-semibold transition-colors ${isActive ? "border-[#f97316]" : "border-transparent hover:border-[#f97316]/60"} text-[#002855]`;
   const account = (
     <>
-      {!portal && <Link to="/login" className={`px-3 text-sm font-bold ${solid ? "text-[#002855]" : "text-white"}`}>Login</Link>}
-      <Link to={portal || "/register"} className={`s-btn !py-2.5 ${solid ? "s-btn-navy" : "s-btn-white"}`}>{portal ? "My portal" : "Register"}<ArrowUpRight size={15} /></Link>
+      {!portal && <Link to="/login" className="px-3 text-sm font-bold text-[#002855]">Login</Link>}
+      <Link to={portal || "/register"} className="s-btn s-btn-navy !py-2.5">{portal ? "My portal" : "Register"}<ArrowUpRight size={15} /></Link>
     </>
   );
 
@@ -45,14 +42,14 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
     <div className="s-site min-h-screen bg-white">
       <Loader />
       <div className="s-progress" aria-hidden="true" />
-      <header className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 transition-colors duration-300 ${solid ? (open ? "bg-white shadow-sm" : "s-glass") : "bg-transparent"}`}>
+      <header className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 s-bar-solid`}>
         <div className="s-wrap flex items-center justify-between gap-4 py-3">
-          <Link to="/"><img src={solid ? "/campus95-logo.png" : "/campus95-logo-white.png"} alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></Link>
+          <Link to="/"><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></Link>
           <nav className="hidden items-center gap-6 xl:flex">
             {LINKS.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"} className={link}>{label}</NavLink>)}
           </nav>
           <div className="hidden items-center gap-2 xl:flex">{account}</div>
-          <button type="button" className={`xl:hidden ${solid ? "text-[#002855]" : "text-white"}`} aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="text-[#002855] xl:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X /> : <Menu />}
           </button>
         </div>
@@ -69,7 +66,7 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
       <footer className="s-footer text-sm">
         <div className="s-wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
           <div>
-            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-20 w-auto" />
+            <span className="inline-block rounded-xl px-4 py-2" style={{ background: "#fff" }}><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></span>
             <p className="mt-4 max-w-xs">Live, one to one online classes in Quran, school subjects, languages and IT.</p>
             <Link to="/trial" className="s-btn s-btn-main mt-5">Start a free trial<ArrowUpRight size={16} /></Link>
           </div>
@@ -79,22 +76,22 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
             ["Your account", [["Student and staff login", "/login"], ["Register", "/register"], ["Free trial", "/trial"]]],
           ].map(([title, items]) => (
             <div key={title as string}>
-              <h2 className="!text-base text-[#002855]">{title as string}</h2>
+              <h2 className="!text-base s-foot-title">{title as string}</h2>
               <ul className="mt-4 space-y-3">
-                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="hover:text-[#c2560c] hover:underline">{label}</Link></li>)}
+                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="hover:text-white hover:underline">{label}</Link></li>)}
               </ul>
             </div>
           ))}
           <div>
-            <h2 className="!text-base text-[#002855]">Contact</h2>
+            <h2 className="!text-base s-foot-title">Contact</h2>
             <ul className="mt-4 space-y-3">
               <li>{CONTACT.phone}</li>
-              <li><a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-[#c2560c]"><Mail size={15} />{CONTACT.email}</a></li>
+              <li><a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-white"><Mail size={15} />{CONTACT.email}</a></li>
               <li>{CONTACT.address}</li>
             </ul>
           </div>
         </div>
-        <p className="s-wrap border-t border-slate-300/70 py-5 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
+        <p className="s-wrap border-t border-white/10 py-5 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
       </footer>
 
       <a href={whatsappLink("Assalam o Alaikum, I would like to know about your courses.")} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp"

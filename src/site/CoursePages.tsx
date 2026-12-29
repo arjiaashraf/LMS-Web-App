@@ -35,7 +35,7 @@ export default function CourseList() {
         {!error && shown.length === 0 && <p className="py-12 text-center text-slate-500">No courses to show yet.</p>}
         <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((c) => <CourseCard key={c.id} course={c} />)}</div>
       </div>
-      <Split image={img("courses-help")} title="Not sure which course to pick?" note="Tell us the age, level and goal. We will suggest where to start." tone="bg-[#f3f5f8]">
+      <Split image={img("courses-help")} title="Not sure which course to pick?" note="Tell us the age, level and goal. We will suggest where to start." tone="s-dark s-on-dark">
         <Link to="/contact-us" className="s-btn s-btn-navy">Ask us</Link>
         <Link to="/fees" className="s-btn s-btn-main">See fee plans</Link>
       </Split>
