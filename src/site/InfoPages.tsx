@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BookOpen, Languages, Laptop, MoonStar } from "lucide-react";
+import { BookOpen, Eye, Languages, Laptop, Mail, MapPin, MessageCircle, MoonStar, Phone, Target } from "lucide-react";
+import { Reveal } from "./Motion";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import SiteLayout, { PageHead } from "./SiteLayout";
@@ -21,9 +22,11 @@ const DUTIES = [
 export function Team() {
   return (
     <SiteLayout>
-      <PageHead title="Our Team" headline="The people behind Campus 95" note="Teachers and staff who look after every class." image={img("team-hero")} />
+      <PageHead title="Our Team" headline="The people behind Campus 95" note="Teachers and staff who look after every class." image={img("team-hero")} layout="middle">
+        <ul className="s-tags">{["Quran teachers", "Subject tutors", "Management", "Web development"].map((t) => <li key={t}>{t}</li>)}</ul>
+      </PageHead>
       <section className="s-wrap s-section">
-        <TeamGrid />
+        <Reveal><TeamGrid /></Reveal>
       </section>
       <Split image={img("teacher-desk")} title="What your teacher does for every class" tone="s-dark s-on-dark">
         <ol className="w-full space-y-5">
@@ -46,7 +49,9 @@ export function Team() {
 export function About() {
   return (
     <SiteLayout>
-      <PageHead title="About Us" headline="Online learning around family life" note="One teacher, one student, at a time that suits you." image={img("about-hero")} />
+      <PageHead title="About Us" headline="Online learning around family life" note="One teacher, one student, at a time that suits you." image={img("about-hero")} layout="right">
+        <ul className="s-words">{["Patience", "Attention", "Progress"].map((t) => <li key={t}>{t}</li>)}</ul>
+      </PageHead>
       <section className="s-wrap s-section grid gap-10 lg:grid-cols-2">
         <Heading title="Why we teach one to one" note="In a crowded class a quiet learner can fall behind without anyone noticing. At Campus 95 the teacher has one student at a time, so questions get answered and the pace can change." />
         <div className="lg:pt-4">
@@ -55,9 +60,15 @@ export function About() {
         </div>
       </section>
       <section className="s-dark s-section">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 md:grid-cols-2">
-          {[["Our mission", "Make good teaching reachable from any home, in any timezone."], ["Our vision", "Learners who are confident in their faith, their studies and their skills."]].map(([title, body]) => (
-            <div key={title} className="rounded-md bg-white p-8"><h2 className="text-3xl font-extrabold text-[#002855]">{title}</h2><p className="mt-3 text-lg">{body}</p></div>
+        <div className="s-wrap grid gap-6 md:grid-cols-2">
+          {([["Our mission", "Make good teaching reachable from any home, in any timezone.", Target, "left"], ["Our vision", "Learners who are confident in their faith, their studies and their skills.", Eye, "right"]] as const).map(([title, body, Icon, side]) => (
+            <Reveal key={title} from={side} className="grid">
+              <div className="s-mission">
+                <span><Icon size={34} /></span>
+                <h2>{title}</h2>
+                <p>{body}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -67,10 +78,10 @@ export function About() {
           {APPROACH.map((item, i) => {
             const Icon = APPROACH_ICONS[i];
             return (
-              <div key={item.title} className="s-card s-card-row">
+              <Reveal key={item.title} delay={(i % 2) * 120} className="grid"><div className="s-card s-card-row">
                 <span className="s-icon"><Icon size={26} /></span>
                 <div><h3 className="text-2xl font-bold text-[#002855]">{item.title}</h3><p className="mt-1">{item.text}</p></div>
-              </div>
+              </div></Reveal>
             );
           })}
         </div>
@@ -79,8 +90,8 @@ export function About() {
         <div className="s-wrap">
         <Heading center title="What we care about" />
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {VALUES.map(([title, body]) => (
-            <div key={title} className="border-t-2 border-[#f97316] pt-4"><h3 className="text-xl font-semibold text-[#002855]">{title}</h3><p className="mt-1 text-sm">{body}</p></div>
+          {VALUES.map(([title, body], i) => (
+            <Reveal key={title} delay={i * 120}><div className="border-t-2 border-[#f97316] pt-4"><h3 className="text-xl font-semibold text-[#002855]">{title}</h3><p className="mt-1 text-sm">{body}</p></div></Reveal>
           ))}
         </div>
         </div>
@@ -110,18 +121,26 @@ export function Contact() {
   };
   return (
     <SiteLayout>
-      <PageHead title="Contact Us" headline="Talk to us" note="Ask about courses, timings or fees." image={img("contact-hero")} />
-      <section className="mx-auto grid max-w-6xl gap-5 px-4 pt-20 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["WhatsApp", CONTACT.phone, whatsappLink("Assalam o Alaikum, I have a question."), "#f3f5f8"],
-          ["Call", CONTACT.phone, `tel:${CONTACT.phone.replace(/[^+\d]/g, "")}`, "#f3f5f8"],
-          ["Email", CONTACT.email, `mailto:${CONTACT.email}`, "#f3f5f8"],
-          ["Where we are", CONTACT.address, "https://maps.google.com/?q=Rawalpindi", "#f3f5f8"],
-        ].map(([title, value, href, tint]) => (
-          <a key={title} href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" style={{ background: tint }} className="s-lift rounded-md p-6">
-            <span className="s-display block text-2xl font-bold text-[#002855]">{title}</span>
-            <span className="mt-1 block break-words text-sm">{value}</span>
-          </a>
+      <PageHead title="Contact Us" headline="Talk to us" note="Ask about courses, timings or fees." image={img("contact-hero")} layout="split">
+        <div className="s-reach">
+          <a href={whatsappLink("Assalam o Alaikum, I have a question.")} target="_blank" rel="noopener noreferrer"><MessageCircle size={22} /><span><b>Chat on WhatsApp</b>{CONTACT.phone}</span></a>
+          <a href={`mailto:${CONTACT.email}`}><Mail size={22} /><span><b>Write an email</b>{CONTACT.email}</span></a>
+        </div>
+      </PageHead>
+      <section className="s-wrap grid gap-5 pt-20 sm:grid-cols-2 lg:grid-cols-4">
+        {([
+          ["WhatsApp", CONTACT.phone, whatsappLink("Assalam o Alaikum, I have a question."), MessageCircle],
+          ["Call", CONTACT.phone, `tel:${CONTACT.phone.replace(/[^+\d]/g, "")}`, Phone],
+          ["Email", CONTACT.email, `mailto:${CONTACT.email}`, Mail],
+          ["Where we are", CONTACT.address, "https://maps.google.com/?q=Rawalpindi", MapPin],
+        ] as const).map(([title, value, href, Icon], i) => (
+          <Reveal key={title} delay={i * 110} className="grid">
+            <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="s-card s-contact">
+              <span className="s-icon"><Icon size={26} /></span>
+              <span className="s-display mt-4 block text-xl font-semibold text-[#002855]">{title}</span>
+              <span className="mt-1 block break-all font-semibold text-[#1f2a3a]">{value}</span>
+            </a>
+          </Reveal>
         ))}
       </section>
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 s-section lg:grid-cols-2">

@@ -3,7 +3,7 @@ import { ArrowUpRight, BookOpen, CalendarCheck, Gift, UserRound } from "lucide-r
 import Worlds from "./Worlds";
 import SiteLayout from "./SiteLayout";
 import Slider from "./Slider";
-import { Reveal } from "./Motion";
+import { CountUp, Reveal } from "./Motion";
 import { CtaBand, Faq, Heading, Plans, PortalCards, Split, Steps } from "./blocks";
 import { FAQ, img, WORLDS } from "./content";
 import { type SiteCourse } from "./data";
@@ -25,10 +25,10 @@ export default function Home() {
       <section id="intro" className="s-dark">
         <div className="s-wrap grid grid-cols-2 lg:grid-cols-4">
           {stats.map(({ icon: Icon, value, label }, i) => (
-            <div key={label} className="border-white/10 px-4 py-10 text-center lg:border-l lg:first:border-l-0">
+            <div key={label} className="s-stat border-white/10 px-4 py-10 text-center lg:border-l lg:first:border-l-0">
               <Reveal delay={i * 100}>
                 <Icon className="mx-auto text-[#f97316]" size={30} />
-                <p className="s-display mt-3 text-5xl font-semibold text-white">{value}</p>
+                <p className="s-display mt-3 text-5xl font-semibold text-white"><CountUp value={value} /></p>
                 <p className="mt-1 text-sm">{label}</p>
               </Reveal>
             </div>

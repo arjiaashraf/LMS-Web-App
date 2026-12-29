@@ -2,18 +2,27 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import SiteLayout, { PageHead } from "./SiteLayout";
 import { CtaBand, Faq, Heading, Plans, Split, Steps } from "./blocks";
-import { FAQ, img, MODULES } from "./content";
-import { categoryName, feeLabel, type SiteCourse } from "./data";
+import { Reveal } from "./Motion";
+import { ICONS } from "./icons";
+import { FAQ, img, MODULES, STEPS } from "./content";
+import { categoryName, feeLabel, PLANS, type SiteCourse } from "./data";
 import { useData } from "../features/shared";
 
 export function HowItWorks() {
   return (
     <SiteLayout>
-      <PageHead title="How it works" headline="From booking to your monthly report" note="From booking a class to reading the monthly report." image={img("how-hero")} />
-      <nav aria-label="On this page" className="border-b border-slate-200 bg-white">
-        <div className="s-wrap flex gap-6 overflow-x-auto py-4 text-sm font-semibold text-[#002855]">
-          {MODULES.map((m) => <a key={m.id} href={`#${m.id}`} className="whitespace-nowrap border-b-2 border-transparent hover:border-[#f97316]">{m.name}</a>)}
-        </div>
+      <PageHead title="How it works" headline="From booking to your monthly report" note="From booking a class to reading the monthly report." image={img("how-hero")} layout="track">
+        <ol className="s-track">
+          {STEPS.map((step, i) => <li key={step.title}><b>{i + 1}</b><span>{step.title}</span></li>)}
+        </ol>
+      </PageHead>
+      <nav aria-label="On this page" className="s-jump">
+        <Reveal stagger className="s-wrap flex flex-wrap justify-center gap-3 py-8">
+          {MODULES.map((item) => {
+            const Icon = ICONS[item.id];
+            return <a key={item.id} href={`#${item.id}`}><Icon size={18} />{item.name}</a>;
+          })}
+        </Reveal>
       </nav>
       <Steps />
       {MODULES.map((m, i) => (
@@ -32,7 +41,13 @@ export function Fees() {
   const groups = [...new Set(data.map(categoryName))];
   return (
     <SiteLayout>
-      <PageHead title="Fees and plans" headline="Simple monthly fees" note="Simple monthly fees, with 3 free days before you decide." image={img("headphones")} />
+      <PageHead title="Fees and plans" headline="Simple monthly fees" note="Simple monthly fees, with 3 free days before you decide." image={img("headphones")} layout="center">
+        <div className="s-prices">
+          {Object.values(PLANS).map((plan) => (
+            <div key={plan.title}><span>{plan.title}</span><b>From ${plan.options[0].price}</b><small>per month</small></div>
+          ))}
+        </div>
+      </PageHead>
       <section className="s-wrap s-section">
         <Heading center title="Choose your plan" note="Fee is in US dollars, per student, per month. Pick how many classes you want each week." />
         <div className="mt-10"><Plans /></div>
@@ -43,7 +58,7 @@ export function Fees() {
             <Heading title="Fee for every course" />
             <div className="mt-8 grid gap-5 md:grid-cols-2">
               {groups.map((group) => (
-                <div key={group} className="rounded-2xl bg-white p-6">
+                <Reveal key={group} className="rounded-2xl bg-white p-6">
                   <h3 className="text-xl font-semibold text-[#002855]">{group}</h3>
                   <ul className="mt-3">
                     {data.filter((c) => categoryName(c) === group).map((c) => (
@@ -54,7 +69,7 @@ export function Fees() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </Reveal>
               ))}
             </div>
           </div>
@@ -70,7 +85,7 @@ export function Fees() {
         </div>
         <ol className="space-y-4">
           {["Book the free trial and attend 3 days", "We create your portal login and invoice", "Pay, then upload the payment proof in the portal", "You receive your receipt after verification"].map((line, i) => (
-            <li key={line} className="s-card s-card-row !p-4"><span className="s-icon s-display text-lg font-semibold">{i + 1}</span>{line}</li>
+            <li key={line}><Reveal delay={i * 110}><div className="s-card s-card-row !p-4"><span className="s-icon s-display text-lg font-semibold">{i + 1}</span>{line}</div></Reveal></li>
           ))}
         </ol>
       </section>

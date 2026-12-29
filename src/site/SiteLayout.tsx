@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Mail, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { CONTACT, whatsappLink } from "./data";
 import Loader from "./Loader";
 import "@fontsource-variable/outfit";
@@ -113,15 +113,24 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
   );
 }
 
-export function PageHead({ title, headline, note, image }: { title: string; headline?: string; note: string; image?: string }) {
+// Har page ka hero poori screen ka hai, lekin har ek ka layout alag (layout prop).
+export function PageHead({ title, headline, note, image, layout, children }: {
+  title: string; headline?: string; note: string; image?: string; layout: string; children?: ReactNode;
+}) {
   return (
-    <div className={`s-hero s-hero-page ${image ? "" : "s-hero-plain"}`}>
+    <div className={`s-hero s-hero-page s-l-${layout} ${image ? "" : "s-hero-plain"}`}>
       {image && <><img src={image} alt="" className="s-slide is-on" /><div className="s-shade" /></>}
-      <div className="s-wrap relative flex grow flex-col justify-end pb-16 pt-36">
-        <p className="s-eyebrow">{title}</p>
-        <h1 className="mt-5 max-w-3xl text-4xl font-semibold sm:text-6xl">{headline ?? title}</h1>
-        <p className="mt-5 max-w-xl text-lg text-slate-200">{note}</p>
+      <div className="s-wrap s-hero-body relative">
+        <div className="s-hero-text">
+          <p className="s-eyebrow">{title}</p>
+          <h1 className="mt-5 text-4xl font-semibold sm:text-6xl">
+            {(headline ?? title).split(" ").map((word, i) => <span key={i} className="s-word" style={{ animationDelay: `${0.25 + i * 0.09}s` }}>{word}{" "}</span>)}
+          </h1>
+          <p className="s-hero-note mt-5 text-lg text-slate-200">{note}</p>
+        </div>
+        {children && <div className="s-hero-extra">{children}</div>}
       </div>
+      <a href="#more" aria-label="Scroll down" className="s-down" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: window.innerHeight - 80, behavior: "smooth" }); }}><ArrowDown size={18} /></a>
     </div>
   );
 }

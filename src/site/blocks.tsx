@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Award, BarChart3, CalendarDays, Check, ClipboardCheck, ClipboardList, Globe2, GraduationCap, MessageCircle, Plus, Receipt, RotateCw, Video } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, GraduationCap, MessageCircle, Plus, RotateCw, Video } from "lucide-react";
 import { FAQ, MODULES, STEPS } from "./content";
 import { PLANS, whatsappLink } from "./data";
 import Photo from "./Photo";
+import { ICONS } from "./icons";
 import { Reveal } from "./Motion";
 
 export const Heading = ({ title, note, center = false }: { title: string; note?: string; center?: boolean }) => (
-  <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+  <Reveal stagger className={center ? "mx-auto max-w-3xl text-center" : "max-w-3xl"}>
     <h2 className="s-h2">{title}</h2>
     {note && <p className="mt-3 text-lg">{note}</p>}
-  </div>
+  </Reveal>
 );
 
 // Photo ek taraf, baat doosri taraf
@@ -21,26 +22,22 @@ export function Split({ image, title, note, points, children, flip = false, tone
     <section className={`s-section ${tone}`}>
       <div className="s-wrap grid items-center gap-12 lg:grid-cols-2">
         <Photo src={image} alt={title} className={`aspect-[4/3] w-full ${flip ? "lg:order-2" : ""}`} />
-        <Reveal>
+        <div>
           <Heading title={title} note={note} />
           {points && (
-            <ul className="mt-6">
+            <Reveal stagger><ul className="s-points mt-6">
               {points.map((point) => (
                 <li key={point} className="flex items-start gap-4 border-b border-current/15 py-4"><Check className="mt-1 shrink-0 text-[#f97316]" size={18} />{point}</li>
               ))}
-            </ul>
+            </ul></Reveal>
           )}
-          {children && <div className="mt-8 flex flex-wrap gap-3">{children}</div>}
-        </Reveal>
+          {children && <Reveal delay={150} className="mt-8 flex flex-wrap gap-3">{children}</Reveal>}
+        </div>
       </div>
     </section>
   );
 }
 
-const ICONS: Record<string, typeof Check> = {
-  schedule: CalendarDays, timezone: Globe2, attendance: ClipboardCheck, report: BarChart3,
-  exams: ClipboardList, payment: Receipt, certificate: Award,
-};
 
 // Card par click: ulat kar tafseel dikhata hai
 function FlipCard({ id, name, title, points }: { id: string; name: string; title: string; points: string[] }) {
@@ -92,7 +89,7 @@ export function Steps() {
     <section className="s-dark s-section">
       <div className="s-wrap">
       <Heading title="From first message to first class" />
-      <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="s-steps mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((step, i) => {
           const Icon = STEP_ICONS[i];
           return (
@@ -101,7 +98,7 @@ export function Steps() {
                 <div className="s-card">
                   <div className="flex w-full items-center justify-between">
                     <span className="s-icon"><Icon size={26} /></span>
-                    <span className="s-display text-5xl font-semibold text-slate-200">{i + 1}</span>
+                    <span className="s-stepnum">{i + 1}</span>
                   </div>
                   <h3 className="mt-6 text-2xl font-semibold text-[#002855]">{step.title}</h3>
                   <p className="mt-1">{step.text}</p>
@@ -178,13 +175,18 @@ export function CtaBand({ title = "Try your first 3 days free" }: { title?: stri
     <section className="s-wrap py-16">
       <Reveal>
         <div className="s-cta">
-          <div>
+          <div className="relative">
             <h2 className="s-h2">{title}</h2>
             <p className="mt-3 text-lg">Choose a course and a time. We arrange your teacher.</p>
+            <ol className="s-days mt-7" aria-label="Free trial days">
+              {["Meet your teacher", "Learn and practise", "Decide"].map((text, i) => (
+                <li key={text}><b>Day {i + 1}</b><span>{text}</span></li>
+              ))}
+            </ol>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
-            <a href={whatsappLink("Assalam o Alaikum, I have a question about your classes.")} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-navy">Ask on WhatsApp</a>
+          <div className="relative flex flex-wrap gap-3">
+            <Link to="/trial" className="s-btn s-btn-main s-glow">Book a free trial<ArrowUpRight size={17} /></Link>
+            <a href={whatsappLink("Assalam o Alaikum, I have a question about your classes.")} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-line">Ask on WhatsApp</a>
           </div>
         </div>
       </Reveal>

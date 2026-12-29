@@ -3,9 +3,8 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import SiteLayout, { PageHead } from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import { CtaBand, Faq, Split, Steps } from "./blocks";
-import { FAQ, img } from "./content";
-import Worlds from "./Worlds";
-import Photo from "./Photo";
+import { FAQ, img, WORLDS } from "./content";
+import { Reveal } from "./Motion";
 import { categoryName, courseImage, coursePlan, type SiteCourse } from "./data";
 import { Problem, useData } from "../features/shared";
 
@@ -25,22 +24,26 @@ export default function CourseList() {
 
   return (
     <SiteLayout>
-      <PageHead title="Courses" headline="Find the right course" note="Pick a course and try it free for 3 days." />
-      <div className="s-wrap pt-6">
-        <Worlds active={active} onPick={(category) => setParams({ category })} />
-      </div>
+      <PageHead title="Courses" headline="Find the right course" note="Pick a course and try it free for 3 days." layout="courses">
+        <div className="s-orbit">
+          {WORLDS.map((w, i) => (
+            <button key={w.category} type="button" style={{ animationDelay: `${i * -1.3}s` }}
+              onClick={() => { setParams({ category: w.category }); document.getElementById("course-list")?.scrollIntoView(); }}>{w.title}</button>
+          ))}
+        </div>
+      </PageHead>
       <div id="course-list" className="mx-auto max-w-6xl scroll-mt-24 px-4 py-10">
-        <div className="flex flex-wrap items-center gap-2">
+        <Reveal stagger className="s-chips flex flex-wrap items-center gap-2">
           {["All", ...new Set(data.map(categoryName))].map((name) => (
             <button key={name} type="button" onClick={() => setParams(name === "All" ? {} : { category: name })}
-              className={`rounded px-4 py-2 text-sm font-semibold ${active === name ? "bg-[#002855] text-white" : "border text-[#002855]"}`}>{name}</button>
+              aria-pressed={active === name} className="s-chip">{name}</button>
           ))}
           <input aria-label="Search courses" placeholder="Search courses" value={search} onChange={(e) => setSearch(e.target.value)}
-            className="ml-auto w-full rounded border px-4 py-2 text-sm sm:w-64" />
-        </div>
+            className="ml-auto w-full rounded-full border px-4 py-2 text-sm sm:w-64" />
+        </Reveal>
         <div className="mt-4"><Problem text={error} /></div>
         {!error && shown.length === 0 && <p className="py-12 text-center text-slate-500">No courses to show yet.</p>}
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{shown.map((c, i) => <Reveal key={c.id} delay={(i % 3) * 110} className="grid"><CourseCard course={c} /></Reveal>)}</div>
       </div>
       <Split image={img("courses-help")} title="Not sure which course to pick?" note="Tell us the age, level and goal. We will suggest where to start." tone="s-dark s-on-dark">
         <Link to="/contact-us" className="s-btn s-btn-navy">Ask us</Link>
@@ -61,12 +64,19 @@ export function CourseDetail() {
 
   return (
     <SiteLayout>
-      <PageHead title={course?.title ?? "Course"} note={course ? categoryName(course) : ""} />
+      <PageHead title={course?.title ?? "Course"} note={course ? `${categoryName(course)}. Live, one to one, with 3 free days to try.` : ""} layout="detail">
+        <div>
+          <div className="flex flex-wrap gap-3">
+            <Link to={`/trial?course=${course?.id ?? ""}`} className="s-btn s-btn-main">Book a free trial</Link>
+            <Link to="/our-courses" className="s-btn s-btn-line">All courses</Link>
+          </div>
+        </div>
+        {course && courseImage(course) && <img src={courseImage(course)} alt={course.title} className="s-hero-card" />}
+      </PageHead>
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-[1.6fr_1fr]">
         <div>
           <Problem text={error} />
-          {course && courseImage(course) && <Photo src={courseImage(course)} alt={course.title} className="aspect-[16/10] w-full" />}
-          <p className="mt-6 whitespace-pre-line leading-relaxed">{course?.description}</p>
+          <p className="whitespace-pre-line text-lg leading-relaxed">{course?.description}</p>
           {!course && data.length > 0 && <p>This course is not available. <Link to="/our-courses" className="text-[#f97316]">See all courses</Link></p>}
         </div>
         {course && (
