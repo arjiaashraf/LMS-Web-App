@@ -93,11 +93,18 @@ export function Fees() {
       <CtaBand />
       <section className="s-wrap pb-16">
         <Heading center title="Ways to pay" />
-        <Reveal stagger className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {PAY_METHODS.map((m) => (
-            <div key={m.name} className="s-pay" style={{ background: m.bg }}><img src={m.logo} alt={m.name} loading="lazy" /></div>
-          ))}
-        </Reveal>
+        <div className="s-marquee mt-8">
+          {/* list do dafa: taake ghoomte hue beech mein khali jagah na aaye */}
+          <div className="s-marquee-track">
+            {[0, 1].map((copy) => (
+              <ul key={copy} aria-hidden={copy === 1}>
+                {PAY_METHODS.map((m) => (
+                  <li key={m.name} className="s-pay" style={{ background: m.bg }}><img src={m.logo} alt={copy ? "" : m.name} /></li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
       </section>
     </SiteLayout>
   );
