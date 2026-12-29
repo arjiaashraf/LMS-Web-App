@@ -5,10 +5,10 @@ export const whatsappLink = (message: string) => `https://wa.me/923180718103?tex
 // name khali ho to sirf role dikhta hai.
 export const TEAM = [
   { name: "Ayub Hussain", role: "CEO", photo: "/site/team-ayub.jpg" },
-  { name: "Muhammad Nouman", role: "Manager", photo: "/site/team-manager.jpeg" },
   { name: "Haleema Tahir", role: "Quran Instructor", photo: "/site/team-haleema.jpg" },
   { name: "Noor Ul Ain", role: "Math Instructor", photo: "/site/team-noor.jpg" },
   { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpeg" },
+  { name: "Muhammad Nouman", role: "Manager", photo: "/site/team-manager.jpeg" },
   { name: "JAF", role: "Web Developer", photo: "/site/team-jaf.jpg" },
 ];
 
