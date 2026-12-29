@@ -8,7 +8,7 @@ export const TEAM = [
   { name: "Muhammad Nouman", role: "Manager", photo: "/site/team-manager.jpg" },
   { name: "Haleema Tahir", role: "Quran Instructor", photo: "/site/team-haleema.jpg" },
   { name: "Noor Ul Ain", role: "Math Instructor", photo: "/site/team-noor.jpg" },
-  { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpeg" },
+  { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpg" },
   { name: "JAF", role: "Web Developer", photo: "/site/team-jaf.jpg" },
 ];
 
@@ -23,6 +23,16 @@ export const categoryName = (c: SiteCourse) =>
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 export const courseImage = (c: SiteCourse) =>
   c.thumbnail === "upload" ? `${API_URL}/api/public/courses/${c.id}/image` : c.thumbnail || "";
+
+// Fee bhejne ke tareeqe (Fees page ke aakhir mein). bg: logo ka apna peeche wala rang.
+export const PAY_METHODS = [
+  { name: "Western Union", logo: "/site/pay/western-union.png", bg: "#ffdd00" },
+  { name: "Wise", logo: "/site/pay/wise.png", bg: "#9ee86f" },
+  { name: "Taptap Send", logo: "/site/pay/taptap-send.png", bg: "#ffffff" },
+  { name: "Google Pay", logo: "/site/pay/google-pay.png", bg: "#ffffff" },
+  { name: "UBL Pay", logo: "/site/pay/ubl-pay.png", bg: "#ffffff" },
+  { name: "Remitly", logo: "/site/pay/remitly.png", bg: "#2c425a" },
+];
 
 // Monthly fee plans (US dollar, per student). Fee badalni ho to sirf yahan badlein.
 export const PLANS: Record<string, { title: string; length: string; options: { days: number; price: number }[] }> = {

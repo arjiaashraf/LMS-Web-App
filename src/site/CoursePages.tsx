@@ -24,7 +24,7 @@ export default function CourseList() {
 
   return (
     <SiteLayout>
-      <PageHead title="Courses" headline="Find the right course" note="Pick a course and try it free for 3 days." layout="courses">
+      <PageHead title="Courses" headline="Find the right course" note="Pick a course and try it free for 3 days." image={img("courses-page")} layout="courses">
         <div className="s-orbit">
           {WORLDS.map((w, i) => (
             <button key={w.category} type="button" style={{ animationDelay: `${i * -1.3}s` }}

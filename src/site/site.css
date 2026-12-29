@@ -289,3 +289,24 @@ html { scroll-behavior: smooth; }
 .s-points > li:hover svg { background: var(--orange); color: #fff; rotate: 360deg; }
 .s-stat { transition: background-color .3s, translate .3s; }
 .s-stat:hover { background: rgb(249 115 22 / .08); translate: 0 -6px; }
+
+/* Fee bhejne ke tareeqe: ek line mein barabar dabbe */
+.s-pay { display: flex; height: 7rem; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #dde4ee; border-radius: 16px; transition: box-shadow .3s; }
+.s-pay:hover { box-shadow: 0 18px 30px -20px rgb(10 20 36 / .6); }
+.s-pay img { width: 100%; height: 100%; object-fit: contain; padding: .5rem; }
+
+/* Roshan photos: parda sirf wahan jahan likhai hai */
+.s-l-right > .s-shade { background: linear-gradient(270deg, rgb(7 14 27 / .86), rgb(7 14 27 / .6) 40%, transparent 70%), linear-gradient(180deg, rgb(7 14 27 / .55), transparent 22%); }
+.s-l-track > .s-shade, .s-l-timeline > .s-shade, .s-l-split > .s-shade, .s-l-courses > .s-shade { background: linear-gradient(90deg, rgb(7 14 27 / .86), rgb(7 14 27 / .6) 40%, transparent 70%), linear-gradient(0deg, rgb(7 14 27 / .55), transparent 40%), linear-gradient(180deg, rgb(7 14 27 / .55), transparent 22%); }
+.s-l-center > .s-shade, .s-l-middle > .s-shade { background: radial-gradient(ellipse 48% 40% at 50% 52%, rgb(7 14 27 / .8), rgb(7 14 27 / .5) 65%, transparent), linear-gradient(180deg, rgb(7 14 27 / .55), transparent 24%); }
+.s-hero-page.s-l-right > .s-slide { object-position: 22% center; }
+.s-hero-page.s-l-courses > .s-slide { object-position: center; }
+@media (max-width: 899px) { .s-hero-page > .s-shade { background: linear-gradient(0deg, rgb(7 14 27 / .9), rgb(7 14 27 / .55) 55%, rgb(7 14 27 / .35)) !important; } }
+
+/* Courses aur Contact: buttons/cards likhai ke neeche, taake chehre na chhupen */
+@media (min-width: 900px) {
+  .s-l-courses .s-hero-body, .s-l-split .s-hero-body { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .s-l-courses .s-hero-extra, .s-l-split .s-hero-extra { width: 100%; max-width: 30rem; }
+  .s-l-courses .s-orbit { justify-content: flex-start; }
+}
+@media (max-width: 899px) { .s-hero-page > .s-shade { background: linear-gradient(0deg, rgb(7 14 27 / .88), rgb(7 14 27 / .62) 45%, rgb(7 14 27 / .3) 75%, rgb(7 14 27 / .4)) !important; } }

@@ -5,7 +5,7 @@ import { CtaBand, Faq, Heading, Plans, Split, Steps } from "./blocks";
 import { Reveal } from "./Motion";
 import { ICONS } from "./icons";
 import { FAQ, img, MODULES, STEPS } from "./content";
-import { categoryName, feeLabel, PLANS, type SiteCourse } from "./data";
+import { categoryName, feeLabel, PLANS, type SiteCourse, PAY_METHODS } from "./data";
 import { useData } from "../features/shared";
 
 export function HowItWorks() {
@@ -91,6 +91,14 @@ export function Fees() {
       </section>
       <Faq items={FAQ.slice(0, 6)} />
       <CtaBand />
+      <section className="s-wrap pb-16">
+        <Heading center title="Ways to pay" />
+        <Reveal stagger className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {PAY_METHODS.map((m) => (
+            <div key={m.name} className="s-pay" style={{ background: m.bg }}><img src={m.logo} alt={m.name} loading="lazy" /></div>
+          ))}
+        </Reveal>
+      </section>
     </SiteLayout>
   );
 }
