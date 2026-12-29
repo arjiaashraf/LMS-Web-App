@@ -49,14 +49,14 @@ export default function Home() {
         <Link to="/about-us" className="s-btn s-btn-navy">About Campus 95<ArrowUpRight size={16} /></Link>
       </Split>
 
-      <section className="s-dark s-section">
+      <section className="s-soft s-section">
         <div className="s-wrap">
         <Heading center title="Monthly fee plans" note="Fee is per student. Your first 3 days are free." />
         <div className="mt-10"><Plans /></div>
         </div>
       </section>
 
-      <Steps tone="s-soft" />
+      <Steps />
 
       <Faq items={FAQ.slice(0, 5)} />
       <CtaBand />

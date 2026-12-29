@@ -279,12 +279,6 @@ html { scroll-behavior: smooth; }
 /* Team member jiski photo abhi nahi */
 .s-initials { display: flex; align-items: center; justify-content: center; border-radius: 18px; background: linear-gradient(150deg, #002855, #0b4a86); color: #fff; font-size: 2.8rem; font-weight: 600; }
 
-/* Gehre hisse mein fee plans */
-.s-dark .s-plan { border: 1px solid rgb(255 255 255 / .12); background: #131f33; }
-.s-dark .s-plan:hover { border-color: var(--orange); }
-.s-dark .s-plan .s-btn-navy { background: var(--orange); color: #1a0d02; }
-.s-soft .s-card { border: 1px solid #dde4ee; background: #fff; }
-
 /* Likhai mein jaan: heading ke neeche lakeer banti hai, points aur ginti hover par harkat karte hain */
 .s-h2::after { content: ""; display: block; width: 0; height: 4px; margin-top: .7rem; border-radius: 4px; background: var(--orange); transition: width .9s .35s cubic-bezier(.2, .7, .2, 1); }
 .s-stagger.is-in .s-h2::after, .s-reveal.is-in .s-h2::after { width: 4.5rem; }

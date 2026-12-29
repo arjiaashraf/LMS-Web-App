@@ -84,9 +84,9 @@ export function PortalCards() {
 
 const STEP_ICONS = [CalendarDays, MessageCircle, Video, GraduationCap];
 
-export function Steps({ tone = "s-dark" }: { tone?: string }) {
+export function Steps() {
   return (
-    <section className={`${tone} s-section`}>
+    <section className="s-dark s-section">
       <div className="s-wrap">
       <Heading title="From first message to first class" />
       <ol className="s-steps mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -123,10 +123,12 @@ export function Plans() {
             <Link to={`/our-courses?category=${encodeURIComponent(category)}#list`} className="s-link">See courses</Link>
           </div>
           <div className="mt-5 grid gap-5 md:grid-cols-3">
-            {plan.options.map((option) => (
-              <div key={option.days} className={`s-plan flex flex-col rounded-2xl p-7 ${row ? "s-dark" : "border border-slate-200 bg-white"}`}>
-                <h4 className={`text-lg font-semibold ${row ? "text-white" : "text-[#002855]"}`}>{option.days} sessions a week</h4>
-                <p className={`s-display mt-3 text-5xl font-semibold ${row ? "text-white" : "text-[#002855]"}`}>
+            {plan.options.map((option, column) => {
+              const dark = column === 1;
+              return (
+              <div key={option.days} className={`s-plan flex flex-col rounded-2xl p-7 ${dark ? "s-dark" : "border border-slate-200 bg-white"}`}>
+                <h4 className={`text-lg font-semibold ${dark ? "text-white" : "text-[#002855]"}`}>{option.days} sessions a week</h4>
+                <p className={`s-display mt-3 text-5xl font-semibold ${dark ? "text-white" : "text-[#002855]"}`}>
                   ${option.price}<span className="text-base font-normal opacity-70"> / month</span>
                 </p>
                 <ul className="mt-5 space-y-2.5 text-sm">
@@ -136,7 +138,8 @@ export function Plans() {
                 </ul>
                 <Link to="/trial" className="s-btn s-btn-main mt-6 justify-center">Start free trial<ArrowUpRight size={16} /></Link>
               </div>
-            ))}
+              );
+            })}
             {row === 1 && (
               <div className="s-plan flex flex-col rounded-2xl border border-slate-200 bg-white p-7">
                 <h4 className="text-lg font-semibold text-[#002855]">IT, languages and exams</h4>
