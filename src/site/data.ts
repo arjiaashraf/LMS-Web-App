@@ -8,7 +8,7 @@ export const TEAM = [
   { name: "Muhammad Nouman", role: "Manager", photo: "/site/team-manager.jpg" },
   { name: "Haleema Tahir", role: "Quran Instructor", photo: "/site/team-haleema.jpg" },
   { name: "Noor Ul Ain", role: "Math Instructor", photo: "/site/team-noor.jpg" },
-  { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpg" },
+  { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpeg" },
   { name: "JAF", role: "Web Developer", photo: "/site/team-jaf.jpg" },
 ];
 
