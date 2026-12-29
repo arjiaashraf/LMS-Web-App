@@ -2,11 +2,14 @@ export const CONTACT = { phone: "(+92) 318 0718103", email: "info@campus95.com",
 export const SHOW_FEES = true; // website ke course cards par fee chhupani ho to false karein
 export const whatsappLink = (message: string) => `https://wa.me/923180718103?text=${encodeURIComponent(message)}`;
 
+// name khali ho to sirf role dikhta hai.
 export const TEAM = [
   { name: "Ayub Hussain", role: "CEO", photo: "/site/team-ayub.jpg" },
-  { name: "Ameer Hamza", role: "Web Developer", photo: "/site/team-hamza.jpg" },
+  { name: "Muhammad Nouman", role: "Manager", photo: "/site/team-manager.jpg" },
+  { name: "Haleema Tahir", role: "Quran Instructor", photo: "/site/team-haleema.jpg" },
   { name: "Muhammad Haseeb", role: "Quran Tutor", photo: "/site/team-haseeb.jpg" },
   { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpg" },
+  { name: "JAF", role: "Web Developer", photo: "/site/team-jaf.jpg" },
 ];
 
 export type SiteCourse = {

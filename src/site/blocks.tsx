@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Check, Plus, RotateCw } from "lucide-react";
-import { FAQ, img, MODULES, STEPS } from "./content";
+import { ArrowUpRight, Award, BarChart3, CalendarDays, Check, ClipboardCheck, ClipboardList, Globe2, GraduationCap, MessageCircle, Plus, Receipt, RotateCw, Video } from "lucide-react";
+import { FAQ, MODULES, STEPS } from "./content";
 import { PLANS, whatsappLink } from "./data";
 import Photo from "./Photo";
 import { Reveal } from "./Motion";
@@ -37,18 +37,23 @@ export function Split({ image, title, note, points, children, flip = false, tone
   );
 }
 
+const ICONS: Record<string, typeof Check> = {
+  schedule: CalendarDays, timezone: Globe2, attendance: ClipboardCheck, report: BarChart3,
+  exams: ClipboardList, payment: Receipt, certificate: Award,
+};
+
 // Card par click: ulat kar tafseel dikhata hai
-function FlipCard({ image, name, title, points }: { image: string; name: string; title: string; points: string[] }) {
+function FlipCard({ id, name, title, points }: { id: string; name: string; title: string; points: string[] }) {
   const [flipped, setFlipped] = useState(false);
+  const Icon = ICONS[id] ?? Check;
   return (
     <button type="button" aria-pressed={flipped} onClick={() => setFlipped(!flipped)} className={`s-flip ${flipped ? "is-flipped" : ""}`}>
       <span className="s-flip-inner">
-        <span className="s-flip-face" aria-hidden={flipped}>
-          <img src={image} alt="" loading="lazy" />
-          <span className="s-shade" />
-          <span className="relative mt-auto block p-5 text-left text-white">
-            <span className="s-display block text-2xl font-semibold">{name}</span>
-            <span className="mt-1 flex items-center gap-2 text-sm text-orange-300"><RotateCw size={14} />Tap to read more</span>
+        <span className="s-flip-face s-flip-front" aria-hidden={flipped}>
+          <span className="s-icon"><Icon size={28} /></span>
+          <span className="mt-auto block">
+            <span className="s-display block text-2xl font-semibold text-[#002855]">{name}</span>
+            <span className="mt-2 flex items-center gap-2 text-sm font-semibold text-[#c2560c]"><RotateCw size={14} />Tap to read more</span>
           </span>
         </span>
         <span className="s-flip-face s-flip-back" aria-hidden={!flipped}>
@@ -69,8 +74,8 @@ export function PortalCards() {
           <Link to="/how-it-works" className="s-link">See how it works<ArrowUpRight size={16} /></Link>
         </div>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {MODULES.map((m, i) => <Reveal key={m.id} delay={(i % 4) * 90}><FlipCard image={m.image} name={m.name} title={m.title} points={m.points} /></Reveal>)}
-          <Link to="/trial" className="s-dark flex min-h-[19rem] flex-col justify-end rounded-xl p-6 transition-transform hover:-translate-y-1">
+          {MODULES.map((m, i) => <Reveal key={m.id} delay={(i % 4) * 90}><FlipCard id={m.id} name={m.name} title={m.title} points={m.points} /></Reveal>)}
+          <Link to="/trial" className="s-dark flex min-h-[15rem] flex-col justify-end rounded-xl p-6 transition-transform hover:-translate-y-1">
             <span className="s-display text-2xl font-semibold text-white">Try it with 3 free classes</span>
             <span className="mt-2 flex items-center gap-2 text-orange-300">Book a free trial<ArrowUpRight size={16} /></span>
           </Link>
@@ -80,24 +85,30 @@ export function PortalCards() {
   );
 }
 
+const STEP_ICONS = [CalendarDays, MessageCircle, Video, GraduationCap];
+
 export function Steps() {
   return (
     <section className="s-wrap s-section">
       <Heading title="From first message to first class" />
-      <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((step, i) => (
-          <li key={step.title}>
-            <Reveal delay={i * 120}>
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#002855] font-bold text-white">{i + 1}</span>
-                <span className="h-px grow bg-slate-300" />
-              </div>
-              <Photo src={step.image} alt={step.title} className="mt-4 h-48 w-full" />
-              <h3 className="mt-4 text-2xl font-semibold text-[#002855]">{step.title}</h3>
-              <p>{step.text}</p>
-            </Reveal>
-          </li>
-        ))}
+      <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map((step, i) => {
+          const Icon = STEP_ICONS[i];
+          return (
+            <li key={step.title} className="grid">
+              <Reveal delay={i * 120} className="grid">
+                <div className="s-card">
+                  <div className="flex w-full items-center justify-between">
+                    <span className="s-icon"><Icon size={26} /></span>
+                    <span className="s-display text-5xl font-semibold text-slate-200">{i + 1}</span>
+                  </div>
+                  <h3 className="mt-6 text-2xl font-semibold text-[#002855]">{step.title}</h3>
+                  <p className="mt-1">{step.text}</p>
+                </div>
+              </Reveal>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
@@ -154,20 +165,21 @@ export function Faq({ items = FAQ }: { items?: [string, string][] }) {
   );
 }
 
-export function CtaBand({ title = "Try your first 3 days free", image = img("courses-hero") }: { title?: string; image?: string }) {
+export function CtaBand({ title = "Try your first 3 days free" }: { title?: string }) {
   return (
-    <section className="s-band" style={{ backgroundImage: `url(${image})` }}>
-      <div className="s-shade" />
-      <div className="s-wrap relative flex min-h-[24rem] flex-col justify-center py-16 text-white">
-        <Reveal>
-          <h2 className="max-w-xl text-4xl font-semibold !text-white sm:text-5xl">{title}</h2>
-          <p className="mt-3 text-lg text-slate-200">Choose a course and a time. We arrange your teacher.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
-            <a href={whatsappLink("Assalam o Alaikum, I have a question about your classes.")} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-line">Ask on WhatsApp</a>
+    <section className="s-wrap py-16">
+      <Reveal>
+        <div className="s-cta">
+          <div>
+            <h2 className="s-h2">{title}</h2>
+            <p className="mt-3 text-lg">Choose a course and a time. We arrange your teacher.</p>
           </div>
-        </Reveal>
-      </div>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={17} /></Link>
+            <a href={whatsappLink("Assalam o Alaikum, I have a question about your classes.")} target="_blank" rel="noopener noreferrer" className="s-btn s-btn-navy">Ask on WhatsApp</a>
+          </div>
+        </div>
+      </Reveal>
     </section>
   );
 }

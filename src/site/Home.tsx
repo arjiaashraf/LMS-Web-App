@@ -1,13 +1,14 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, BookOpen, CalendarCheck, Gift, UserRound } from "lucide-react";
+import Worlds from "./Worlds";
+import TeamGrid from "./TeamGrid";
 import SiteLayout from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import Slider from "./Slider";
-import Photo from "./Photo";
 import { CountUp, Reveal } from "./Motion";
 import { CtaBand, Faq, Heading, Plans, PortalCards, Split, Steps } from "./blocks";
 import { FAQ, img, WORLDS } from "./content";
-import { courseImage, TEAM, type SiteCourse } from "./data";
+import { type SiteCourse } from "./data";
 import { useData } from "../features/shared";
 
 export default function Home() {
@@ -18,7 +19,6 @@ export default function Home() {
     { icon: UserRound, value: 1, label: "teacher for one student" },
     { icon: Gift, value: 3, label: "days of free trial" },
   ];
-  const strip = data.filter((c) => courseImage(c)).slice(0, 14);
 
   return (
     <SiteLayout>
@@ -40,21 +40,7 @@ export default function Home() {
 
       <section className="s-wrap s-section">
         <Heading title="Choose what you want to learn" note="Every course is live and one to one." />
-        <div className="mt-10 grid gap-4 md:grid-cols-6">
-          {WORLDS.map((w, i) => (
-            <Reveal key={w.category} delay={(i % 3) * 100} className={`grid ${i < 2 ? "md:col-span-3" : "md:col-span-2"}`}>
-              <Link to={`/our-courses?category=${encodeURIComponent(w.category)}`} className={`s-tile ${i < 2 ? "h-96" : "h-72"}`}>
-                <img src={w.image} alt="" loading="lazy" />
-                <span className="s-shade" />
-                <span className="relative mt-auto block p-6 text-white">
-                  <span className="s-display block text-2xl font-semibold sm:text-3xl">{w.title}</span>
-                  <span className="s-tile-more">{w.text}</span>
-                  <span className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-orange-300">View courses<ArrowUpRight size={16} /></span>
-                </span>
-              </Link>
-            </Reveal>
-          ))}
-        </div>
+        <Worlds />
       </section>
 
       <PortalCards />
@@ -64,12 +50,10 @@ export default function Home() {
         <Link to="/about-us" className="s-btn s-btn-navy">About Campus 95<ArrowUpRight size={16} /></Link>
       </Split>
 
-      {strip.length > 0 && (
+      {data.length > 0 && (
         <div className="s-marquee" aria-hidden="true">
           <div>
-            {[...strip, ...strip].map((c, i) => (
-              <Link key={i} to={`/our-courses/${c.id}`} tabIndex={-1}><img src={courseImage(c)} alt="" loading="lazy" /><span>{c.title}</span></Link>
-            ))}
+            {[...data, ...data].map((c, i) => <Link key={i} to={`/our-courses/${c.id}`} tabIndex={-1}>{c.title}</Link>)}
           </div>
         </div>
       )}
@@ -97,14 +81,7 @@ export default function Home() {
             <h2 className="text-4xl font-semibold">The people you will meet</h2>
             <Link to="/our-team" className="s-link !text-white">Meet the team<ArrowUpRight size={16} /></Link>
           </div>
-          <ul className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {TEAM.map((person) => (
-              <li key={person.name}>
-                <Photo src={person.photo} alt={person.name} className="aspect-[4/5] w-full" />
-                <p className="mt-3 text-lg font-bold text-white">{person.name}</p><p className="text-sm text-orange-300">{person.role}</p>
-              </li>
-            ))}
-          </ul>
+          <TeamGrid dark />
         </div>
       </section>
 

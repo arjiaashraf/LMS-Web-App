@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import SiteLayout, { PageHead } from "./SiteLayout";
 import CourseCard from "./CourseCard";
 import { CtaBand, Faq, Split, Steps } from "./blocks";
-import { FAQ, img, WORLDS } from "./content";
+import { FAQ, img } from "./content";
+import Worlds from "./Worlds";
 import Photo from "./Photo";
 import { categoryName, courseImage, monthlyFee, type SiteCourse } from "./data";
 import { Problem, useData } from "../features/shared";
@@ -18,14 +19,8 @@ export default function CourseList() {
   return (
     <SiteLayout>
       <PageHead title="Courses" note="Pick a course and try it free for 3 days." image={img("courses-hero")} />
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pt-14 md:grid-cols-5">
-        {WORLDS.map((w) => (
-          <button key={w.category} type="button" aria-pressed={active === w.category} onClick={() => setParams({ category: w.category })}
-            className={`s-zoomer relative h-36 rounded-xl border-4 ${active === w.category ? "border-[#f97316]" : "border-transparent"}`}>
-            <img src={w.image} alt="" className="h-full w-full object-cover" />
-            <span className="absolute inset-0 flex items-end bg-gradient-to-t from-[#07121f]/90 to-transparent p-3 text-left text-sm font-bold text-white">{w.title}</span>
-          </button>
-        ))}
+      <div className="s-wrap pt-6">
+        <Worlds active={active} onPick={(category) => setParams({ category })} />
       </div>
       <div className="mx-auto max-w-6xl px-4 py-10">
         <div className="flex flex-wrap items-center gap-2">
@@ -59,7 +54,7 @@ export function CourseDetail() {
 
   return (
     <SiteLayout>
-      <PageHead title={course?.title ?? "Course"} note={course ? categoryName(course) : ""} image={(course && courseImage(course)) || img("courses-hero")} />
+      <PageHead title={course?.title ?? "Course"} note={course ? categoryName(course) : ""} />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-[1.6fr_1fr]">
         <div>
           <Problem text={error} />

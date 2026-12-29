@@ -135,7 +135,6 @@ export default function PublicHome() {
             </ol>
           </div>
           <div className="rounded-md bg-[#f4f2ee] p-6">
-            <Photo src={img("trial-ready")} alt="Laptop, headphones and notebook ready for class" className="mb-3 aspect-[16/10] w-full" />
             <h2 className="text-2xl font-extrabold text-[#002855]">Keep ready for class</h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
               <li>A phone, tablet or computer with internet</li>

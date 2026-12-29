@@ -63,35 +63,37 @@
 .s-zoom-back { position: absolute; inset: 0; background: rgb(7 14 27 / .94); }
 .s-zoom img { position: relative; max-width: 100%; max-height: 100%; border-radius: 14px; }
 
-/* Bari photo wale category tiles */
-.s-tile { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; }
-.s-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1s cubic-bezier(.2, .7, .2, 1); }
-.s-tile:hover img, .s-tile:focus-visible img { transform: scale(1.1); }
-.s-tile-more { display: block; max-height: 0; overflow: hidden; opacity: 0; font-size: .95rem; transition: max-height .5s ease, opacity .5s ease, margin .5s ease; }
-.s-tile:hover .s-tile-more, .s-tile:focus-visible .s-tile-more { max-height: 6rem; opacity: 1; margin-top: .5rem; }
-@media (hover: none) { .s-tile-more { max-height: 6rem; opacity: 1; margin-top: .5rem; } }
+/* Icon wale cards */
+.s-icon { display: inline-flex; width: 3.5rem; height: 3.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 16px; background: #fff1e4; color: #c2560c; transition: background-color .3s, color .3s, transform .3s; }
+.s-card { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid #e3e9f1; border-radius: 18px; background: #fff; padding: 1.6rem; text-align: left; transition: transform .3s ease, box-shadow .3s ease, border-color .3s; }
+.s-card:hover { transform: translateY(-4px); border-color: #fdc79b; box-shadow: 0 24px 40px -30px rgb(10 20 36 / .45); }
+.s-card:hover .s-icon, .s-card[aria-pressed="true"] .s-icon { background: var(--orange); color: #fff; transform: rotate(-6deg); }
+.s-card[aria-pressed="true"] { border-color: var(--orange); }
+.s-card.s-card-row { flex-direction: row; align-items: center; gap: 1.1rem; }
 
 /* Ulatne wale cards */
-.s-flip { display: block; width: 100%; height: 19rem; perspective: 1200px; cursor: pointer; }
+.s-flip { display: block; width: 100%; height: 15rem; perspective: 1200px; cursor: pointer; }
 .s-flip-inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.6, 0, .2, 1); }
 .s-flip.is-flipped .s-flip-inner { transform: rotateY(180deg); }
 .s-flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; backface-visibility: hidden; }
-.s-flip-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s; }
-.s-flip:hover .s-flip-face img { transform: scale(1.07); }
+.s-flip-front { padding: 1.5rem; text-align: left; background: #fff; border: 1px solid #e3e9f1; }
+.s-flip-front .s-icon { align-self: flex-start; }
+.s-flip:hover .s-flip-front .s-icon { background: var(--orange); color: #fff; }
 .s-flip-back { justify-content: center; padding: 1.25rem; text-align: left; background: var(--ink); color: #c7d0dc; transform: rotateY(180deg); }
 
-/* Courses ki chalti patti */
-.s-marquee { overflow: hidden; background: var(--ink); padding-block: 2rem; }
-.s-marquee > div { display: flex; width: max-content; gap: 1rem; animation: s-marquee 60s linear infinite; }
+/* Courses ke naam ki chalti patti */
+.s-marquee { overflow: hidden; border-block: 1px solid #e3e9f1; padding-block: 1.4rem; }
+.s-marquee > div { display: flex; width: max-content; gap: .75rem; animation: s-marquee 70s linear infinite; }
 .s-marquee:hover > div { animation-play-state: paused; }
-.s-marquee a { position: relative; display: block; width: 17rem; height: 11rem; overflow: hidden; border-radius: 12px; color: #fff; }
-.s-marquee img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
-.s-marquee a:hover img { transform: scale(1.1); }
-.s-marquee span { position: absolute; inset: auto 0 0 0; padding: 2rem .9rem .7rem; font-weight: 600; background: linear-gradient(transparent, rgb(7 14 27 / .9)); }
+.s-marquee a { white-space: nowrap; border: 1px solid #e3e9f1; border-radius: 999px; padding: .6rem 1.3rem; font-weight: 600; color: var(--navy); transition: background-color .25s, color .25s; }
+.s-marquee a:hover { background: var(--navy); color: #fff; }
 
-/* Parallax patti */
-.s-band { position: relative; background-size: cover; background-position: center; background-color: var(--ink); }
-@media (min-width: 1024px) and (hover: hover) { .s-band { background-attachment: fixed; } }
+/* Shaffaf (glass) header, alag CTA box aur roshan footer */
+.s-glass { background: rgb(255 255 255 / .68); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+.s-hero-plain { min-height: 22rem; background: linear-gradient(120deg, #00132b, #002855 60%, #0b4a86); }
+.s-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2rem; border-radius: 28px; background: linear-gradient(120deg, #fff1e4, #fff9f3); padding: clamp(1.8rem, 5vw, 3.5rem); }
+.s-footer { border-top: 4px solid var(--orange); border-radius: 36px 36px 0 0; background: #edf3fa; }
+html { scroll-behavior: smooth; }
 
 .s-plan { transition: transform .4s ease, box-shadow .4s ease; }
 .s-plan:hover { transform: translateY(-8px); box-shadow: 0 30px 50px -30px rgb(10 20 36 / .5); }
@@ -121,6 +123,7 @@
   .s-loader { display: none; }
   .s-copy > *, .s-down, .s-marquee > div { animation: none; }
   .s-marquee { overflow-x: auto; }
+  html { scroll-behavior: auto; }
   .s-slide { clip-path: none; opacity: 0; transition: opacity 1s ease; }
   .s-slide.is-on { animation: none; opacity: 1; }
   .s-hero-page > .s-slide { animation: none; }

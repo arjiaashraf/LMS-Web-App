@@ -1,31 +1,31 @@
 // Website ka likha hua text aur tasveerein yahan se badlein. Tasveerein: public/site/
+// Har tasveer website par sirf ek jagah istemal hoti hai. public/site/courses/ sirf courses ke liye hai.
 const img = (name: string) => `/site/img/${name}.jpg`;
-const c = (name: string) => `/site/courses/${name}.jpg`;
 export { img };
 
 export const SLIDES = [
   { tab: "Quran", image: img("home-quran"), title: "Read the Quran with your own teacher", text: "Noorani Qaida, Nazra, Tajweed and Hifz, taught one to one from your home.", to: "/our-courses?category=Islamic%20Courses", link: "Quran courses" },
   { tab: "School subjects", image: img("home-study"), title: "School subjects, explained until they click", text: "English, Maths, Science, Physics, Chemistry and Biology with a teacher who has time for you.", to: "/our-courses?category=Subject%20Tutoring", link: "Subject tutoring" },
-  { tab: "Computer and IT", image: img("home-it"), title: "Skills that start with your first project", text: "Computer basics, programming, web design and game development.", to: "/our-courses?category=IT%20Courses", link: "IT courses" },
+  { tab: "Computer and IT", image: img("study-together"), title: "Skills that start with your first project", text: "Computer basics, programming, web design and game development.", to: "/our-courses?category=IT%20Courses", link: "IT courses" },
   { tab: "Learn at home", image: img("home-girl"), title: "Live classes at a time that suits your family", text: "For children and adults, in your own timezone, wherever you live.", to: "/how-it-works", link: "How it works" },
 ];
 
 export const WORLDS = [
-  { category: "Islamic Courses", title: "Quran and Islamic studies", text: "Noorani Qaida, Nazra, Tajweed, Hifz, translation, Tafseer and Hadith.", image: c("quran-memorization-islamic-courses") },
-  { category: "Subject Tutoring", title: "School subjects", text: "English, Maths, Science, Physics, Chemistry and Biology.", image: c("math-subject-tutoring") },
-  { category: "Language Courses", title: "Languages", text: "English, Urdu and Arabic, spoken and written.", image: c("arabic-language-courses") },
-  { category: "IT Courses", title: "Computer and IT", text: "Computer basics, programming, web design and game development.", image: c("programming-it-courses") },
-  { category: "Test Preparation", title: "Exam preparation", text: "GCSE, IGCSE, SAT, AP and NAPLAN.", image: c("sat-test-preparation") },
+  { category: "Islamic Courses", title: "Quran and Islamic studies", text: "Noorani Qaida, Nazra, Tajweed, Hifz, translation, Tafseer and Hadith." },
+  { category: "Subject Tutoring", title: "School subjects", text: "English, Maths, Science, Physics, Chemistry and Biology." },
+  { category: "Language Courses", title: "Languages", text: "English, Urdu and Arabic, spoken and written." },
+  { category: "IT Courses", title: "Computer and IT", text: "Computer basics, programming, web design and game development." },
+  { category: "Test Preparation", title: "Exam preparation", text: "GCSE, IGCSE, SAT, AP and NAPLAN." },
 ];
 
 export const MODULES = [
   { id: "schedule", name: "Class schedule", image: img("schedule"), title: "A monthly timetable for each student",
     text: "Your classes are fixed in advance and kept on your own calendar, never mixed with another student's.",
     points: ["One day, a few days or the whole month", "A Join button for every class", "An email when a class is added, moved or cancelled"] },
-  { id: "timezone", name: "Your timezone", image: img("timezone"), title: "Class times shown where you live",
+  { id: "timezone", name: "Your timezone", image: img("online-class"), title: "Class times shown where you live",
     text: "Pick the time that suits you. The portal converts it for your teacher, so nobody has to calculate.",
     points: ["Times in your own local clock", "Morning, evening and weekend requests", "The same link to join from any device"] },
-  { id: "attendance", name: "Lessons and attendance", image: img("attendance"), title: "Every class leaves a written record",
+  { id: "attendance", name: "Lessons and attendance", image: img("team-prepare"), title: "Every class leaves a written record",
     text: "After class your teacher marks attendance, the minutes taught and the lesson covered.",
     points: ["Present, absent or holiday", "Time taught in each class", "Lesson, progress and homework"] },
   { id: "report", name: "Monthly report", image: img("report"), title: "See the whole month on one sheet",
@@ -43,10 +43,10 @@ export const MODULES = [
 ];
 
 export const STEPS = [
-  { title: "Book", text: "Choose a course, a day and a time.", image: img("trial-book") },
-  { title: "Meet", text: "We assign a teacher and send the class link.", image: img("about-one") },
-  { title: "Try", text: "Attend 3 days free and see if it suits you.", image: img("trial-hero") },
-  { title: "Continue", text: "Classes, homework and invoices in your portal.", image: img("report") },
+  { title: "Book", text: "Choose a course, a day and a time." },
+  { title: "Meet", text: "We assign a teacher and send the class link." },
+  { title: "Try", text: "Attend 3 days free and see if it suits you." },
+  { title: "Continue", text: "Classes, homework and invoices in your portal." },
 ];
 
 export const FAQ: [string, string][] = [
@@ -67,8 +67,8 @@ export const VALUES = [
 ];
 
 export const APPROACH = [
-  { title: "Quran", image: c("tajweed-course-islamic-courses"), text: "We start from the letters, correct pronunciation as you read, and revise old lessons before adding new ones." },
-  { title: "School subjects", image: c("physics-subject-tutoring"), text: "The teacher finds the weak topic, explains it with examples and sets short practice for after class." },
-  { title: "Languages", image: c("urdu-language-courses"), text: "Speaking comes early. Reading, writing and vocabulary grow alongside it." },
-  { title: "IT skills", image: c("web-design-it-courses"), text: "You learn by building. Each topic ends with something you made yourself." },
+  { title: "Quran", text: "We start from the letters, correct pronunciation as you read, and revise old lessons before adding new ones." },
+  { title: "School subjects", text: "The teacher finds the weak topic, explains it with examples and sets short practice for after class." },
+  { title: "Languages", text: "Speaking comes early. Reading, writing and vocabulary grow alongside it." },
+  { title: "IT skills", text: "You learn by building. Each topic ends with something you made yourself." },
 ];

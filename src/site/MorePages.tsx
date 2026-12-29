@@ -32,7 +32,7 @@ export function Fees() {
   const groups = [...new Set(data.map(categoryName))];
   return (
     <SiteLayout>
-      <PageHead title="Fees and plans" note="Simple monthly fees, with 3 free days before you decide." image={img("payment")} />
+      <PageHead title="Fees and plans" note="Simple monthly fees, with 3 free days before you decide." image={img("headphones")} />
       <section className="s-wrap s-section">
         <Heading center title="Choose your plan" note="Fee is in US dollars, per student, per month." />
         <div className="mt-10"><Plans /></div>
@@ -60,11 +60,20 @@ export function Fees() {
           </div>
         </section>
       )}
-      <Split image={img("trial-book")} title="How payment works" note="You pay only if you decide to continue after the trial."
-        points={["Book the free trial and attend 3 days", "We create your portal login and invoice", "Pay, then upload the payment proof in the portal", "You receive your receipt after verification"]}>
-        <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={16} /></Link>
-        <Link to="/contact-us" className="s-btn s-btn-navy">Ask about fees</Link>
-      </Split>
+      <section className="s-wrap s-section grid gap-10 lg:grid-cols-2">
+        <div>
+          <Heading title="How payment works" note="You pay only if you decide to continue after the trial." />
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/trial" className="s-btn s-btn-main">Book a free trial<ArrowUpRight size={16} /></Link>
+            <Link to="/contact-us" className="s-btn s-btn-navy">Ask about fees</Link>
+          </div>
+        </div>
+        <ol className="space-y-4">
+          {["Book the free trial and attend 3 days", "We create your portal login and invoice", "Pay, then upload the payment proof in the portal", "You receive your receipt after verification"].map((line, i) => (
+            <li key={line} className="s-card s-card-row !p-4"><span className="s-icon s-display text-lg font-semibold">{i + 1}</span>{line}</li>
+          ))}
+        </ol>
+      </section>
       <Faq items={FAQ.slice(0, 6)} />
       <CtaBand />
     </SiteLayout>

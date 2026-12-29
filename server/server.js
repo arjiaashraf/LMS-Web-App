@@ -5003,7 +5003,9 @@ app.get('/api/student/class-schedules/:studentId', (req, res) => {
   cs.end_time,
   cs.time_zone,
   cs.meeting_link,
-  cs.lesson_topic,
+  COALESCE((SELECT ar.lesson_topic FROM attendance_records ar
+            WHERE ar.class_session_id = cs.id AND ar.student_id = ? AND ar.lesson_topic <> '' LIMIT 1),
+           cs.lesson_topic) AS lesson_topic,
   cs.status
 FROM class_schedules cs
 JOIN courses c ON c.id = cs.course_id
@@ -5019,7 +5021,7 @@ WHERE (
 ORDER BY cs.session_date ASC, cs.start_time ASC
   `;
 
-  db.query(query, [studentId], (err, results) => {
+  db.query(query, [studentId, studentId], (err, results) => {
     if (err) {
       console.error('Student class schedules error:', err);
       return res.status(500).json({
@@ -5331,7 +5333,41 @@ app.post("/api/teacher/attendance", (req, res) => {
 
 
  // STUDENT - GET COURSE-WISE ATTENDANCE
-app.get("/api/student/attendance/:studentId", (req, res) => {
+// Class Schedule page par lagi attendance bhi Attendance pages par dikhti hai.
+const SESSION_MARK = { Completed: "Present", "Student Absent": "Absent", Holiday: "Holiday" };
+
+const classSessionRecords = async (studentId) => {
+  const rows = await authQuery(
+    `SELECT s.id, s.student_id, s.teacher_id, s.course_id, s.status, s.lesson,
+            DATE_FORMAT(s.session_date, '%Y-%m-%d') AS fullDate,
+            DATE_FORMAT(s.session_date, '%d') AS dateDay, DAYNAME(s.session_date) AS dayName,
+            DATE_FORMAT(s.session_date, '%Y-%m') AS monthKey, DATE_FORMAT(s.session_date, '%M %Y') AS monthLabel,
+            s.start_time, c.title AS course, t.name AS instructorName, st.name AS studentName, st.email AS studentEmail
+     FROM class_sessions s
+     JOIN courses c ON c.id = s.course_id
+     JOIN users t ON t.id = s.teacher_id
+     JOIN users st ON st.id = s.student_id
+     WHERE s.status IN ('Completed', 'Student Absent', 'Holiday')${studentId ? " AND s.student_id = ?" : ""}`,
+    studentId ? [studentId] : []
+  );
+  return rows.map((row) => ({ ...row, status: SESSION_MARK[row.status], lessonTopic: row.lesson || "" }));
+};
+
+// Ek hi class dono jagah ho to ek hi row, jis mein lesson likha hua ho.
+const mergeAttendance = (oldRows, newRows, dateKey) => {
+  const slot = (r, date) => `${r.studentId ?? r.student_id}|${date}|${String(r.start_time ?? r.startTime).slice(0, 5)}`;
+  const taken = new Map(oldRows.map((r) => [slot(r, r[dateKey]), r]));
+  const extra = [];
+  for (const row of newRows) {
+    const same = taken.get(slot(row, row.fullDate));
+    if (!same) extra.push(row);
+    else if (!same.lessonTopic) same.lessonTopic = row.lessonTopic;
+  }
+  return extra;
+};
+
+// STUDENT - GET COURSE-WISE ATTENDANCE
+app.get("/api/student/attendance/:studentId", async (req, res) => {
   const studentId = Number(req.params.studentId);
 
   if (!Number.isInteger(studentId) || studentId <= 0) {
@@ -5340,126 +5376,74 @@ app.get("/api/student/attendance/:studentId", (req, res) => {
     });
   }
 
-  const courseQuery = `
-    SELECT
-      c.id AS course_id,
-      c.title AS course,
-      cs.course_batch_id AS batch_id,
-      COUNT(ar.id) AS total,
-      SUM(CASE WHEN ar.status = 'Present' THEN 1 ELSE 0 END) AS present,
-      SUM(CASE WHEN ar.status = 'Absent' THEN 1 ELSE 0 END) AS absent,
-      SUM(CASE WHEN ar.status = 'Late' THEN 1 ELSE 0 END) AS late,
-      SUM(CASE WHEN ar.status = 'Excused' THEN 1 ELSE 0 END) AS excused,
-      SUM(CASE WHEN ar.status = 'Leave' THEN 1 ELSE 0 END) AS leave_count,
-      SUM(CASE WHEN ar.status = 'Holiday' THEN 1 ELSE 0 END) AS holiday_count
-    FROM attendance_records ar
-    JOIN class_schedules cs
-      ON cs.id = ar.class_session_id
-    JOIN courses c
-      ON c.id = cs.course_id
-    WHERE ar.student_id = ?
-      AND EXISTS (
-        SELECT 1
-        FROM course_enrollments ce
-        WHERE ce.student_id = ar.student_id
-          AND ce.course_batch_id = cs.course_batch_id
-          AND ce.status = 'Active'
-      )
-    GROUP BY c.id, c.title, cs.course_batch_id
-    ORDER BY c.title ASC
-  `;
+  try {
+    const oldRows = await authQuery(
+      `SELECT ar.id, ar.student_id, c.id AS course_id, cs.start_time,
+              DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS fullDate,
+              DATE_FORMAT(cs.session_date, '%d') AS dateDay,
+              DAYNAME(cs.session_date) AS dayName,
+              DATE_FORMAT(cs.session_date, '%Y-%m') AS monthKey,
+              DATE_FORMAT(cs.session_date, '%M %Y') AS monthLabel,
+              ar.status,
+              COALESCE(NULLIF(ar.lesson_topic, ''), NULLIF(cs.lesson_topic, ''), '') AS lessonTopic,
+              c.title AS course,
+              u.name AS instructorName
+       FROM attendance_records ar
+       JOIN class_schedules cs ON cs.id = ar.class_session_id
+       JOIN courses c ON c.id = cs.course_id
+       LEFT JOIN users u ON u.id = COALESCE(ar.marked_by, cs.instructor_id)
+       WHERE ar.student_id = ?`,
+      [studentId]
+    );
+    const extra = mergeAttendance(oldRows, await classSessionRecords(studentId), "fullDate")
+      .map((row) => ({ ...row, id: -row.id }));
+    const records = [...oldRows, ...extra].sort((a, b) =>
+      `${a.fullDate} ${a.start_time}`.localeCompare(`${b.fullDate} ${b.start_time}`)
+    );
 
-  const recordsQuery = `
-    SELECT
-      ar.id,
-      DATE_FORMAT(cs.session_date, '%Y-%m-%d') AS fullDate,
-      DATE_FORMAT(cs.session_date, '%d') AS dateDay,
-      DAYNAME(cs.session_date) AS dayName,
-      DATE_FORMAT(cs.session_date, '%Y-%m') AS monthKey,
-      DATE_FORMAT(cs.session_date, '%M %Y') AS monthLabel,
-      ar.status,
-      COALESCE(NULLIF(ar.lesson_topic, ''), NULLIF(cs.lesson_topic, ''), '') AS lessonTopic,
-      c.title AS course,
-      u.name AS instructorName
-    FROM attendance_records ar
-    JOIN class_schedules cs
-      ON cs.id = ar.class_session_id
-    JOIN courses c
-      ON c.id = cs.course_id
-    LEFT JOIN users u
-      ON u.id = COALESCE(ar.marked_by, cs.instructor_id)
-    WHERE ar.student_id = ?
-      AND EXISTS (
-        SELECT 1
-        FROM course_enrollments ce
-        WHERE ce.student_id = ar.student_id
-          AND ce.course_batch_id = cs.course_batch_id
-          AND ce.status = 'Active'
-      )
-    ORDER BY cs.session_date ASC, ar.id ASC
-  `;
-
-  db.query(courseQuery, [studentId], (err, results) => {
-    if (err) {
-      console.error("Student attendance error:", err);
-      return res.status(500).json({
-        message: "Failed to fetch student attendance",
-      });
+    const count = (list, status) => list.filter((r) => r.status === status).length;
+    const byCourse = new Map();
+    for (const record of records) {
+      if (!byCourse.has(record.course_id)) byCourse.set(record.course_id, []);
+      byCourse.get(record.course_id).push(record);
     }
+    const courses = [...byCourse.entries()].map(([courseId, list]) => {
+      const present = count(list, "Present");
+      return {
+        course: list[0].course,
+        code: `Course ${courseId}`,
+        total: list.length,
+        present,
+        absent: count(list, "Absent"),
+        late: count(list, "Late"),
+        excused: count(list, "Excused"),
+        leave: count(list, "Leave"),
+        holiday: count(list, "Holiday"),
+        percentage: Number(((present / list.length) * 100).toFixed(1)),
+      };
+    });
 
-    db.query(recordsQuery, [studentId], (recErr, recRows) => {
-      if (recErr) {
-        console.error("Student attendance records error:", recErr);
-        return res.status(500).json({
-          message: "Failed to fetch attendance records",
-        });
-      }
-
-      const courses = results.map((row) => {
-        const total = Number(row.total);
-        const present = Number(row.present);
-        const absent = Number(row.absent);
-        const late = Number(row.late);
-        const excused = Number(row.excused);
-        const leave = Number(row.leave_count || 0);
-        const holiday = Number(row.holiday_count || 0);
-
-        return {
-          course: row.course,
-          code: `Course ${row.course_id} - Batch ${row.batch_id}`,
-          total,
-          present,
-          absent,
-          late,
-          excused,
-          leave,
-          holiday,
-          percentage:
-            total > 0 ? Number(((present / total) * 100).toFixed(1)) : 0,
-        };
-      });
-
-      const totalClasses = courses.reduce((sum, c) => sum + c.total, 0);
-      const presentCount = courses.reduce((sum, c) => sum + c.present, 0);
-      const absentCount = courses.reduce((sum, c) => sum + c.absent, 0);
-      const leaveCount = courses.reduce((sum, c) => sum + c.leave, 0);
-      const holidayCount = courses.reduce((sum, c) => sum + c.holiday, 0);
-
-      const stats = {
+    const totalClasses = records.length;
+    const presentCount = count(records, "Present");
+    res.json({
+      courses,
+      stats: {
         totalClasses,
         presentCount,
-        absentCount,
-        leaveCount,
-        holidayCount,
+        absentCount: count(records, "Absent"),
+        leaveCount: count(records, "Leave"),
+        holidayCount: count(records, "Holiday"),
         attendancePercentage:
-          totalClasses > 0
-            ? Number(((presentCount / totalClasses) * 100).toFixed(1))
-            : 0,
-      };
-
-      res.json({ courses, stats, records: recRows });
+          totalClasses > 0 ? Number(((presentCount / totalClasses) * 100).toFixed(1)) : 0,
+      },
+      records,
     });
-  });
+  } catch (error) {
+    console.error("Student attendance error:", error);
+    res.status(500).json({
+      message: "Failed to fetch student attendance",
+    });
+  }
 });
 
 // ADMIN - GET ALL ATTENDANCE RECORDS
@@ -5482,7 +5466,8 @@ app.get("/api/admin/attendance", (req, res) => {
       ar.status,
       COALESCE(NULLIF(ar.lesson_topic, ''), NULLIF(cs.lesson_topic, ''), '') AS lessonTopic,
       ar.marked_by AS instructorId,
-      instructor.name AS instructorName
+      instructor.name AS instructorName,
+      ar.student_id AS student_id
     FROM attendance_records ar
     JOIN class_schedules cs
       ON cs.id = ar.class_session_id
@@ -5495,7 +5480,7 @@ app.get("/api/admin/attendance", (req, res) => {
     ORDER BY cs.session_date DESC, ar.id DESC
   `;
 
-  db.query(query, (err, results) => {
+  db.query(query, async (err, results) => {
     if (err) {
       console.error("Admin attendance error:", err);
       return res.status(500).json({
@@ -5503,7 +5488,16 @@ app.get("/api/admin/attendance", (req, res) => {
       });
     }
 
-    res.json(results);
+    try {
+      const extra = mergeAttendance(results, await classSessionRecords(), "date").map((row) => ({
+        ...row, id: -row.id, studentId: row.student_id, date: row.fullDate,
+        startTime: row.start_time, instructorId: row.teacher_id,
+      }));
+      res.json([...results, ...extra].sort((a, b) => String(b.date).localeCompare(String(a.date))));
+    } catch (error) {
+      console.error("Admin class sessions error:", error);
+      res.json(results);
+    }
   });
 });
 

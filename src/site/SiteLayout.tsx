@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { ArrowUpRight, Mail, Menu, MessageCircle, X } from "lucide-react";
 import { CONTACT, whatsappLink } from "./data";
-import { img, WORLDS } from "./content";
+import { WORLDS } from "./content";
 import Loader from "./Loader";
 import "@fontsource-variable/outfit";
 import "@fontsource-variable/figtree";
@@ -45,9 +45,9 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
     <div className="s-site min-h-screen bg-white">
       <Loader />
       <div className="s-progress" aria-hidden="true" />
-      <header className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 transition-colors duration-300 ${solid ? "bg-white shadow-sm" : "bg-transparent"}`}>
+      <header className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 transition-colors duration-300 ${solid ? (open ? "bg-white shadow-sm" : "s-glass") : "bg-transparent"}`}>
         <div className="s-wrap flex items-center justify-between gap-4 py-3">
-          <Link to="/" className={`rounded-md px-2 ${solid ? "" : "bg-white"}`}><img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-14 w-auto" /></Link>
+          <Link to="/"><img src={solid ? "/campus95-logo.png" : "/campus95-logo-white.png"} alt="Campus 95 - Success Ahead" className="h-16 w-auto" /></Link>
           <nav className="hidden items-center gap-6 xl:flex">
             {LINKS.map(([label, to]) => <NavLink key={to} to={to} end={to === "/"} className={link}>{label}</NavLink>)}
           </nav>
@@ -66,36 +66,35 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
 
       <main>{children}</main>
 
-      <footer className="s-dark text-sm">
-        <div className="s-wrap flex flex-wrap items-center justify-between gap-6 border-b border-white/10 py-12">
-          <div className="max-w-md">
-            <img src="/campus95-logo.png" alt="Campus 95" className="h-16 w-auto rounded-md bg-white px-3 py-1" />
-            <p className="mt-4">Live, one to one online classes in Quran, school subjects, languages and IT.</p>
+      <footer className="s-footer text-sm">
+        <div className="s-wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
+          <div>
+            <img src="/campus95-logo.png" alt="Campus 95 - Success Ahead" className="h-20 w-auto" />
+            <p className="mt-4 max-w-xs">Live, one to one online classes in Quran, school subjects, languages and IT.</p>
+            <Link to="/trial" className="s-btn s-btn-main mt-5">Start a free trial<ArrowUpRight size={16} /></Link>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <a href={`mailto:${CONTACT.email}`} className="s-btn s-btn-line"><Mail size={16} />{CONTACT.email}</a>
-            <Link to="/trial" className="s-btn s-btn-white">Start a free trial<ArrowUpRight size={16} /></Link>
-          </div>
-        </div>
-        <div className="s-wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["Explore", LINKS],
             ["Courses", WORLDS.map((w) => [w.title, `/our-courses?category=${encodeURIComponent(w.category)}`])],
             ["Your account", [["Student and staff login", "/login"], ["Register", "/register"], ["Free trial", "/trial"]]],
           ].map(([title, items]) => (
             <div key={title as string}>
-              <h2 className="!text-base !text-orange-400">{title as string}</h2>
+              <h2 className="!text-base text-[#002855]">{title as string}</h2>
               <ul className="mt-4 space-y-3">
-                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="hover:text-white hover:underline">{label}</Link></li>)}
+                {(items as string[][]).map(([label, to]) => <li key={to}><Link to={to} className="hover:text-[#c2560c] hover:underline">{label}</Link></li>)}
               </ul>
             </div>
           ))}
           <div>
-            <h2 className="!text-base !text-orange-400">Contact</h2>
-            <ul className="mt-4 space-y-3"><li>{CONTACT.phone}</li><li>{CONTACT.address}</li><li>Online, all week</li></ul>
+            <h2 className="!text-base text-[#002855]">Contact</h2>
+            <ul className="mt-4 space-y-3">
+              <li>{CONTACT.phone}</li>
+              <li><a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 hover:text-[#c2560c]"><Mail size={15} />{CONTACT.email}</a></li>
+              <li>{CONTACT.address}</li>
+            </ul>
           </div>
         </div>
-        <p className="s-wrap border-t border-white/10 py-5 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
+        <p className="s-wrap border-t border-slate-300/70 py-5 text-xs">© {new Date().getFullYear()} Campus 95. All rights reserved.</p>
       </footer>
 
       <a href={whatsappLink("Assalam o Alaikum, I would like to know about your courses.")} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp"
@@ -106,11 +105,10 @@ export default function SiteLayout({ children, overlay = true }: { children: Rea
   );
 }
 
-export function PageHead({ title, note, image = img("about-hero") }: { title: string; note: string; image?: string }) {
+export function PageHead({ title, note, image }: { title: string; note: string; image?: string }) {
   return (
-    <div className="s-hero s-hero-page">
-      <img src={image} alt="" className="s-slide is-on" />
-      <div className="s-shade" />
+    <div className={`s-hero s-hero-page ${image ? "" : "s-hero-plain"}`}>
+      {image && <><img src={image} alt="" className="s-slide is-on" /><div className="s-shade" /></>}
       <div className="s-wrap s-copy relative flex grow flex-col justify-end pb-14 pt-36">
         <p className="text-sm text-slate-200"><Link to="/" className="hover:underline">Home</Link> / {title}</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-semibold sm:text-6xl">{title}</h1>
