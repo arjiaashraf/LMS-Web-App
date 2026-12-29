@@ -144,7 +144,7 @@ export function Contact() {
         ))}
       </section>
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 s-section lg:grid-cols-2">
-        <Photo src={img("contact-message")} alt="Sending a message from a phone" className="aspect-[4/3] w-full" />
+        <Photo src={img("contact-message")} alt="A student advisor replying to messages" className="aspect-[4/3] w-full" />
         <div>
         <h2 className="mb-5 text-3xl font-extrabold text-[#002855]">Send us a message</h2>
         {done ? <p role="status" className="rounded-lg bg-emerald-50 p-4 text-emerald-800">{done}</p> : (
