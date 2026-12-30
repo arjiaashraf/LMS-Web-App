@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import SiteLayout, { PageHead } from "./SiteLayout";
+import { applySeo } from "./apply-seo";
 import CourseCard from "./CourseCard";
 import { CtaBand, Faq, Split, Steps } from "./blocks";
 import { FAQ, img, WORLDS } from "./content";
@@ -61,6 +62,9 @@ export function CourseDetail() {
   const { id } = useParams();
   const { data, error } = useData<SiteCourse[]>("/api/public/courses", []);
   const course = data.find((c) => String(c.id) === id);
+  useEffect(() => {
+    if (course) applySeo(`/our-courses/${course.id}`, `${course.title} Online Class | Campus 95`, `${course.title}: live, one-to-one online classes with a 3 day free trial at Campus 95.`);
+  }, [course]);
 
   return (
     <SiteLayout>

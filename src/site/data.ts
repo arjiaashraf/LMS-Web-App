@@ -9,7 +9,7 @@ export const TEAM = [
   { name: "Haleema Tahir", role: "Quran Instructor", photo: "/site/team-haleema.jpg" },
   { name: "Noor Ul Ain", role: "Math Instructor", photo: "/site/team-noor.jpg" },
   { name: "Urooj Karim", role: "Subject Tutor", photo: "/site/team-urooj.jpeg" },
-  { name: "JAF", role: "Web Developer", photo: "/site/team-jaf.jpg" },
+  { name: "Arjia Ashraf", role: "Web Developer", photo: "/site/team-arjia.jpg" },
 ];
 
 export type SiteCourse = {

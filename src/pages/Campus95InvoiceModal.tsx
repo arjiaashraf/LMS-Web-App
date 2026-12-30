@@ -157,19 +157,11 @@ export default function Campus95InvoiceModal({
               <img
                 src={logoSrc}
                 alt="Campus 95"
-                className="h-14 w-auto object-contain"
+                className="h-16 w-auto object-contain"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = "none";
                 }}
               />
-              <div>
-                <div className="text-xl font-black tracking-tight text-[#002855]">
-                  CAMPUS 95
-                </div>
-                <div className="text-[11px] font-semibold text-[#f97316]">
-                  Success Ahead
-                </div>
-              </div>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-wide text-[#002855]">
               FEE INVOICE

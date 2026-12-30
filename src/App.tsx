@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import type { ReactNode } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Campus95PortalLayout from "../layouts/Campus95PortalLayout";
+import Seo from "./site/Seo";
 
 // ================= ADMIN PAGES =================
 
@@ -126,6 +127,7 @@ function App() {
   return (
     <div className="c95-theme-scope min-h-screen">
       <BrowserRouter>
+        <Seo />
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
           {[["/", <Home />], ["/our-courses", <CourseList />], ["/our-courses/:id", <CourseDetail />], ["/our-team", <Team />],
