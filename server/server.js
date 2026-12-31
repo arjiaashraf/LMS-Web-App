@@ -44,6 +44,8 @@ app.use(
   cors({
     origin: [
       "https://lms-web-app-phi.vercel.app",
+      "https://campus95.com",
+      "https://www.campus95.com",
       "http://localhost:5173",
       "http://localhost:3000"
     ],
@@ -60,6 +62,8 @@ const allowedOrigins = (
   .split(",")
   .map((origin) => origin.trim().replace(/\/+$/, ""))
   .filter(Boolean);
+// Apna domain FRONTEND_URL set hone par bhi allowed rahe.
+allowedOrigins.push("https://campus95.com", "https://www.campus95.com");
 
 const corsOptions = {
   origin(origin, callback) {
