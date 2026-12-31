@@ -5,6 +5,7 @@
    ===================================================== */
 const { rateLimit } = require("express-rate-limit");
 const ensureSchema = require("./schema");
+const { monthNames } = require("./months");
 const certificate = require("./certificate");
 const registerClasses = require("./classes");
 const { normalizePhone, autoSend } = require("./notify");
@@ -587,7 +588,9 @@ function register(app, deps) {
       doc.font("Helvetica").fontSize(11).fillColor("#0f172a");
       for (const [label, value] of [
         ["Receipt No", receipt], ["Invoice No", row.invoice_number], ["Student", row.name],
-        ["Course", row.course_title], ["Amount received", `${row.currency} ${Number(row.total_due).toFixed(2)}`],
+        ["Course", row.course_title],
+        ...monthNames(row).map((month) => [month, `${row.currency} ${(Number(row.course_fee) / 3).toFixed(2)} - Paid`]),
+        ["Amount received", `${row.currency} ${Number(row.total_due).toFixed(2)}`],
         ["Verified on", row.verified_at ? String(new Date(row.verified_at).toISOString().slice(0, 10)) : "-"],
       ]) doc.text(`${label}: ${value}`).moveDown(0.4);
       doc.moveDown().fillColor("#475569").text("Thank you for your payment.");

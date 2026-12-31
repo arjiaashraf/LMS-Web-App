@@ -17,6 +17,7 @@ import {
 import Campus95InvoiceModal, {
   type InvoiceRecord,
 } from "./Campus95InvoiceModal";
+import { invoiceMonths } from "./invoiceMonths";
 import { apiFetch as fetch } from "../services/api";
 
 type InvoiceItem = {
@@ -26,6 +27,8 @@ type InvoiceItem = {
 };
 
 type StudentInvoice = {
+  months_count?: number;
+  period_start?: string | null;
   id: number;
   invoice_number: string;
   course_title: string;
@@ -364,6 +367,9 @@ function StudentPayments() {
                         ) : (
                           inv.course_title
                         )}
+                        {invoiceMonths(inv).length > 0 && (
+                          <p className="text-xs font-semibold text-[#c2410c]">3 Months: {invoiceMonths(inv).join(", ")}</p>
+                        )}
                       </td>
                       <td className="p-4 font-bold text-slate-800">
                         {inv.currency} {Number(inv.total_due || 0).toFixed(2)}
@@ -371,7 +377,7 @@ function StudentPayments() {
                       <td className="p-4 text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
                           <Calendar size={14} className="text-slate-400" />
-                          {inv.due_date ? inv.due_date.slice(0, 10) : "—"}
+                          {inv.due_date && !(inv.status === "Paid" && invoiceMonths(inv).length) ? inv.due_date.slice(0, 10) : "—"}
                         </span>
                       </td>
                       <td className="p-4">

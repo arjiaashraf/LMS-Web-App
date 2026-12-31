@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { X, Printer, Download } from "lucide-react";
+import { invoiceMonths } from "./invoiceMonths";
 
 export type InvoiceItem = {
   id?: number;
@@ -28,6 +29,8 @@ export type InvoiceRecord = {
   status: string;
   rejection_reason?: string;
   items?: InvoiceItem[];
+  months_count?: number | string | null;
+  period_start?: string | null;
 };
 
 type Props = {
@@ -81,6 +84,14 @@ export default function Campus95InvoiceModal({
     invoice.total_due !== undefined && invoice.total_due !== null
       ? Number(invoice.total_due)
       : Math.max(0, itemsTotal + prevBalNum - discountNum);
+
+  // 3 months ki invoice: har month alag row, aik month ki fee ke sath
+  const months = invoiceMonths(invoice);
+  const monthlyFee = Number(invoice.course_fee || 0) / 3;
+  const rows: InvoiceItem[] = months.length
+    ? months.map((month) => ({ course_title: `${month}: ${items.map((i) => i.course_title).join(", ")}`, amount: monthlyFee }))
+    : items;
+  const hideDueDate = months.length > 0 && invoice.status === "Paid";
 
   const handlePrint = () => {
     window.print();
@@ -176,11 +187,24 @@ export default function Campus95InvoiceModal({
             <span className="font-semibold text-[#002855]">Invoice Date:</span>
             <span className="text-slate-700">{formatDate(invoice.invoice_date)}</span>
 
-            <span className="font-semibold text-[#002855]">Due Date:</span>
-            <span className="text-slate-700">
-              {formatDate(invoice.due_date)}
-              {invoice.due_time ? ` ${invoice.due_time}` : ""}
-            </span>
+            {!hideDueDate && (
+              <>
+                <span className="font-semibold text-[#002855]">Due Date:</span>
+                <span className="text-slate-700">
+                  {formatDate(invoice.due_date)}
+                  {invoice.due_time ? ` ${invoice.due_time}` : ""}
+                </span>
+              </>
+            )}
+
+            {months.length > 0 && (
+              <>
+                <span className="font-semibold text-[#002855]">Fee Period:</span>
+                <span className="font-semibold text-slate-800">
+                  3 Months: {months[0]} to {months[months.length - 1]}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Student Information Box */}
@@ -210,7 +234,7 @@ export default function Campus95InvoiceModal({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {items.map((item, idx) => (
+                {rows.map((item, idx) => (
                   <tr key={item.id ?? idx}>
                     <td className="py-3 px-4 border-r border-slate-200">{item.course_title}</td>
                     <td className="py-3 px-4 text-right font-medium">

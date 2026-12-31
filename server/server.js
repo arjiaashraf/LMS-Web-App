@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const cors = require('cors');
+const { monthNames } = require('./months');
 const bcrypt = require('bcrypt');
 const multer = require('multer');
 const path = require('path');
@@ -11164,7 +11165,14 @@ app.post('/api/admin/invoices', async (req, res) => {
     due_date,
     due_time = '23:59:59',
     items, // [{ course_title: 'Math', amount: 50 }, { course_title: 'English', amount: 70 }]
+    months = 1, // 1 ya 3 (advance fee). Item amounts hamesha aik month ki fee hain.
+    start_month, // 'YYYY-MM', sirf 3 months ke liye
   } = req.body;
+
+  const monthCount = Number(months) === 3 ? 3 : 1;
+  if (monthCount === 3 && !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(start_month || ''))) {
+    return res.status(400).json({ message: 'Select the first month of the 3 months.' });
+  }
 
   const normalizedItems =
     Array.isArray(items) && items.length > 0
@@ -11177,6 +11185,8 @@ app.post('/api/admin/invoices', async (req, res) => {
       : course_title
       ? [{ course_title: String(course_title).trim(), amount: Number(course_fee || 0) }]
       : [];
+
+  if (monthCount === 3) normalizedItems.forEach((item) => { item.amount = Math.round(item.amount * 300) / 100; });
 
   const feeNum = normalizedItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const prevBalNum = Number(previous_balance || 0);
@@ -11201,6 +11211,12 @@ app.post('/api/admin/invoices', async (req, res) => {
         FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
       )
     `);
+
+    if (monthCount === 3) {
+      // Columns pehle se hon to error ignore.
+      await authQuery('ALTER TABLE invoices ADD COLUMN months_count TINYINT NOT NULL DEFAULT 1').catch(() => {});
+      await authQuery('ALTER TABLE invoices ADD COLUMN period_start CHAR(7) NULL').catch(() => {});
+    }
 
     const tempNo = `INV-TMP-${Date.now()}`;
     const result = await authQuery(
@@ -11227,6 +11243,10 @@ app.post('/api/admin/invoices', async (req, res) => {
       invNo,
       result.insertId,
     ]);
+
+    if (monthCount === 3) {
+      await authQuery('UPDATE invoices SET months_count = ?, period_start = ? WHERE id = ?', [3, start_month, result.insertId]);
+    }
 
     for (const item of normalizedItems) {
       await authQuery(
@@ -11361,6 +11381,8 @@ app.put('/api/admin/invoices/:id/verify', async (req, res) => {
           totalDue: inv.total_due,
           currency: inv.currency,
           dueDate: inv.due_date,
+          months: monthNames(inv),
+          monthlyAmount: Number(inv.course_fee || 0) / 3,
           status: 'Paid',
           receiptNumber: receiptNo,
         }).catch((e) => console.error('Paid invoice email error:', e.message));
@@ -11387,6 +11409,8 @@ app.put('/api/admin/invoices/:id/verify', async (req, res) => {
           totalDue: inv.total_due,
           currency: inv.currency,
           dueDate: inv.due_date,
+          months: monthNames(inv),
+          monthlyAmount: Number(inv.course_fee || 0) / 3,
           status: 'Rejected',
           rejectionReason: rejection_reason,
         }).catch((e) => console.error('Rejected invoice email error:', e.message));
@@ -12207,6 +12231,8 @@ function buildInvoicePdfBuffer({
   status = "Unpaid",
   receiptNumber,
   rejectionReason,
+  months = [],
+  monthlyAmount = 0,
 }) {
   return new Promise((resolve, reject) => {
     (async () => {
@@ -12263,6 +12289,10 @@ function buildInvoicePdfBuffer({
           ["Invoice Date:", fmtDate(invoiceDate || new Date())],
           ["Due Date:", dueDate ? String(dueDate) : "—"],
         ];
+        if (months.length) {
+          if (String(status).toUpperCase() === "PAID") metaRows.pop(); // advance fee paid: due date nahi
+          metaRows.push(["Fee Period:", `${months.length} Months: ${months[0]} to ${months[months.length - 1]}`]);
+        }
         doc.fontSize(10);
         for (const [label, val] of metaRows) {
           doc.fillColor(textDark).font("Helvetica-Bold").text(label, left, y, { continued: false });
@@ -12309,20 +12339,24 @@ function buildInvoicePdfBuffer({
         y += 24;
 
         const lineItems = [
-          [courseTitle || "Course Fee", fmtMoney(numTotal - numPrev + numDisc)],
+          ...(months.length
+            ? months.map((month) => [`${month}: ${courseTitle || "Course Fee"}`, fmtMoney(monthlyAmount)])
+            : [[courseTitle || "Course Fee", fmtMoney(numTotal - numPrev + numDisc)]]),
           ["Previous Balance", fmtMoney(numPrev)],
           ["Discount", fmtMoney(numDisc)],
         ];
         for (const [desc, amt] of lineItems) {
-          doc.rect(left, y, colDescW, 24).lineWidth(0.7).strokeColor(border).stroke();
-          doc.rect(left + colDescW, y, colAmtW, 24).lineWidth(0.7).strokeColor(border).stroke();
+          // lambi course list do line le sakti hai
+          const rowH = Math.max(24, doc.font("Helvetica").fontSize(9.5).heightOfString(desc, { width: colDescW - 20 }) + 13);
+          doc.rect(left, y, colDescW, rowH).lineWidth(0.7).strokeColor(border).stroke();
+          doc.rect(left + colDescW, y, colAmtW, rowH).lineWidth(0.7).strokeColor(border).stroke();
           doc.fillColor(textDark).font("Helvetica").fontSize(9.5).text(desc, left + 12, y + 7, { width: colDescW - 20 });
           doc
             .fillColor(textDark)
             .font("Helvetica")
             .fontSize(9.5)
             .text(amt, left + colDescW, y + 7, { width: colAmtW - 12, align: "right" });
-          y += 24;
+          y += rowH;
         }
 
         // Total Due Row
@@ -12408,8 +12442,11 @@ async function sendInvoiceEmail({
   status = "Unpaid",
   receiptNumber = null,
   rejectionReason = null,
+  months = [],
+  monthlyAmount = 0,
 }) {
   if (!to || !process.env.SMTP_USER) return;
+  const monthsRow = months.length ? `<li><b>Months:</b> ${months.join(", ")}</li>` : "";
 
   const fromAddress = process.env.EMAIL_FROM || process.env.SMTP_USER;
   let subject = `Invoice ${invoiceNumber} - Campus 95`;
@@ -12424,6 +12461,7 @@ async function sendInvoiceEmail({
         <li><b>Invoice #:</b> ${invoiceNumber}</li>
         ${receiptNumber ? `<li><b>Receipt #:</b> ${receiptNumber}</li>` : ""}
         <li><b>Course(s):</b> ${courseTitle}</li>
+        ${monthsRow}
         <li><b>Amount Paid:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
       </ul>
       <p>Your LMS access is active. JazakAllah!</p>
@@ -12436,6 +12474,7 @@ async function sendInvoiceEmail({
       <ul>
         <li><b>Invoice #:</b> ${invoiceNumber}</li>
         <li><b>Course(s):</b> ${courseTitle}</li>
+        ${monthsRow}
         <li><b>Amount Due:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
         ${rejectionReason ? `<li><b>Reason:</b> ${rejectionReason}</li>` : ""}
       </ul>
@@ -12449,6 +12488,7 @@ async function sendInvoiceEmail({
       <ul>
         <li><b>Invoice #:</b> ${invoiceNumber}</li>
         <li><b>Course(s):</b> ${courseTitle}</li>
+        ${monthsRow}
         <li><b>Total Due:</b> ${currency} ${Number(totalDue).toFixed(2)}</li>
         <li><b>Due Date:</b> ${dueDate}</li>
       </ul>
@@ -12466,6 +12506,8 @@ async function sendInvoiceEmail({
     status,
     receiptNumber,
     rejectionReason,
+    months,
+    monthlyAmount,
   });
 
   const fileName =

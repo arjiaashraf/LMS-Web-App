@@ -3,6 +3,7 @@ import { download } from "../features/shared";
 import { useTable } from "../components/useTable";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { invoiceMonths } from "./invoiceMonths";
 import Campus95InvoiceModal, {
   type InvoiceRecord,
 } from "./Campus95InvoiceModal";
@@ -621,7 +622,11 @@ function AdminPayments() {
       amount: Number(amount || 0),
     })
   );
-  const coursesTotal = selectedItems.reduce((sum, item) => sum + item.amount, 0);
+  const [invoiceMonthCount, setInvoiceMonthCount] = useState<1 | 3>(1);
+  const [startMonth, setStartMonth] = useState("");
+  const monthlyTotal = selectedItems.reduce((sum, item) => sum + item.amount, 0);
+  const coursesTotal = monthlyTotal * invoiceMonthCount;
+  const selectedMonths = invoiceMonths({ months_count: invoiceMonthCount, period_start: startMonth });
   const prevBalNum = Number(invoiceForm.previous_balance || 0);
   const discountNum = Number(invoiceForm.discount || 0);
   const calculatedTotalDue = Math.max(
@@ -654,7 +659,9 @@ function AdminPayments() {
           student_id: Number(invoiceForm.student_id),
           billing_type: invoiceForm.billing_type,
           currency: invoiceForm.currency,
-          items: selectedItems,
+          items: selectedItems, // aik month ki fee; 3 months par server x3 karta hai
+          months: invoiceMonthCount,
+          start_month: invoiceMonthCount === 3 ? startMonth : undefined,
           course_title: selectedItems.map((i) => i.course_title).join(", "),
           course_fee: coursesTotal,
           previous_balance: prevBalNum,
@@ -667,6 +674,8 @@ function AdminPayments() {
         announce("invoice", data.id, `Invoice ${data.invoice_number} created.`, data.whatsapp);
         setShowCreateInvoice(false);
         setSelectedCourses({});
+        setInvoiceMonthCount(1);
+        setStartMonth("");
         setInvoiceForm({
           student_id: "",
           billing_type: "monthly",
@@ -1176,7 +1185,8 @@ function AdminPayments() {
                 const sheet = XLSX.utils.json_to_sheet(invoices.map((i) => ({
                   Invoice: i.invoice_number, Student: i.student_name, Course: i.course_title,
                   Amount: Number(i.total_due), Currency: i.currency,
-                  "Due date": i.due_date?.slice(0, 10), Status: i.status,
+                  Months: invoiceMonths(i).join(", "),
+                  "Due date": i.status === "Paid" && invoiceMonths(i).length ? "" : i.due_date?.slice(0, 10), Status: i.status,
                 })));
                 const book = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(book, sheet, "Invoices");
@@ -1225,12 +1235,15 @@ function AdminPayments() {
                       </td>
                       <td className="p-3.5 text-slate-700">
                         {inv.course_title}
+                        {invoiceMonths(inv).length > 0 && (
+                          <p className="text-xs font-semibold text-[#c2410c]">3 Months: {invoiceMonths(inv).join(", ")}</p>
+                        )}
                       </td>
                       <td className="p-3.5 font-bold text-slate-800">
                         {Number(inv.total_due).toFixed(2)} {inv.currency}
                       </td>
                       <td className="p-3.5 text-slate-600">
-                        {inv.due_date?.slice(0, 10)}
+                        {inv.status === "Paid" && invoiceMonths(inv).length > 0 ? "—" : inv.due_date?.slice(0, 10)}
                       </td>
                       <td className="p-3.5">
                         <span
@@ -2278,6 +2291,39 @@ function AdminPayments() {
                 )}
               </div>
 
+              {/* 1 MONTH YA 3 MONTHS */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Fee Duration</label>
+                  <select
+                    value={invoiceMonthCount}
+                    onChange={(e) => setInvoiceMonthCount(e.target.value === "3" ? 3 : 1)}
+                    className="w-full border px-3 py-2 rounded-lg bg-white"
+                  >
+                    <option value={1}>1 Month</option>
+                    <option value={3}>3 Months (advance)</option>
+                  </select>
+                </div>
+                {invoiceMonthCount === 3 && (
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">First Month</label>
+                    <input
+                      required
+                      type="month"
+                      value={startMonth}
+                      onChange={(e) => setStartMonth(e.target.value)}
+                      className="w-full border px-3 py-2 rounded-lg"
+                    />
+                  </div>
+                )}
+              </div>
+              {invoiceMonthCount === 3 && (
+                <p className="text-xs text-slate-500">
+                  Enter the fee for one month for each course. It is multiplied by 3.
+                  {selectedMonths.length > 0 && ` Months: ${selectedMonths.join(", ")}.`}
+                </p>
+              )}
+
               {/* CREATED COURSES CHECKBOXES */}
               <div>
                 <label className="block font-medium text-slate-700 mb-1.5">
@@ -2465,6 +2511,16 @@ function AdminPayments() {
                       </span>
                     </div>
                   ))
+                )}
+                {invoiceMonthCount === 3 && selectedItems.length > 0 && (
+                  <div className="border-t border-slate-200 pt-1">
+                    {(selectedMonths.length ? selectedMonths : ["Month 1", "Month 2", "Month 3"]).map((month) => (
+                      <div key={month} className="flex justify-between text-slate-700">
+                        <span>{month}</span>
+                        <span>{invoiceForm.currency} {monthlyTotal.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
                 <div className="flex justify-between text-slate-700">
                   <span>Previous Balance</span>

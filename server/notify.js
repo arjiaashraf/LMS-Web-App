@@ -4,6 +4,7 @@
    2. Admin ka WhatsApp button: seedha chat + secure PDF link.
    ===================================================== */
 
+const { monthNames } = require("./months");
 const jwt = require("jsonwebtoken");
 
 let deps = null;
@@ -67,6 +68,7 @@ async function loadDocument(kind, id) {
         : `Dear ${row.person_name},\n\n` +
         `Campus 95 fee invoice ${row.invoice_number}\n` +
         `Course: ${row.course_title}\n` +
+        (monthNames(row).length ? `Months: ${monthNames(row).join(", ")}\n` : "") +
         `Amount: ${money(row.currency || "USD", row.total_due)}\n` +
         (paid ? `Status: Paid. Thank you!` : `Due date: ${dateText(row.due_date)}`),
     };
@@ -119,6 +121,8 @@ async function buildPdf(kind, doc) {
       status: row.status,
       receiptNumber: row.receipt_number,
       rejectionReason: row.rejection_reason,
+      months: monthNames(row),
+      monthlyAmount: Number(row.course_fee || 0) / 3,
     });
   }
 
