@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /register
+Disallow: /verify-email
+Disallow: /admin
+Disallow: /instructor
+Disallow: /student
+Disallow: /dashboard
+
+Sitemap: https://campus95.com/sitemap.xml

@@ -1,3 +1,5 @@
+// Google aur social media ke liye har public page ka title aur description.
+// Domain badalna ho to sirf SITE_URL badlein (index.html mein bhi yehi domain hai).
 export const SITE_URL = "https://campus95.com";
 
 export const SEO: Record<string, { title: string; description: string }> = {
@@ -15,7 +17,7 @@ export const SEO: Record<string, { title: string; description: string }> = {
   },
   "/fees": {
     title: "Tuition & Fee Plans | Campus 95",
-    description: "Transparent monthly plans for one-to-one Quran and academic classes with international payment options.",
+    description: "Monthly fee plans for one-to-one Quran and academic classes with international payment options.",
   },
   "/our-team": {
     title: "Faculty & Team | Campus 95",
