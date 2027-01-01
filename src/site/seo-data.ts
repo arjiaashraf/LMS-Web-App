@@ -1,38 +1,36 @@
-// Google aur social media ke liye har public page ka title aur description.
-// Domain badalna ho to sirf SITE_URL badlein (index.html mein bhi yehi domain hai).
 export const SITE_URL = "https://campus95.com";
 
 export const SEO: Record<string, { title: string; description: string }> = {
   "/": {
     title: "Campus 95 | Live One-to-One Online Quran, School & IT Classes",
-    description: "Live one-to-one online classes in Quran, school subjects, computer and IT. Book a 3 day free trial with Campus 95.",
+    description: "Live one-to-one online classes in Quran, school subjects, computer and IT. Book a 3-day free trial.",
   },
   "/our-courses": {
-    title: "Online Courses: Quran, School Subjects and IT | Campus 95",
-    description: "See Campus 95 courses in Quran and Islamic studies, school subjects, languages, computer and IT. Every class is live and one to one.",
+    title: "Courses | Campus 95",
+    description: "Explore live one-to-one courses in Quran, Islamic studies, school subjects, languages, and IT.",
   },
   "/how-it-works": {
-    title: "How Online Classes Work | Campus 95",
-    description: "From your free trial to weekly classes, lesson reports, exams and certificates: how learning at Campus 95 works.",
+    title: "How It Works | Campus 95",
+    description: "Free trial, live one-to-one sessions, progress reports, assessments, and certificates.",
   },
   "/fees": {
-    title: "Fee Plans for Online Quran and Academic Classes | Campus 95",
-    description: "Monthly fee plans for one-to-one Quran and academic classes, and the ways you can pay from your country.",
+    title: "Tuition & Fee Plans | Campus 95",
+    description: "Transparent monthly plans for one-to-one Quran and academic classes with international payment options.",
   },
   "/our-team": {
-    title: "Our Teachers and Team | Campus 95",
-    description: "Meet the teachers and team who run live online classes at Campus 95.",
+    title: "Faculty & Team | Campus 95",
+    description: "Certified instructors, tutors, and academic coordinators behind Campus 95.",
   },
   "/about-us": {
-    title: "About Campus 95 | Live One-to-One Online Classes Worldwide",
-    description: "Learn who we are and how Campus 95 teaches learners at home, one to one, across timezones.",
+    title: "About Campus 95 | Global One-to-One Online Education",
+    description: "Personalized one-to-one online learning for students across time zones.",
   },
   "/contact-us": {
-    title: "Contact Campus 95 | Ask About Courses and Fees",
-    description: "Send a message or WhatsApp Campus 95 to ask about courses, class timings and fees.",
+    title: "Contact Us | Campus 95",
+    description: "Reach Campus 95 via email or WhatsApp for admissions, schedules, and tuition inquiries.",
   },
   "/trial": {
-    title: "Book a 3 Day Free Trial Class | Campus 95",
-    description: "Try a live one-to-one online class free for 3 days. Choose your course and send your details.",
+    title: "Book a Free Trial | Campus 95",
+    description: "Start with a 3-day live one-to-one trial class tailored to your course and schedule.",
   },
 };
