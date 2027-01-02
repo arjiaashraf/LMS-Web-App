@@ -101,6 +101,10 @@ const STUDENT_NAV = [
   { label: "Payments", to: "/student-payments" },
 ];
 
+const PORTAL_HOSTS = new Set(["lms.campus95.com"]);
+const isPortalHost =
+  typeof window !== "undefined" && PORTAL_HOSTS.has(window.location.hostname);
+
 function PortalRoute({
   title,
   navItems,
@@ -130,11 +134,40 @@ function App() {
         <Seo />
         <Routes>
           {/* ========== PUBLIC / AUTH ========== */}
-          {[["/", <Home />], ["/our-courses", <CourseList />], ["/our-courses/:id", <CourseDetail />], ["/our-team", <Team />],
-            ["/about-us", <About />], ["/contact-us", <Contact />], ["/how-it-works", <HowItWorks />], ["/fees", <Fees />]].map(([path, page]) => (
-            <Route key={path as string} path={path as string} element={<Suspense fallback={null}>{page}</Suspense>} />
+          {[
+            ["/", <Home />],
+            ["/our-courses", <CourseList />],
+            ["/our-courses/:id", <CourseDetail />],
+            ["/our-team", <Team />],
+            ["/about-us", <About />],
+            ["/contact-us", <Contact />],
+            ["/how-it-works", <HowItWorks />],
+            ["/fees", <Fees />],
+          ].map(([path, page]) => (
+            <Route
+              key={path as string}
+              path={path as string}
+              element={
+                isPortalHost ? (
+                  <Navigate to="/login" replace />
+                ) : (
+                  <Suspense fallback={null}>{page}</Suspense>
+                )
+              }
+            />
           ))}
-          <Route path="/trial" element={<Suspense fallback={null}><PublicHome /></Suspense>} />
+          <Route
+            path="/trial"
+            element={
+              isPortalHost ? (
+                <Navigate to="/login" replace />
+              ) : (
+                <Suspense fallback={null}>
+                  <PublicHome />
+                </Suspense>
+              )
+            }
+          />
           {FEATURE_ROUTES.map((route) => (
             <Route
               key={route.path}
